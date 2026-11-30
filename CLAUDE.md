@@ -27,8 +27,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   si hay; la profundidad se guarda en IndexedDB; la de la imagen por defecto viene en `default-depth.png`).
 - `prism/` — **Prism**: el mismo `pixel-model/` con `?look=prism`. De cerca, cada partícula es un prisma de vidrio
   (dibujado en WebGL por `prism-sprite.js`).
-- `transition/` — **Transition**: el mismo `pixel-model/` con `?look=transition`. Transiciones de una foto a sus píxeles.
-- `toolbar.js` — compartido: barra de arriba (Percepta · Pixel · Prism · Transition), paletas, panel DialKit, presets
+- `toolbar.js` — compartido: barra de arriba (Percepta · Pixel · Prism), paletas, panel DialKit, presets
   compartidos entre mitades, etc. Para sumar una exploración a la barra: `EXPLORATIONS` en `toolbar.js`.
 - `stipple3d.js` (render 3D a puntos), `prism-sprite.js`, `video-source.js`, `gif-media.js`, `vendor/` (DialKit,
   mp4-muxer, omggif), `presets.json` + `scripts/dev.mjs` (presets compartidos).
@@ -61,8 +60,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 
 ## Timeline
 
-- Pistas: Rotación, Posición, Zoom, Forma (morph entre modelos), Profundidad, Tamaño del píxel, Color, y Transición
-  (solo en Transition). Curvas por tramo: Suave, Lineal, Entrada, Salida, Constante.
+- Pistas: Rotación, Posición, Zoom, Forma (morph entre modelos), Profundidad, Tamaño del píxel y Color. Curvas por tramo: Suave, Lineal, Entrada, Salida, Constante.
 - **Morph** (Forma): los píxeles se reutilizan (pares por transporte óptimo); Giro (180° por defecto, sigue la curva
   del tramo y nada más), Dispersión y Ruido. Para mantener una forma quieta: dos keyframes iguales con curva Constante.
 - Se pega a los keyframes puestos; con Shift, a las marcas de la regla. Selección por caja para mover o borrar varios.
@@ -79,10 +77,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   vez, escalonado). Las burbujas se mueven (Movimiento, Velocidad, Turbulencia). Zoom hasta que la partícula mida ~450 px.
 - Sin profundidad de campo (se probó y se sacó).
 
-## Transition
+## Descartado
 
-- La foto va debajo de sus píxeles, alineada; **Progreso** 0 = foto, 1 = píxeles. Plantillas: Barrido, Radial, Por luz,
-  Profundidad, Disolver, Ensamblar, Mosaico. Es un punto de partida: se itera con la persona.
+- **Transition** (transiciones de una foto a sus píxeles, con plantillas de barrido, radial, por luz, etc.): se hizo y
+  se borró a pedido porque no funcionó. No volver a ofrecerlo igual.
 
 ## Presets
 
