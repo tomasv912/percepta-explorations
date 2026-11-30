@@ -67,6 +67,11 @@
     { name: 'Azul', colors: ['#0075F5', '#4CA2FF', '#84BFFF'] },
     { name: 'Amarillo', colors: ['#976E07', '#E0A40A', '#F5B921'] },
     { name: 'Verde', colors: ['#26735B', '#40BF97', '#6BCDAE'] },
+    // complementary colours, outside the brand palette (each its three tones, dark → light); shown apart in the menu
+    { name: 'Turquesa', colors: ['#22A3AF', '#39C8D5', '#A0E5EB'], group: 'Complementarios' },
+    { name: 'Lima', colors: ['#6AA21A', '#9FD94E', '#DAF2B9'], group: 'Complementarios' },
+    { name: 'Rojo', colors: ['#B01926', '#E75A66', '#F7C7CB'], group: 'Complementarios' },
+    { name: 'Cobalto', colors: ['#2D47C3', '#6378DE', '#CBD2F6'], group: 'Complementarios' },
   ];
   window.PerceptaMono = {
     // Palettes are ordered shadow → midtone → highlight. Keep the exact brand shades.
@@ -87,6 +92,7 @@
 .pal-sets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .pal-sets button { display: flex; height: 22px; padding: 0; border: 0; border-radius: 5px; overflow: hidden; cursor: pointer; box-shadow: 0 0 0 1px var(--line); background: none; }
 .pal-sets button i { flex: 1; }
+.pal-sets button[data-group], .pal-sets button[data-group] ~ button { margin-top: 8px; }
 .pal-sets button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--text); }
 .pal-sets[hidden] { display: none; }
 .pal-sets button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -169,7 +175,8 @@
 `;
   window.palettePicker = (host, get, set, palettes = PALETTES) => {
     host.classList.add('pal-sets'); host.setAttribute('aria-label', host.getAttribute('aria-label') || 'Paletas');
-    host.innerHTML = palettes.map((p, i) => `<button data-set="${i}" title="${p.name}" aria-label="Paleta ${p.name}">${p.colors.map(c => `<i style="background:${c}"></i>`).join('')}</button>`).join('');
+    // (the first palette of a group carries its title: the menu shows it apart, under that title)
+    host.innerHTML = palettes.map((p, i) => `<button data-set="${i}" title="${p.name}" aria-label="Paleta ${p.name}"${p.group && p.group !== palettes[i - 1]?.group ? ` data-group="${p.group}"` : ''}>${p.colors.map(c => `<i style="background:${c}"></i>`).join('')}</button>`).join('');
     host.addEventListener('click', e => { const b = e.target.closest('[data-set]'); if (b) set(palettes[+b.dataset.set].colors.slice()); });
     const mark = () => { const cur = get().join().toLowerCase(); host.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', palettes[+b.dataset.set].colors.join().toLowerCase() === cur)); };
     if (palettes.length < 2) host.hidden = true; // one palette: nothing to choose
@@ -444,7 +451,7 @@
     if (!document.querySelector('aside') || document.querySelector('script[data-dialkit]')) return;
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('vendor/dialkit/styles.css', root).href; document.head.appendChild(css);
     const st = document.createElement('style');
-    st.textContent = `.pdk-m { display: none !important; } .pdk { margin: -4px -6px 0; } .pdk .dialkit-root, .pdk .dialkit-panel { width: 100% !important; max-width: none !important; box-shadow: none !important; } .pdk .dialkit-panel-toolbar, .pdk .dialkit-panel-section-toolbar, .pdk .dialkit-panel-section-toolbar-clip, .pdk .dialkit-folder-copy, .pdk [class*=dialkit-version] { display: none !important; } .pdk-sw { display: inline-flex; flex: none; height: 12px; margin-right: 6px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgb(127 127 127 / .35); vertical-align: middle; } .pdk-sw i { display: block; width: 7px; height: 100%; } .dialkit-select-option .pdk-sw { margin-right: 8px; } .dialkit-select-option { display: flex; align-items: center; }`;
+    st.textContent = `.pdk-m { display: none !important; } .pdk { margin: -4px -6px 0; } .pdk .dialkit-root, .pdk .dialkit-panel { width: 100% !important; max-width: none !important; box-shadow: none !important; } .pdk .dialkit-panel-toolbar, .pdk .dialkit-panel-section-toolbar, .pdk .dialkit-panel-section-toolbar-clip, .pdk .dialkit-folder-copy, .pdk [class*=dialkit-version] { display: none !important; } .pdk-sw { display: inline-flex; flex: none; height: 12px; margin-right: 6px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgb(127 127 127 / .35); vertical-align: middle; } .pdk-sw i { display: block; width: 7px; height: 100%; } .dialkit-select-option .pdk-sw { margin-right: 8px; } .pdk-grp { margin: 6px 4px 2px; padding: 10px 6px 4px; border-top: 1px solid rgb(127 127 127 / .25); font-size: 11px; opacity: .6; pointer-events: none; } .dialkit-select-option { display: flex; align-items: center; }`;
     document.head.appendChild(st);
     const js = document.createElement('script'); js.src = new URL('vendor/dialkit/browser.global.js', root).href; js.dataset.dialkit = '';
     js.onload = () => { try { dialPanel(); } catch (e) { console.warn('DialKit:', e); } };
@@ -504,6 +511,8 @@
             // colour choices: the colours each option stands for, for its thumbnail in the menu
             const swOf = b => b.dataset.ink ? [b.dataset.ink] : b.dataset.sw ? b.dataset.sw.split(',').filter(Boolean) : [...b.querySelectorAll(':scope > i')].map(i => i.style.background).filter(Boolean);
             const swm = new Map(); btns.forEach((b, i) => { const c = swOf(b); if (c.length) swm.set(opts[i].label, c); });
+            const heads = new Map(); btns.forEach((b, i) => { if (b.dataset.group) heads.set(opts[i].label, b.dataset.group); });
+            if (heads.size) GROUPS.set(clean(el.getAttribute('aria-label') || el.dataset.key) || g, heads);
             if (swm.size) SWATCH.set(el.matches('.inks, .levels') ? 'Tinta' : clean(el.getAttribute('aria-label') || el.dataset.key) || g, () => { const m = new Map(); btns.forEach((b, i) => { const c = swOf(b); if (c.length) m.set(opts[i].label, c); }); return m; });
             add(el, el.closest('.row') && !el.closest('.row').querySelector('input, select:not(.seg *)') ? el.closest('.row') : el, el.matches('.inks, .levels') ? 'Tinta' : clean(el.getAttribute('aria-label') || el.dataset.key) || g, { type: 'select', options: opts, default: val(cur()) }, { get: () => val(cur()), set: v => btns.find(b => val(b) === v)?.click() });
           } else if (el.matches('button') && !el.closest('.seg, .presets, .inks, .levels, .palette, #palsets, .pal-sets, .swatch') && !el.matches('.kf-dia, .icon') && clean(el.textContent)) {
@@ -551,6 +560,9 @@
     // Colour menus show what each choice looks like: a small swatch (its colours side by side) before the value and
     // before each option. SWATCH: menu label → () => Map(option label → colours).
     const SWATCH = new Map();
+    // and menus whose options come in groups: GROUPS: menu label → Map(first option of a group → the group's title),
+    // shown as a small title over it, set apart from the options before
+    const GROUPS = new Map();
     const chip = cols => { const s = document.createElement('span'); s.className = 'pdk-sw'; s.dataset.c = cols.join(); s.innerHTML = cols.map(c => `<i style="background:${c}"></i>`).join(''); return s; };
     function decorate() {
       for (const tr of document.querySelectorAll('.dialkit-select-trigger')) {
@@ -562,7 +574,12 @@
         if (tr.getAttribute('aria-expanded') === 'true' || tr.dataset.open === 'true') tr.dataset.pdkOpen = lab;
       }
       const open = [...document.querySelectorAll('.dialkit-select-trigger')].find(t => t.getAttribute('aria-expanded') === 'true' || t.dataset.open === 'true');
-      const get = open && SWATCH.get(open.querySelector('.dialkit-select-label')?.textContent.trim());
+      const openLab = open?.querySelector('.dialkit-select-label')?.textContent.trim(), heads = open && GROUPS.get(openLab);
+      if (heads) for (const o of document.querySelectorAll('.dialkit-select-option')) {
+        const t = heads.get((o.querySelector('.pdk-lab')?.textContent ?? o.textContent).trim());
+        if (t && !o.previousElementSibling?.matches('.pdk-grp')) { const h = document.createElement('div'); h.className = 'pdk-grp'; h.textContent = t; o.before(h); }
+      }
+      const get = open && SWATCH.get(openLab);
       if (!get) return;
       const m = get();
       for (const o of document.querySelectorAll('.dialkit-select-option')) {

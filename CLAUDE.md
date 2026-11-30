@@ -40,7 +40,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - **El amarillo no aparece en modo claro** (Paleta, Un color, Prism; Prism C en claro usa verde). **Excepciones:**
   **Monocromática** y **Gradientes**, cuyos amarillos se ven también en claro.
 - **Modos de color:** Un color (tinta solo Oscuro o Claro), Monocromática (paletas de 3 tonos por luz: Violeta, Azul,
-  Amarillo, Verde), Paleta, Original (colores del archivo). El comportamiento es siempre "al azar".
+  Amarillo, Verde; aparte, bajo el subtítulo "Complementarios": Turquesa, Lima, Rojo, Cobalto), Paleta, Original (colores del archivo). El comportamiento es siempre "al azar".
 - **Gradientes** (modo de color): dos colores de la paleta, dominante y acento (~70 / 30), con nombre de sector:
   Healthcare (celeste + lavanda), Finance (verde + celeste), Supply Chain (amarillo + verde), Government (violeta +
   celeste), Energy (verde + amarillo), Manufacturing (celeste + violeta), Alternative (violeta + amarillo). Modo
