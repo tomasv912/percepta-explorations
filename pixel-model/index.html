@@ -381,6 +381,11 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
 
       <section id="prism-sec">
         <h2>Prisma</h2>
+        <div class="row" style="grid-template-columns:56px 1fr" title="Cómo pasan de color a prisma: cada una según su tamaño (las más grandes primero), todas a la vez según el zoom, o todas a la vez pero escalonadas">
+          <span>Cambio</span>
+          <label class="swatch bg-pick"><select id="pMode" aria-label="Cambio"><option value="size">Por tamaño</option><option value="zoom">Todas a la vez</option><option value="stagger">Escalonado</option></select></label>
+        </div>
+        <div id="sl-pSpread"></div>
         <div class="seg" data-key="pType" aria-label="Partícula" title="A: el prisma (vidrio con burbujas). B: la esfera suave que brilla (Partículas B)"><button data-v="a">A · Prisma</button><button data-v="b">B · Brillo</button></div>
         <div id="sl-pFrom"></div>
         <div id="sl-pDur"></div>
@@ -481,7 +486,7 @@ const DEFAULTS = {
   count: 40000, size: 3, sizeMin: .6, sizeMax: 3, contrast: 1, threshold: 0, edge: .8, jitter: 1, seed: 1,
   anim: 'none', fps: 8, boil: .35, floatAmp: 6, floatSpeed: .4, floatScale: 1, hoverRadius: 140, hoverForce: 1,
   ttDur: 6, ttFps: '24', ttDir: '1', ttFixed: true, turn: false, vidFmt: 'mp4',
-  monoPalette: 0, colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'a', pFrom: 100, pDur: .6, pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
+  monoPalette: 0, colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'a', pMode: 'size', pSpread: 1, pFrom: 100, pDur: .6, pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
   rlDepth: 0, rlCut: 0, pbType: 'auto', mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
   paintRate: 2500, paintDur: 1.4, paintRand: true, revDir: 'up', revSoft: .12, revOrg: .7, revScale: true, revHold: .25, ease: 'inOut', entDir: 'left', entSpread: .5, entStagger: .6, entInf: false, entStay: .6,
 };
@@ -1224,12 +1229,21 @@ let prismT = 0, prismSeen = false, prismRaf = 0, prismClock = 0, prismBusy = fal
 // A particle is known by its id where it has one (Estable / Píxeles fijos: the same particle from frame to frame) or
 // else by its place in the list (a list drawn again for a new zoom or a new frame keeps its order): an animation,
 // whose every frame is a new list, carries each particle's state on.
-const prismById = new Map(), prismByIdx = new Map(); let prismLen = -1;
-function prismState(p, on) {
+const prismById = new Map(), prismByIdx = new Map(); let prismLen = -1, prismZoomOn = false;
+// Cambio (how they change):
+//  'size'    as each particle's own size on screen crosses Prisma desde (so the bigger, darker ones change first)
+//  'zoom'    all at once, when the zoom makes the largest particle (Tamaño máx) cross Prisma desde
+//  'stagger' as 'zoom', but each waits a moment of its own (up to Escalonado) before it turns
+const prismCss = () => (frame.getBoundingClientRect().width || 1000) / AW; // screen px per artboard px, as in the view (exports too)
+const prismDelay = p => S.pSpread * nHash((p.id ?? p._pi) | 0, 41, 7);
+// delay: (Escalonado) how long after its goal changes this particle waits before it starts turning
+function prismState(p, on, delay = 0) {
   const goal = on ? 1 : 0, M = p.id !== undefined ? prismById : prismByIdx, key = p.id !== undefined ? p.id : p._pi;
   let st = M.get(key);
-  if (!st) { M.set(key, st = { v: goal, at: prismClock }); return goal; } // (one seen for the first time starts as it should be)
+  if (!st) { M.set(key, st = { v: goal, at: prismClock, goal, since: prismClock }); return goal; } // (one seen for the first time starts as it should be)
+  if (st.goal !== goal) { st.goal = goal; st.since = prismClock; }
   const dt = Math.min(.25, Math.max(0, prismClock - st.at)); st.at = prismClock;
+  if (prismClock - st.since < delay) { if (st.v !== goal) prismBusy = true; return st.v; } // still waiting its turn
   st.v = S.pDur > 0 ? clamp(st.v + (goal ? 1 : -1) * dt / S.pDur) : goal;
   if (st.v !== goal) prismBusy = true;
   return st.v;
@@ -1245,7 +1259,7 @@ function prismColor(c) {
 function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   kfColorPrep(list); themePrep(list);
   if (gridded()) list = snapList(list);
-  if (PRISM) { if (list.length !== prismLen) { prismLen = list.length; prismByIdx.clear(); } list.forEach((p, i) => { p._pi = i; }); }
+  if (PRISM) { if (list.length !== prismLen) { prismLen = list.length; prismByIdx.clear(); } list.forEach((p, i) => { p._pi = i; }); prismZoomOn = S.sizeMax * lens() * prismCss() >= S.pFrom; }
   const groups = new Map(), T = ctx.getTransform(), dev = Math.hypot(T.a, T.b), prisms = [], fades = [], CW = ctx.canvas.width, CH = ctx.canvas.height;
   for (const p of list) { const c = colorOf(p); let l = groups.get(c); if (!l) groups.set(c, l = []); l.push(p); }
   for (const [c, l] of groups) {
@@ -1259,7 +1273,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
       const hh = line ? PerceptaStroke.half(z0 / 2, S.strokeW) : 0, g = line && hh ? ctx : line ? solid : ctx, z = line && hh ? hh * 2 : z0;
       const cx = lensX(p.x + (p.dx || 0), f) - ox, cy = lensY(p.y + (p.dy || 0), f) - oy;
       { const X = T.a * cx + T.c * cy + T.e, Y = T.b * cx + T.d * cy + T.f, m = z0 * dev; if (X < -m || Y < -m || X > CW + m || Y > CH + m) continue; } // off the canvas (zoomed in, most are)
-      if (PRISM) { const e = sstep(0, 1, prismState(p, z0 * dev >= S.pFrom * (devicePixelRatio || 1))); if (e > 0) { prisms.push([c, cx, cy, z0, e, p]); if (e < 1) fades.push([c, cx, cy, z0, 1 - e]); continue; } }
+      if (PRISM) { const e = sstep(0, 1, S.pMode === 'size' ? prismState(p, z0 * dev >= S.pFrom * (devicePixelRatio || 1)) : prismState(p, prismZoomOn, S.pMode === 'stagger' ? prismDelay(p) : 0)); if (e > 0) { prisms.push([c, cx, cy, z0, e, p]); if (e < 1) fades.push([c, cx, cy, z0, 1 - e]); continue; } }
       // Líneas horizontales: circles
       if (roundNow()) { g.moveTo(cx + z / 2, cy); g.arc(cx, cy, z / 2, 0, Math.PI * 2); continue; }
       if (line && hh) g.rect(cx - z / 2, cy - z / 2, z, z);
@@ -1348,6 +1362,7 @@ const SLIDERS = {
   paintDur: { label: 'Vuelo', min: .1, max: 3, step: .05, fmt: v => v.toFixed(2).replace('.', ',') + ' s' },
   revHold: { label: 'Quieto al final', min: 0, max: .8, step: .01, fmt: pct },
   pFrom: { label: 'Prisma desde', min: 2, max: 400, step: 1, fmt: v => v + ' px' },
+  pSpread: { label: 'Escalonado', min: 0, max: 3, step: .05, fmt: v => v.toFixed(2).replace('.', ',') + ' s' },
   pDur: { label: 'Duración', min: 0, max: 3, step: .05, fmt: v => v.toFixed(2).replace('.', ',') + ' s' },
   pMove: { label: 'Movimiento', min: 0, max: 1, step: .01, fmt: pct },
   pSpeed: { label: 'Velocidad', min: 0, max: 3, step: .05, fmt: v => '×' + v.toFixed(2) },
@@ -1493,6 +1508,7 @@ function sync(fast) {
   $('#block-controls').hidden = preset !== 'blocks' || modelName.includes('.');
   $('#pbuild-controls').hidden = preset !== 'pbuild' || modelName.includes('.');
   $('#relief-controls').hidden = preset !== 'relief' || modelName.includes('.');
+  if ($('#pMode').value !== S.pMode) $('#pMode').value = S.pMode; { const h = S.pMode !== 'stagger'; if ($('#sl-pSpread').hidden !== h) $('#sl-pSpread').hidden = h; }
   { const lk = rotLocked(); for (const id of ['#sl-yaw', '#sl-pitch', '#turn']) if ($(id).hidden !== lk) $(id).hidden = lk; }
   $('#upload').hidden = preset === 'relief' && !modelName.includes('.'); // with Imagen: only Subir imagen
   if (preset && !modelName.includes('.') && presetSeed !== presetSig()) loadPreset();
@@ -2791,6 +2807,7 @@ PerceptaShared.init({ S, names: { one: 'ink', pal: 'pal', mono: 'mono', orig: 'o
 PerceptaHandoff.on('model-file', f => openFile(f));
 loadPreset();
 if (!PRISM) $('#prism-sec').hidden = true; // (the Prisma settings only in Prism)
+$('#pMode').addEventListener('change', e => { S.pMode = e.target.value; sync(); });
 window.PERCEPTA_SLIDERS = SLIDERS; // for the panel (DialKit): the sliders with uneven stops
 sync();
 </script>
