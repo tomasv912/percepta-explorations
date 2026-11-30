@@ -44,7 +44,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   healthcare (celeste + lavanda), finance (verde + celeste), supply chain (amarillo + verde), government (violeta +
   celeste), energy (verde + amarillo), manufacturing (celeste + violeta), alternative (violeta + amarillo). Modo
   **Lineal** (dos manejadores: inicio y fin) o **Por luz** (tres tonos de cada color según la luz, mezclados al azar).
-  Los que tienen amarillo solo existen en modo oscuro.
+  Los que tienen amarillo solo existen en modo oscuro. En Por luz, el lavanda usa los tonos del archivo de marca: `#9B7FEE`, `#8F87D8`,
+  `#DCDFFD`; el resto, los shades OKLCH.
 - Los **shades** de la marca siguen un criterio OKLCH común: mismo tono; 3 más oscuros hacia L 0,30 y 3 más claros
   hacia L 0,95 (`PrismSprite.shade` lo implementa).
 - Todo desplegable de color muestra la **miniatura** del color (lo hace `toolbar.js` sola, si las opciones tienen colores).

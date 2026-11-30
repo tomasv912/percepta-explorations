@@ -1182,7 +1182,9 @@ function toneList() {
 //           Monocromático. Those with yellow are only offered on the dark background.
 const GRADS = [['healthcare', '#84BFFF', '#E3DCFD'], ['finance', '#6BCDAE', '#84BFFF'], ['supply chain', '#F5B921', '#6BCDAE'], ['government', '#7B52D4', '#84BFFF'], ['energy', '#6BCDAE', '#F5B921'], ['manufacturing', '#84BFFF', '#7B52D4'], ['alternative', '#7B52D4', '#F5B921']];
 const gradOf = () => GRADS.find(g => g[0] === S.grad) || GRADS[0];
-const gradShades = c => [PrismSprite.shade(c, -2), PrismSprite.shade(c, -1), c]; // shadows, midtones, lights
+// shadows, midtones, lights of each colour (the lavender's are the ones drawn for it in the brand file, Shades)
+const GRAD_SHADES = { '#e3dcfd': ['#9B7FEE', '#8F87D8', '#DCDFFD'] };
+const gradShades = c => GRAD_SHADES[c.toLowerCase()] || [PrismSprite.shade(c, -2), PrismSprite.shade(c, -1), c];
 let gradMemo = { k: '', v: null };
 function gradColor(p) {
   const [, dom, acc] = gradOf(), n = (p.pick ?? .5) * 7.31 % 1;
