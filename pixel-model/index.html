@@ -244,10 +244,10 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
         <button class="ic" id="kf-fold" title="Plegar la línea de tiempo" aria-label="Plegar la línea de tiempo"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg></button>
       </div>
       <div class="kf-body">
-        <div class="kf-names"><span></span><span>Rotación</span><span>Posición</span><span>Zoom</span><span>Forma</span><span>Profundidad</span><span>Tamaño píxel</span><span>Color</span></div>
+        <div class="kf-names"><span></span><span>Rotación</span><span>Posición</span><span>Zoom</span><span>Forma</span><span>Profundidad</span><span>Tamaño píxel</span><span>Color</span><span class="kf-n-trans">Transición</span></div>
         <div class="kf-area" id="kf-area">
           <div class="kf-ruler" id="kf-ruler"></div>
-          <div class="kf-rows" id="kf-rows"><div class="kf-row" data-track="rot"></div><div class="kf-row" data-track="pos"></div><div class="kf-row" data-track="zoom"></div><div class="kf-row" data-track="shape"></div><div class="kf-row" data-track="depth"></div><div class="kf-row" data-track="pixels"></div><div class="kf-row" data-track="color"></div></div>
+          <div class="kf-rows" id="kf-rows"><div class="kf-row" data-track="rot"></div><div class="kf-row" data-track="pos"></div><div class="kf-row" data-track="zoom"></div><div class="kf-row" data-track="shape"></div><div class="kf-row" data-track="depth"></div><div class="kf-row" data-track="pixels"></div><div class="kf-row" data-track="color"></div><div class="kf-row" data-track="trans"></div></div>
           <div class="kf-play" id="kf-play"></div>
         </div>
       </div>
@@ -379,6 +379,19 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
         </div>
       </section>
 
+      <section id="trans-sec">
+        <h2>Transición</h2>
+        <div class="row" style="grid-template-columns:56px 1fr" title="El orden en que la foto se convierte en píxeles">
+          <span>Plantilla</span>
+          <label class="swatch bg-pick"><select id="trTpl" aria-label="Plantilla"></select></label>
+        </div>
+        <div id="sl-trP"></div>
+        <div id="sl-trSoft"></div>
+        <div id="sl-trDur"></div>
+        <button class="btn" id="tr-play" title="Reproduce la transición de ida y vuelta, en Duración">Reproducir</button>
+        <button class="btn" id="tr-keys" title="Pone dos keyframes de Transición en la línea de tiempo: la foto al principio y los píxeles en Duración (para exportar el video)">Animar en la timeline</button>
+      </section>
+
       <section id="prism-sec">
         <h2>Prisma</h2>
         <div class="row" style="grid-template-columns:56px 1fr" title="Cómo pasan de color a prisma: cada una según su tamaño (las más grandes primero), todas a la vez según el zoom, o todas a la vez pero escalonadas">
@@ -486,7 +499,7 @@ const DEFAULTS = {
   count: 40000, size: 3, sizeMin: .6, sizeMax: 3, contrast: 1, threshold: 0, edge: .8, jitter: 1, seed: 1,
   anim: 'none', fps: 8, boil: .35, floatAmp: 6, floatSpeed: .4, floatScale: 1, hoverRadius: 140, hoverForce: 1,
   ttDur: 6, ttFps: '24', ttDir: '1', ttFixed: true, turn: false, vidFmt: 'mp4',
-  monoPalette: 0, colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'a', pMode: 'size', pSpread: 1, pFrom: 100, pDur: .6, pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
+  monoPalette: 0, colorMode: 'random', colorSrc: 'pal', colorHow: 'random', trTpl: 'wipe', trP: .5, trSoft: .25, trDur: 3, pType: 'a', pMode: 'size', pSpread: 1, pFrom: 100, pDur: .6, pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
   rlDepth: 0, rlCut: 0, pbType: 'auto', mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
   paintRate: 2500, paintDur: 1.4, paintRand: true, revDir: 'up', revSoft: .12, revOrg: .7, revScale: true, revHold: .25, ease: 'inOut', entDir: 'left', entSpread: .5, entStagger: .6, entInf: false, entStay: .6,
 };
@@ -848,7 +861,7 @@ async function reliefImage() {
   x.drawImage(pic, 0, 0, gw, gh); let d = x.getImageData(0, 0, gw, gh).data;
   for (let k = 0; k < n; k++) { const r = d[k * 4], g = d[k * 4 + 1], b = d[k * 4 + 2]; lum[k] = (.2126 * r + .7152 * g + .0722 * b) / 255; rgb[k] = r << 16 | g << 8 | b; }
   x.drawImage(dep, 0, 0, gw, gh); d = x.getImageData(0, 0, gw, gh).data; for (let k = 0; k < n; k++) depth[k] = d[k * 4] / 255;
-  return { id: 'default', gw, gh, lum, rgb, alpha: null, depth, ar: pic.naturalWidth / pic.naturalHeight };
+  return { id: 'default', gw, gh, lum, rgb, alpha: null, depth, ar: pic.naturalWidth / pic.naturalHeight, picEl: pic };
 }
 function reliefMesh(R) {
   const L = R.video ? 96 : 240, cols = R.ar >= 1 ? L : Math.max(8, Math.round(L * R.ar)), rows = R.ar >= 1 ? Math.max(8, Math.round(L / R.ar)) : L;
@@ -883,7 +896,7 @@ function loadRelief() {
     clearTimeout(slow); reliefStatus('');
     reliefLoading = null; if (preset !== 'relief' || videoSource) return;
     if (version !== inputVersion) return loadRelief();
-    reliefSrc = R; const m = reliefMesh(R);
+    reliefSrc = R; trPhotoOf(R); const m = reliefMesh(R);
     if (!m.I.length) return toast('La imagen no tiene nada para levantar.');
     // a picture given (or Imagen chosen) is shown straight on: no turn, no tilt
     S.yaw = 0; S.pitch = 0;
@@ -1218,6 +1231,81 @@ function dofK(p) {
   return DOF_FAR + (1 - DOF_FAR) * t;
 }
 const sizeOf = p => S.size * lens() * dofK(p);
+// ---------- Transition (this page with ?look=transition) ----------
+// From a photo to its pixels. The photo (Imagen's picture, straight on) is drawn under the particles, exactly where its
+// pixels are; Progreso goes from 0 (the photo) to 1 (the pixels), and the Plantilla decides the order things change
+// in: each place (and each particle) gets a key from 0 to 1, and it changes when Progreso passes it, over Suavidad.
+//   wipe      left to right            radial   from the middle out          light    the dark first
+//   depth     the near first           dissolve each particle at its moment   assemble they fly in from around
+//   mosaic    the photo breaks into blocks that grow, then the pixels take their place
+const TRANS = new URLSearchParams(location.search).get('look') === 'transition';
+const TR_TPL = [['wipe', 'Barrido'], ['radial', 'Radial'], ['light', 'Por luz'], ['depth', 'Profundidad'], ['dissolve', 'Disolver'], ['assemble', 'Ensamblar'], ['mosaic', 'Mosaico']];
+let trNow = null, trImg = null, trImgOf = null;
+function trPhotoOf(R) {
+  if (R.picEl) { trImg = R.picEl; trImgOf = R.id; return; }
+  if (!R.pic) return;
+  const el = new Image(); el.onload = () => { trImg = el; trImgOf = R.id; schedule(); }; el.src = R.pic;
+}
+// where the photo is on the artboard (before the lens): the relief laid flat, straight on
+function trRect() {
+  if (!reliefSrc || !fitAt || preset !== 'relief' || modelName.includes('.') || fitKey !== fitKeyNow()) return null;
+  const [cx, cy, , r] = fitAt, ar = reliefSrc.ar, box = viewBoxNow(), k = AW / (box.x1 - box.x0);
+  const X0 = (-ar / 2 - cx) / r, X1 = (ar / 2 - cx) / r, Y0 = -(.5 - cy) / r, Y1 = -(-.5 - cy) / r;
+  return { x: (X0 - box.x0) * k + S.panX, y: (Y0 - box.y0) * k + S.panY, w: (X1 - X0) * k, h: (Y1 - Y0) * k };
+}
+const trGrid = (A, u, v) => { const R = reliefSrc; if (!R || !A) return .5; const i = Math.min(R.gw - 1, Math.max(0, Math.floor(u * R.gw))), j = Math.min(R.gh - 1, Math.max(0, Math.floor(v * R.gh))); return A[j * R.gw + i]; };
+// the key of a place (u, v across the photo); for a particle, its own number and darkness too
+function trKey(tpl, u, v, n, dark) {
+  if (tpl === 'wipe') return u;
+  if (tpl === 'radial') return Math.min(1, Math.hypot(u - .5, v - .5) / .7072);
+  if (tpl === 'light') return dark == null ? trGrid(reliefSrc?.lum, u, v) : 1 - dark;
+  if (tpl === 'depth') return 1 - trGrid(reliefSrc?.depth, u, v);
+  return n == null ? .5 : n; // dissolve, assemble: each particle at its own moment; the photo fades evenly
+}
+function trSetup(list) {
+  const R = trRect(); if (!R) return null;
+  list.forEach((p, i) => { p._ti = i; });
+  const w = Math.max(.02, S.trSoft);
+  return { R, tpl: S.trTpl, P: S.trP, w, q: k => clamp((S.trP * (1 + w) - k) / w) };
+}
+const trNum = p => nHash((p.id ?? p._ti) | 0, 23, 5);
+function trParticle(p, x, y) {
+  const t = trNow; if (t.tpl === 'mosaic') return clamp((t.P - .55) / .45);
+  return t.q(trKey(t.tpl, (x - t.R.x) / t.R.w, (y - t.R.y) / t.R.h, trNum(p), p.tone));
+}
+// Ensamblar: where a particle flies in from (round about its place, as far as a third of the photo)
+function trFly(p) { const a = nHash((p.id ?? p._ti) | 0, 3, 77) * 6.283, d = (.15 + nHash((p.id ?? p._ti) | 0, 9, 1) * .35) * trNow.R.w; return [Math.cos(a) * d, Math.sin(a) * d]; }
+// the photo: where its place has not turned yet (a mask of the keys, soft), or (Mosaico) breaking into blocks
+let trLayer = null, trMask = null, trSmall = null;
+function trPhoto(ctx, ox, oy) {
+  const R = trRect(); if (!R || !trImg || S.trP >= 1) return;
+  const f = lens(), x0 = lensX(R.x, f) - ox, y0 = lensY(R.y, f) - oy, w = R.w * f, h = R.h * f, T = ctx.getTransform(), W = ctx.canvas.width, H = ctx.canvas.height;
+  ctx.save();
+  if (S.trTpl === 'mosaic') {
+    // the blocks grow (to about four pixels' size) as Progreso goes to .6, and fade as the pixels come
+    const g = sstep(0, .6, S.trP), cells = Math.max(2, Math.round(w / Math.max(1, (1 - g) * w / 400 + g * S.sizeMax * f * 4)));
+    const ch = Math.max(2, Math.round(cells * h / w)), sm = trSmall ||= document.createElement('canvas');
+    if (sm.width !== cells || sm.height !== ch) { sm.width = cells; sm.height = ch; }
+    sm.getContext('2d').drawImage(trImg, 0, 0, cells, ch);
+    ctx.globalAlpha = 1 - sstep(.55, 1, S.trP); ctx.imageSmoothingEnabled = g < .05; ctx.drawImage(g < .05 ? trImg : sm, x0, y0, w, h);
+    ctx.restore(); return;
+  }
+  // the mask: one cell per few percent of the photo, each as see-through as its place has turned
+  const MW = 120, MH = Math.max(2, Math.round(MW * h / w)), mk = trMask ||= document.createElement('canvas');
+  if (mk.width !== MW || mk.height !== MH) { mk.width = MW; mk.height = MH; }
+  const mx = mk.getContext('2d'), id = mx.createImageData(MW, MH), wq = Math.max(.02, S.trSoft);
+  for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) {
+    const k = trKey(S.trTpl, (i + .5) / MW, (j + .5) / MH, null, null), q = S.trTpl === 'dissolve' || S.trTpl === 'assemble' ? S.trP : clamp((S.trP * (1 + wq) - k) / wq); // (dissolve, assemble: the photo fades evenly)
+    id.data[(j * MW + i) * 4 + 3] = Math.round(255 * (1 - sstep(0, 1, q)));
+  }
+  mx.putImageData(id, 0, 0);
+  const L = trLayer ||= document.createElement('canvas'); if (L.width !== W || L.height !== H) { L.width = W; L.height = H; }
+  const lx = L.getContext('2d'); lx.setTransform(1, 0, 0, 1, 0, 0); lx.clearRect(0, 0, W, H); lx.setTransform(T);
+  lx.globalCompositeOperation = 'source-over'; lx.imageSmoothingEnabled = true; lx.imageSmoothingQuality = 'high'; lx.drawImage(trImg, x0, y0, w, h);
+  lx.globalCompositeOperation = 'destination-in'; lx.drawImage(mk, x0, y0, w, h); lx.globalCompositeOperation = 'source-over';
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(L, 0, 0);
+  ctx.restore();
+}
 // Prism (the exploration of that name: this page with ?look=prism): a particle big enough on screen becomes a prism, a
 // glass sphere with bubbles of its colour (prism-sprite.js), once it is bigger than Prisma desde on screen (in screen
 // pixels: twice as many device pixels on a 2× screen), turning over Duración (in seconds); smaller, it is flat colour.
@@ -1260,6 +1348,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   kfColorPrep(list); themePrep(list);
   if (gridded()) list = snapList(list);
   if (PRISM) { if (list.length !== prismLen) { prismLen = list.length; prismByIdx.clear(); } list.forEach((p, i) => { p._pi = i; }); prismZoomOn = S.sizeMax * lens() * prismCss() >= S.pFrom; }
+  trNow = TRANS ? trSetup(list) : null;
   const groups = new Map(), T = ctx.getTransform(), dev = Math.hypot(T.a, T.b), prisms = [], fades = [], CW = ctx.canvas.width, CH = ctx.canvas.height;
   for (const p of list) { const c = colorOf(p); let l = groups.get(c); if (!l) groups.set(c, l = []); l.push(p); }
   for (const [c, l] of groups) {
@@ -1269,9 +1358,11 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
     if (line) { ctx.strokeStyle = c; ctx.lineWidth = S.strokeW; ctx.lineJoin = 'miter'; }
     for (const p of l) {
       // Reveal: a pixel growing in is drawn at its share of the size (p.sc), from its middle
-      const s = sizeOf(p), z0 = p.sc === undefined ? s : s * p.sc; if (z0 <= .05) continue;
+      const s = sizeOf(p); let z0 = p.sc === undefined ? s : s * p.sc; if (z0 <= .05) continue;
+      let px = p.x + (p.dx || 0), py = p.y + (p.dy || 0);
+      if (trNow) { const e = trParticle(p, px, py); if (e <= 0) continue; z0 *= e < 1 ? sstep(0, 1, e) : 1; if (trNow.tpl === 'assemble' && e < 1) { const o = trFly(p); px += o[0] * (1 - sstep(0, 1, e)); py += o[1] * (1 - sstep(0, 1, e)); } }
       const hh = line ? PerceptaStroke.half(z0 / 2, S.strokeW) : 0, g = line && hh ? ctx : line ? solid : ctx, z = line && hh ? hh * 2 : z0;
-      const cx = lensX(p.x + (p.dx || 0), f) - ox, cy = lensY(p.y + (p.dy || 0), f) - oy;
+      const cx = lensX(px, f) - ox, cy = lensY(py, f) - oy;
       { const X = T.a * cx + T.c * cy + T.e, Y = T.b * cx + T.d * cy + T.f, m = z0 * dev; if (X < -m || Y < -m || X > CW + m || Y > CH + m) continue; } // off the canvas (zoomed in, most are)
       if (PRISM) { const e = sstep(0, 1, S.pMode === 'size' ? prismState(p, z0 * dev >= S.pFrom * (devicePixelRatio || 1)) : prismState(p, prismZoomOn, S.pMode === 'stagger' ? prismDelay(p) : 0)); if (e > 0) { prisms.push([c, cx, cy, z0, e, p]); if (e < 1) fades.push([c, cx, cy, z0, 1 - e]); continue; } }
       // Líneas horizontales: circles
@@ -1301,6 +1392,7 @@ let bloomL = null, bloomLv = [];
 const GLOW = new Set(['#f5b921', '#fafafa', '#e3dcfd']); // amarillo, blanco, lavanda
 function drawB(ctx, list, ox = 0, oy = 0, q = RES) {
   kfColorPrep(list); themePrep(list);
+  if (TRANS) trPhoto(ctx, ox, oy); // (Transition: the photo, where the pixels haven't come yet)
   if (!(S.bloom > 0)) return draw(ctx, list, ox, oy, q);
   const T = ctx.getTransform(), W = ctx.canvas.width, H = ctx.canvas.height, sc = Math.hypot(T.a, T.b);
   const L = bloomL ||= document.createElement('canvas'); if (L.width !== W || L.height !== H) { L.width = W; L.height = H; }
@@ -1362,6 +1454,9 @@ const SLIDERS = {
   paintDur: { label: 'Vuelo', min: .1, max: 3, step: .05, fmt: v => v.toFixed(2).replace('.', ',') + ' s' },
   revHold: { label: 'Quieto al final', min: 0, max: .8, step: .01, fmt: pct },
   pFrom: { label: 'Prisma desde', min: 2, max: 400, step: 1, fmt: v => v + ' px' },
+  trP: { label: 'Progreso', min: 0, max: 1, step: .01, fmt: pct, emph: true },
+  trSoft: { label: 'Suavidad', min: .02, max: 1, step: .01, fmt: pct },
+  trDur: { label: 'Duración', min: .5, max: 12, step: .5, fmt: v => v.toLocaleString('es') + ' s' },
   pSpread: { label: 'Escalonado', min: 0, max: 3, step: .05, fmt: v => v.toFixed(2).replace('.', ',') + ' s' },
   pDur: { label: 'Duración', min: 0, max: 3, step: .05, fmt: v => v.toFixed(2).replace('.', ',') + ' s' },
   pMove: { label: 'Movimiento', min: 0, max: 1, step: .01, fmt: pct },
@@ -1517,6 +1612,7 @@ function sync(fast) {
   $('#block-controls').hidden = preset !== 'blocks' || modelName.includes('.');
   $('#pbuild-controls').hidden = preset !== 'pbuild' || modelName.includes('.');
   $('#relief-controls').hidden = preset !== 'relief' || modelName.includes('.');
+  if ($('#trTpl').value !== S.trTpl) $('#trTpl').value = S.trTpl;
   if ($('#pMode').value !== S.pMode) $('#pMode').value = S.pMode; { const h = S.pMode !== 'stagger'; if ($('#sl-pSpread').hidden !== h) $('#sl-pSpread').hidden = h; }
   { const lk = rotLocked(); for (const id of ['#sl-yaw', '#sl-pitch', '#turn']) if ($(id).hidden !== lk) $(id).hidden = lk; }
   $('#upload').hidden = preset === 'relief' && !modelName.includes('.'); // with Imagen: only Subir imagen
@@ -2271,9 +2367,9 @@ function syncModeBar() {
 // a track of keys. Between two keys the value eases along the curve chosen for that stretch (its button in the
 // middle). I opens the menu to insert a key of any of the three at the playhead, with the view as it is now.
 // Playing (or scrubbing) sets the view at that moment; Píxeles fijos keeps the pixels on the model while it moves.
-const KF = { multi: new Set(), dur: 5, t: 0, rot: [], pos: [], zoom: [], shape: [], depth: [], pixels: [], color: [], mRot: 180, mNoise: 50, mSpread: 60, sel: null, playing: false, open: false };
+const KF = { multi: new Set(), dur: 5, t: 0, rot: [], pos: [], zoom: [], shape: [], depth: [], pixels: [], color: [], trans: [], mRot: 180, mNoise: 50, mSpread: 60, sel: null, playing: false, open: false };
 const kfDepthState = () => [S.rlDepth, ...S.dofA, ...S.dofB, Number(S.dof)];
-const KF_TRACKS = { rot: 'rotación', pos: 'posición', zoom: 'zoom', shape: 'forma', depth: 'profundidad', pixels: 'tamaño del píxel', color: 'color' };
+const KF_TRACKS = { rot: 'rotación', pos: 'posición', zoom: 'zoom', shape: 'forma', depth: 'profundidad', pixels: 'tamaño del píxel', color: 'color', trans: 'transición' };
 // Curves: Lineal, Suave (in and out), Entrada (slow start), Salida (slow end), Constante (holds, then jumps).
 const EASES = [['inout', 'Suave', u => u * u * (3 - 2 * u)], ['linear', 'Lineal', u => u], ['in', 'Entrada suave', u => u * u * u], ['out', 'Salida suave', u => 1 - (1 - u) ** 3], ['hold', 'Constante', u => u < 1 ? 0 : 1]];
 const easeFn = k => (EASES.find(e => e[0] === k) || EASES[0])[2];
@@ -2298,12 +2394,12 @@ function kfValue(track, t) {
 }
 // the view at time t: what the tracks say, the rest as it is
 function kfView(t) {
-  const r = kfValue('rot', t), p = kfValue('pos', t), z = kfValue('zoom', t), d = kfValue('depth', t), px = kfValue('pixels', t);
-  return { yaw: r ? r[0] : S.yaw, pitch: r ? r[1] : S.pitch, panX: p ? p[0] : S.panX, panY: p ? p[1] : S.panY, zoom: z ? z[0] : S.zoom, rlDepth: d ? d[0] : S.rlDepth, dofA: d?.length >= 6 ? d.slice(1, 3) : S.dofA.slice(), dofB: d?.length >= 6 ? d.slice(3, 5) : S.dofB.slice(), dof: d?.length >= 6 ? !!d[5] : S.dof, sizeMin: px ? px[0] : S.sizeMin, sizeMax: px ? px[1] : S.sizeMax };
+  const r = kfValue('rot', t), p = kfValue('pos', t), z = kfValue('zoom', t), d = kfValue('depth', t), px = kfValue('pixels', t), tp = kfValue('trans', t);
+  return { yaw: r ? r[0] : S.yaw, pitch: r ? r[1] : S.pitch, panX: p ? p[0] : S.panX, panY: p ? p[1] : S.panY, zoom: z ? z[0] : S.zoom, rlDepth: d ? d[0] : S.rlDepth, dofA: d?.length >= 6 ? d.slice(1, 3) : S.dofA.slice(), dofB: d?.length >= 6 ? d.slice(3, 5) : S.dofB.slice(), dof: d?.length >= 6 ? !!d[5] : S.dof, sizeMin: px ? px[0] : S.sizeMin, sizeMax: px ? px[1] : S.sizeMax, trP: tp ? tp[0] : S.trP };
 }
 const kfApply = v => { S.yaw = wrapDeg(v.yaw); S.pitch = v.pitch; S.panX = v.panX; S.panY = v.panY; S.zoom = v.zoom;
   S.dofA = v.dofA.slice(); S.dofB = v.dofB.slice(); S.dof = v.dof; window.syncTools?.();
-  S.rlDepth = v.rlDepth; S.sizeMax = v.sizeMax; S.sizeMin = Math.min(v.sizeMin, v.sizeMax); S.size = S.sizeMax;
+  S.trP = v.trP; S.rlDepth = v.rlDepth; S.sizeMax = v.sizeMax; S.sizeMin = Math.min(v.sizeMin, v.sizeMax); S.size = S.sizeMax;
   // Playback and export do not call sync(): rebuild the image relief here as its depth changes.
   if (preset === 'relief' && reliefSrc && !modelName.includes('.') && presetSeed !== presetSig()) loadPreset();
 };
@@ -2549,7 +2645,7 @@ function kfHoldFrame(fast) {
 function kfInsert(track) {
   if (videoSource && !KF.open) kfOpen(true);
   const t = KF.t, K = KF[track];
-  let v = track === 'rot' ? [S.yaw, S.pitch] : track === 'pos' ? [S.panX, S.panY] : track === 'shape' ? { model, col: modelCol, alb: modelAlb, dep: modelDep, name: modelName } : track === 'depth' ? kfDepthState() : track === 'pixels' ? [S.sizeMin, S.sizeMax] : track === 'color' ? kfColorState() : [S.zoom];
+  let v = track === 'rot' ? [S.yaw, S.pitch] : track === 'pos' ? [S.panX, S.panY] : track === 'shape' ? { model, col: modelCol, alb: modelAlb, dep: modelDep, name: modelName } : track === 'depth' ? kfDepthState() : track === 'pixels' ? [S.sizeMin, S.sizeMax] : track === 'color' ? kfColorState() : track === 'trans' ? [S.trP] : [S.zoom];
   if (track === 'shape' && !model) return toast('El modelo todavía se está cargando.');
   if (track === 'rot' && K.length) {
     // the turn goes the short way from the key before it (yaw is kept unwrapped, so turns past 180° add up)
@@ -2576,7 +2672,7 @@ let kfMouse = null;
 addEventListener('pointermove', e => { kfMouse = [e.clientX, e.clientY]; });
 function kfInsertMenu(x, y) {
   const it = (v, label, key) => `<button role="menuitem" data-v="${v}" data-key="${key}">${label}<kbd>${key.toUpperCase()}</kbd></button>`;
-  kfMenu(`<h4>Insertar keyframe</h4>${it('pos', 'Posición', 'p')}${it('rot', 'Rotación', 'r')}${it('zoom', 'Zoom', 'z')}${it('shape', 'Forma (el modelo de ahora)', 'f')}${it('depth', 'Profundidad (Lejos / Cerca y relieve)', 'd')}${it('pixels', 'Tamaño del píxel', 's')}${it('color', 'Color (modo, paleta, tinta y fondo)', 'c')}<hr>${it('all', 'Todas las propiedades', 't')}`, x, y,
+  kfMenu(`<h4>Insertar keyframe</h4>${it('pos', 'Posición', 'p')}${it('rot', 'Rotación', 'r')}${it('zoom', 'Zoom', 'z')}${it('shape', 'Forma (el modelo de ahora)', 'f')}${it('depth', 'Profundidad (Lejos / Cerca y relieve)', 'd')}${it('pixels', 'Tamaño del píxel', 's')}${it('color', 'Color (modo, paleta, tinta y fondo)', 'c')}${TRANS ? it('trans', 'Transición (Progreso)', 'x') : ''}<hr>${it('all', 'Todas las propiedades', 't')}`, x, y,
     v => v === 'all' ? ['rot', 'pos', 'zoom', 'depth', 'pixels', 'color'].forEach(kfInsert) : kfInsert(v));
 }
 addEventListener('keydown', e => {
@@ -2718,7 +2814,7 @@ function kfAutoKey() {
   if (p && (Math.abs(p.v[0] - S.panX) > 1e-6 || Math.abs(p.v[1] - S.panY) > 1e-6)) { p.v = [S.panX, S.panY]; changed = true; }
   if (z && Math.abs(z.v[0] - S.zoom) > 1e-9) { z.v = [S.zoom]; changed = true; }
   { const c = kfNow('color'), v = kfColorState(); if (c && JSON.stringify(v) !== JSON.stringify(c.v)) { c.v = v; changed = true; } }
-  for (const [tr, value] of [['depth', kfDepthState()], ['pixels', [S.sizeMin, S.sizeMax]]]) {
+  for (const [tr, value] of [['depth', kfDepthState()], ['pixels', [S.sizeMin, S.sizeMax]], ['trans', [S.trP]]]) {
     const k = kfNow(tr);
     if (k && value.some((v, i) => Math.abs(v - k.v[i]) > 1e-9)) { k.v = value; changed = true; }
   }
@@ -2816,6 +2912,20 @@ PerceptaShared.init({ S, names: { one: 'ink', pal: 'pal', mono: 'mono', orig: 'o
 PerceptaHandoff.on('model-file', f => openFile(f));
 loadPreset();
 if (!PRISM) $('#prism-sec').hidden = true; // (the Prisma settings only in Prism)
+// Transition: its section, its play button and its timeline track (only here)
+$('#trTpl').innerHTML = TR_TPL.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+$('#trTpl').addEventListener('change', e => { S.trTpl = e.target.value; sync(); });
+let trPlay = 0;
+$('#tr-play').addEventListener('click', () => {
+  if (trPlay) { cancelAnimationFrame(trPlay); trPlay = 0; $('#tr-play').textContent = 'Reproducir'; return; }
+  const t0 = performance.now(), from = S.trP; $('#tr-play').textContent = 'Detener';
+  const step = now => { const k = ((now - t0) / 1000 / S.trDur + from) % 2; S.trP = k < 1 ? k : 2 - k; sync(true); trPlay = requestAnimationFrame(step); };
+  trPlay = requestAnimationFrame(step);
+});
+$('#tr-keys').addEventListener('click', () => { if (!KF.open) kfOpen(true); KF.trans = []; KF.dur = Math.max(KF.dur, S.trDur); $('#kf-dur').value = KF.dur; const keep = S.trP; KF.t = 0; S.trP = 0; kfInsert('trans'); KF.t = S.trDur; S.trP = 1; kfInsert('trans'); S.trP = keep; kfSeek(0); toast('Transición en la timeline: de la foto (0 s) a los píxeles (' + S.trDur + ' s)'); });
+if (!TRANS) { $('#trans-sec').hidden = true; document.querySelectorAll('[data-track="trans"], .kf-names .kf-n-trans').forEach(e => e.remove()); }
+else document.title = 'Transition';
+{ const n = document.querySelectorAll('.kf-rows .kf-row').length; $('.kf-rows').style.gridTemplateRows = `repeat(${n}, 1fr)`; $('.kf-names').style.gridTemplateRows = `22px repeat(${n}, 1fr)`; }
 $('#pMode').addEventListener('change', e => { S.pMode = e.target.value; sync(); });
 window.PERCEPTA_SLIDERS = SLIDERS; // for the panel (DialKit): the sliders with uneven stops
 sync();

@@ -7,6 +7,7 @@
   const EXPLORATIONS = [
     { name: 'Pixel', path: '', also: ['pixel-model/', 'pixel-image/'] },
     { name: 'Prism', path: 'prism/' },
+    { name: 'Transition', path: 'transition/' },
   ];
   // Tools that belong to no direction: only on Home, not in the bar.
   const GENERAL = [{ name: 'Photo Preset', path: 'photo-preset/' }];
