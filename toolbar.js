@@ -461,7 +461,7 @@
       'Separación de las líneas': 'Entre líneas', 'Tamaño mínimo': 'Tamaño mín', 'Tamaño máximo': 'Tamaño máx', 'Subir imagen o modelo 3D': 'Subir',
       'Subir modelo 3D o imagen': 'Subir', 'Color de los cubos': 'Color', 'Sombras proyectadas': 'Sombras', 'Luz ambiente': 'Ambiente',
       'Orden de los píxeles': 'Orden', 'Seguir la forma': 'Seguir forma', 'Resolución al exportar': 'Resolución', 'Comportamiento': 'Modo',
-      'Comportamiento del color': 'Modo', 'Llevar a la paleta (luz y saturación)': 'A la paleta', 'Solo la paleta (sin blanco ni negro)': 'Solo paleta', 'Bloom solo en amarillo, blanco y lavanda': 'Bloom selectivo', 'Solo los 3 colores (sin blanco ni negro)': 'Solo 3 colores',
+      'Comportamiento del color': 'Modo', 'Llevar a la paleta (luz y saturación)': 'A la paleta', 'Solo la paleta (sin blanco ni negro)': 'Solo paleta', 'Bloom solo en amarillo, blanco y lavanda': 'Bloom selectivo', 'Profundidad del vidrio': 'Prof. vidrio', 'Desenfoque del vidrio': 'Desenf. vidrio', 'Solo los 3 colores (sin blanco ni negro)': 'Solo 3 colores',
       'Cantidad de manzanas': 'Manzanas', 'Tipo de edificio': 'Tipo', 'Retiros (escalonado)': 'Retiros', 'Torsión (torcido)': 'Torsión',
       'Coronamiento y aguja': 'Aguja', 'Afinado arriba': 'Afinado', 'Losas salientes': 'Losas', 'Altura de las manzanas': 'Altura' };
     const short = t => { t = (t || '').replace(/\s+/g, ' ').trim(); return SHORT[t] || t.replace(/\s*\([^)]*\)$/, ''); };

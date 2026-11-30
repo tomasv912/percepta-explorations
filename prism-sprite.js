@@ -120,6 +120,7 @@
   // lit sphere: light shade, colour, dark shade, with a soft dark rim), so a moving prism is just drawn again.
   const WARM = '#FFC266'; // B: the warm light inside (the Figma orbs: a pale yellow to orange core)
   const GLASS = { refraction: 1, depth: 75 / 120, dispersion: 1, light: 1, splay: 1, blur: 47.6 / 120, lightAngle: -2.36 };
+  let glassSig = JSON.stringify(GLASS);
   const VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
   const FS = `precision highp float;
 uniform vec2 uRes; uniform float uScale; uniform int uN; uniform vec4 uB[36]; uniform vec3 uC[16];
@@ -148,17 +149,31 @@ vec4 field(vec2 p, float bw) {
   }
   for (int i = 0; i < 36; i++) {
     if (i >= uN) break;
-    vec4 b = uB[i]; vec2 q = (p - b.xy) / b.z; float d = length(q);
+    vec4 b = uB[i];
     float ci = mod(b.w, 10.), lv = floor(b.w / 10. + .01), soft = lv > 2.5 ? .133 : lv > 1.5 ? .05 : lv > .5 ? .07 : 0.; // (+10 an atom's echo or far orbit, +20 a little soft, +30 out of focus)
-    float w = max((bw + soft + uStyle * (ci > 3.5 ? .34 : .14)) / b.z, 1.5 / (uRes.x * .5 * b.z)); // (B: every bubble blurred as in Figma: 16 px, the dark blob 40, of the 120 px radius)
-    float m = 1. - smoothstep(1. - w, 1. + w, d);
+    float blur = bw + soft + uStyle * (ci > 3.5 ? .34 : .14); // (B: every bubble blurred as in Figma: 16 px, the dark blob 40, of the 120 px radius)
+    vec3 c; float m;
+    if (lv > 1.5 && lv < 3.5) {
+      // out of focus as through a lens (bokeh): the circle grows by its blur and stays an even disc of its colour with
+      // a soft but definite edge, fainter the more it has spread (its light shared over a larger disc)
+      float R2 = b.z + soft * .9, d2 = length((p - b.xy) / R2), we = max(.12, bw / R2) * (soft / (soft + .03));
+      m = (1. - smoothstep(1. - we, 1. + we * .4, d2)) * clamp(pow(b.z / R2, 1.6) * 1.15, .3, 1.);
+      c = mix(ramp(ci, .42), shadeOf(ci, 0), .15 + .2 * smoothstep(.55, 1., d2)); // (a faintly brighter rim, as real bokeh)
+    } else {
+      vec2 q = (p - b.xy) / b.z; float d = length(q);
+      float w = max(blur / b.z, 1.5 / (uRes.x * .5 * b.z));
+      m = 1. - smoothstep(1. - w, 1. + w, d);
+      float g = clamp(length(q - vec2(-.32, -.38)) / 1.42, 0., 1.);
+      // a blurred ball is lit and shaded less and less (and its spread edge is its middle colour, not its shadow: no
+      // dark halo round a soft ball, which on the light background read as a shadow)
+      float fade = smoothstep(.02, .35, w);
+      g = mix(g, .5, clamp(fade * .85 + uStyle * w * .6, 0., .85));
+      c = ramp(ci, g);
+      // the Figma ball's two inner shadows: its dark shade, 12 px in from the edge, then its light shade, 3.8 px
+      // (of the 120 px radius); towards the colour's own dark and light, never towards black
+      if (ci < 3.5) { float e = max(0., 1. - d) * b.z, k = (1. - fade) * (1. - uStyle * .7) * step(d, 1.); c = mix(c, shadeOf(ci, 2), exp(-e / .05) * .85 * k); c = mix(c, shadeOf(ci, 0), exp(-e / .016) * .75 * k); }
+    }
     if (m <= 0.) continue;
-    float g = clamp(length(q - vec2(-.32, -.38)) / 1.42, 0., 1.);
-    g = mix(g, .5, clamp(uStyle * w * .6, 0., .85)); // (a blurred bubble's light is blurred with it)
-    vec3 c = ramp(ci, g);
-    // the Figma ball's two inner shadows: its dark shade, 12 px in from the edge, then its light shade, 3.8 px
-    // (of the 120 px radius); towards the colour's own dark and light, never towards black
-    if (ci < 3.5) { float e = max(0., 1. - d) * b.z; c = mix(c, shadeOf(ci, 2), exp(-e / .05) * .85 * (1. - uStyle * .7)); c = mix(c, shadeOf(ci, 0), exp(-e / .016) * .75 * (1. - uStyle * .7)); }
     col = col * (1. - m) + c * m; a = a * (1. - m) + m;
   }
   return vec4(col, a);
@@ -284,6 +299,9 @@ void main() {
     seed: 1, // (C / D: each seed builds other atoms)
     // how much bigger than the particle a drawing is (B's glow reaches out of its sphere)
     extent() { return this.style === 'b' ? 1 / B_SPHERE : 1; },
+    // the glass's settings (as the Figma Glass effect: refraction, depth, dispersion, light, and its blur); a change
+    // draws every prism again
+    setGlass(o) { Object.assign(GLASS, o); const sg = JSON.stringify(GLASS); if (sg !== glassSig) { glassSig = sg; cache.clear(); live = new Map(); liveKey = ''; } },
     // the prism of a colour (accent: another colour of the palette for the small bubbles), one of VARIANTS layouts
     // anim (optional): { t: seconds, move: 0–1, speed, turb } — the bubbles drifting; without it, the still prism
     // px: how big it is drawn (device pixels), so a big prism is drawn finely enough (256, 512 or 1024 across)
