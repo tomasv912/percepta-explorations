@@ -76,12 +76,14 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism
 
 - Partícula **A** (prisma de vidrio con burbujas), **B** (esfera suave que brilla), **C** (átomo con la paleta
-  mezclada), **D** (átomo de un solo color), **E** (los círculos de Figma, tal cual). Diseños en Figma: archivo
+  mezclada), **D** (átomo de un solo color), **E** (círculos como los de Figma, procedurales). Diseños en Figma: archivo
   "Percepta – Brand (b.)", nodos 5971:970 (A), 5969:2815 (B), 5996:551 (C/D), sección Shades 5956:5009. Todas juntas
   en la sección 6011:1236 (fila de abajo: E).
-- **E = los diseños de Figma, 1 a 1** (`E_FIGMA` en `prism-sprite.js`): 6001:763 verde, 6001:625 celeste, 6001:675
-  amarillo, 6001:650 lila; cada círculo con su posición, tamaño, degradé, desenfoque y sombras interiores, en su orden de
-  capas (en Figma esos círculos están girados 180°: las posiciones son las que se ven). Violeta, lavanda u otro color usan
+- **E se arma con los diseños de Figma** (`E_FIGMA` en `prism-sprite.js`: 6001:763 verde, 6001:625 celeste, 6001:675
+  amarillo, 6001:650 lila; cada círculo con su degradé, desenfoque y sombras interiores, en su orden de capas; en Figma
+  están girados 180°). **Procedural, siempre distinta** (`eDesign`): los mismos círculos, ubicados de nuevo con las
+  reglas de los diseños (chicos en anillo hacia el borde, medianos en cualquier lado, grandes nítidos cerca del centro,
+  los nítidos sin taparse del todo), según variante y Semilla (16 variantes por color). Violeta, lavanda u otro color usan
   el diseño de tono más cercano con sus propios tonos. En claro, los toques amarillos pasan a verde (salvo si la
   partícula es amarilla). La curva del vidrio de E (`E_GLASS`) se ajustó comparando píxel a píxel con las capturas.
 - **Parámetros del vidrio** en la sección Prisma: Refracción, Profundidad del vidrio, Dispersión, Luz y Desenfoque del

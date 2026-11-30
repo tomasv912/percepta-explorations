@@ -94,7 +94,7 @@
   }
   function layout(main, variant, t = 0, move = 0, turb = 1, style = 'a', seed = 1) {
     if (style === 'c' || style === 'd') return atom(variant, t, move, turb, seed);
-    if (style === 'e') return circles(eDesign(main, true), variant, t, move, turb);
+    if (style === 'e') return circles(eDesign(main, true, variant, seed), variant, t, move, turb);
     const r = rng(variant * 7919 + parseInt(main.slice(1), 16) % 9973), balls = [];
     // B: a big, dark, very soft blob too (which 2), off to one side
     if (style === 'b') { const a = r() * Math.PI * 2; balls.push([Math.cos(a) * .35, Math.sin(a) * .35, .42 + r() * .12, 4]); }
@@ -307,8 +307,14 @@ void main() {
   const E_OWN = { green: '#6bcdae,#40bf97', blue: '#84bfff,#4ca2ff', yellow: '#f8e2a8,#f5b921', purple: '#c6a9ff,#b386ff' };
   const E_MAIN = { green: '#6bcdae', blue: '#84bfff', yellow: '#f5b921', purple: '#b386ff' };
   const eMemo = new Map();
-  function eDesign(m, yellowOk) {
-    const mk = m + yellowOk; if (eMemo.has(mk)) return eMemo.get(mk);
+  // Every E is a new composition built the way the Figma designs are (their circles are its parts, in their layer
+  // order, with their gradients, blurs and shadows), only placed anew: the small ones (0.06 across) on a ring towards
+  // the rim, the middle ones (0.08–0.22) anywhere but the very rim, the big sharp ones (0.25+) near the middle; sizes
+  // a little different, some small ones left out, and the middle ones' blur taken from among the design's own. The
+  // sharp ones keep apart, so they read as in the designs (one in front of another, never one swallowing another).
+  function eDesign(m, yellowOk, variant = 0, seed = 1) {
+    const mk = m + yellowOk + '|' + variant + '|' + seed; if (eMemo.has(mk)) return eMemo.get(mk);
+    if (eMemo.size > 400) eMemo.clear();
     let key = Object.keys(E_MAIN).find(k => E_MAIN[k] === m);
     const exact = !!key;
     if (!key) { const h = hueOf(m); let best = 9; for (const k in E_MAIN) { let dh = Math.abs(hueOf(E_MAIN[k]) - h); dh = Math.min(dh, 6.283 - dh); if (dh < best) { best = dh; key = k; } } }
@@ -320,7 +326,23 @@ void main() {
       if (!yellowOk && m !== YELLOW_E) { g = g.map(c => NO_YELLOW[c] || c); s = s.map(c => NO_YELLOW[c] || c); }
       return { x: b[0], y: b[1], r: b[2], blur: b[3], g, s, sr: [b[8], b[10]] };
     });
-    out.forEach(b => { b.mean = eMean(b); }); eMemo.set(mk, out); return out;
+    const r = rng(variant * 92821 + seed * 68917 + parseInt(m.slice(1), 16) % 7919 + 3), blurs = [...new Set(out.filter(b => b.r >= .07 && b.r < .25).map(b => b.blur))];
+    const placed = [], free = (b, x, y) => b.blur > 4 || b.r < .07 || placed.every(o => Math.hypot(o.x - x, o.y - y) > (o.r + b.r) * .8);
+    const comp = [];
+    for (const b of out) {
+      if (b.r < .07 && r() < .25) continue; // (some small ones left out)
+      const big = b.r >= .25, k = big ? .85 + r() * .3 : .75 + r() * .5, rad = b.r * k;
+      const c = { ...b, r: rad };
+      if (!big && b.r >= .07 && blurs.length && r() < .4) c.blur = blurs[Math.floor(r() * blurs.length)];
+      for (let tries = 0; tries < 12; tries++) {
+        const a = r() * 6.283, d = b.r < .07 ? .55 + r() * .35 : big ? .05 + r() * .35 : .2 + r() * .65;
+        c.x = Math.cos(a) * d; c.y = Math.sin(a) * d;
+        if (free(c, c.x, c.y)) break;
+      }
+      if (c.blur <= 4 && c.r >= .07) placed.push(c);
+      comp.push(c);
+    }
+    comp.forEach(b => { b.mean = eMean(b); }); eMemo.set(mk, comp); return comp;
   }
   const YELLOW_E = '#f5b921';
   // the ball's colour at q (in its own radius, centre 0): Figma's radial gradient (centre 0.1, 0.51; radius 1.77), then
@@ -497,7 +519,7 @@ void main() {
   }
   function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1) {
     const balls = layout(cols[0], variant, t, move, turb, style, seed);
-    if (style === 'e' && glInit()) return buildE(eDesign(cols[0], cols[1] === 'y'), balls, S);
+    if (style === 'e' && glInit()) return buildE(eDesign(cols[0], cols[1] === 'y', variant, seed), balls, S);
     if (cell) return buildGL(cols, balls, S, style); // (into the atlas: nothing to hand back)
     return buildGL(cols, balls, S, style) || build2D(cols, balls, S);
   }
@@ -514,7 +536,8 @@ void main() {
   // the accent of B's small bubbles: a pale tint of the colour itself (the Figma orbs: light, lavender-white spots)
   const accentOf = (m, others, variant, style) => style === 'b' ? shade(m, 2) : others.length ? others[(variant * 3 + 1) % others.length] : shade(m, 2);
   window.PrismSprite = {
-    VARIANTS: 6,
+    // how many different drawings of a colour (E, built anew each: more of them)
+    get VARIANTS() { return this.style === 'e' ? 16 : 6; },
     eGlass: E_GLASS, // (E's glass bend, fitted to Figma: see E_GLASS)
     shade,
     // which particle: 'a' the prism (glass with sharp bubbles), 'b' the soft glowing orb (Partículas B, Figma 5969:2815)
@@ -533,7 +556,7 @@ void main() {
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' ? this.seed : 0;
       if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
       const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res;
-      let s = cache.get(k); if (!s) { s = build(cols, variant, 0, 0, 1, res, st, sd); cache.set(k, s); }
+      let s = cache.get(k); if (!s) { if (cache.size > 160) cache.clear(); s = build(cols, variant, 0, 0, 1, res, st, sd); cache.set(k, s); }
       return s;
     },
     // What to draw for a prism now: [[sprite, 1, sx, sy, size]] (sx…: its square in an atlas, if it is in one).
