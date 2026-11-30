@@ -112,9 +112,13 @@ vec3 ramp(float ci, float g) {
   if (ci > 2.5) { l = uC[12]; b = uC[13]; d = uC[14]; e = uC[15]; }
   else if (ci > 1.5) { l = uC[8]; b = uC[9]; d = uC[10]; e = uC[11]; }
   else if (ci > .5) { l = uC[4]; b = uC[5]; d = uC[6]; e = uC[7]; }
-  if (g < .5) return mix(l, b, g / .5);
-  if (g < .92) return mix(b, d, (g - .5) / .42);
-  return mix(d, e, (g - .92) / .08);
+  return g < .5 ? mix(l, b, g / .5) : mix(b, d, (g - .5) / .5); // (the Figma ball: light → colour → dark)
+}
+vec3 shadeOf(float ci, int k) { // k 0 light, 2 dark, of colour ci
+  if (ci > 2.5) return k == 0 ? uC[12] : uC[14];
+  if (ci > 1.5) return k == 0 ? uC[8] : uC[10];
+  if (ci > .5) return k == 0 ? uC[4] : uC[6];
+  return k == 0 ? uC[0] : uC[2];
 }
 vec4 field(vec2 p, float bw) {
   vec3 col = vec3(0.); float a = 0.;
@@ -132,7 +136,10 @@ vec4 field(vec2 p, float bw) {
     if (m <= 0.) continue;
     float g = clamp(length(q - vec2(-.32, -.38)) / 1.42, 0., 1.);
     g = mix(g, .5, clamp(uStyle * w * .6, 0., .85)); // (a blurred bubble's light is blurred with it)
-    vec3 c = ramp(ci, g) * mix(1., .8, smoothstep(.72, 1., d) * (1. - uStyle * .8));
+    vec3 c = ramp(ci, g);
+    // the Figma ball's two inner shadows: its dark shade, 12 px in from the edge, then its light shade, 3.8 px
+    // (of the 120 px radius); towards the colour's own dark and light, never towards black
+    if (ci < 3.5) { float e = max(0., 1. - d) * b.z; c = mix(c, shadeOf(ci, 2), exp(-e / .05) * .85 * (1. - uStyle * .7)); c = mix(c, shadeOf(ci, 0), exp(-e / .016) * .75 * (1. - uStyle * .7)); }
     col = col * (1. - m) + c * m; a = a * (1. - m) + m;
   }
   return vec4(col, a);
@@ -152,7 +159,10 @@ void main() {
   float band = smoothstep(1. - uDepth, 1., r), k = uRefr * .34 * band * band;
   float bw = uBlur * smoothstep(-.15, .95, uv.y) * .55 + k * .06;
   vec4 R = field(uv * (1. - k * (1. + .1 * uDisp)), bw), G = field(uv * (1. - k), bw), B = field(uv * (1. - k * (1. - .1 * uDisp)), bw);
-  vec3 col = vec3(R.r, G.g, B.b); float a = max(max(R.a, G.a), B.a);
+  // one coverage for the three colours (as Figma bends one picture): each channel taken unblended, then laid over the
+  // same coverage, so where they part there is a fringe of colour, never a grey veil
+  float a = (R.a + G.a + B.a) / 3.;
+  vec3 col = vec3(R.a > 0. ? R.r / R.a : 0., G.a > 0. ? G.g / G.a : 0., B.a > 0. ? B.b / B.a : 0.) * a;
   col += vec3(.01) * (1. - a); a += .01 * (1. - a); // the glass body (1 % white)
   // the light: a sheen along the rim, towards the light and its opposite side (splay widens it), and a soft glow
   vec2 L = vec2(cos(uAng), sin(uAng));
