@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Separaciones</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --page: #f4f2ee;
+  --stage: #e9e6e0;
+  --surface: #fbfaf8;
+  --fill: #efece7;
+  --line: #dcd7cf;
+  --text: #1a1714;
+  --text-2: #5e5850;
+  --text-3: #8f887e;
+  --accent: #1a1714;
+  --accent-text: #fbfaf8;
+  --font: Inter, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #161513; --stage: #11100f; --surface: #1d1c1a; --fill: #282624; --line: #34312d;
+    --text: #eeeae4; --text-2: #b0a99f; --text-3: #7d776e; --accent: #eeeae4; --accent-text: #161513;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #161513; --stage: #11100f; --surface: #1d1c1a; --fill: #282624; --line: #34312d;
+  --text: #eeeae4; --text-2: #b0a99f; --text-3: #7d776e; --accent: #eeeae4; --accent-text: #161513;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--page); color: var(--text); font: 13px/1.4 var(--font); -webkit-font-smoothing: antialiased; }
+
+.app { display: grid; flex: 1; min-height: 0; grid-template-columns: 1fr 280px; }
+main { position: relative; display: grid; place-items: center; overflow: hidden; background: var(--stage); min-width: 0; min-height: 0; padding-bottom: 32px; }
+.frame { position: relative; box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 0 0 1px var(--line); touch-action: none; cursor: none; }
+.frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .15s ease-out; }
+.frame.busy #cv { opacity: .6; }
+.frame #ov { pointer-events: none; opacity: 0; transition: opacity .2s ease-out; }
+.frame.show-mask #ov { opacity: 1; }
+.cursor { position: absolute; left: 0; top: 0; pointer-events: none; border-radius: 50%; border: 1px solid #fff; mix-blend-mode: difference; transform: translate(-50%, -50%); }
+.cursor.erase { border-style: dashed; }
+.drop { position: absolute; inset: 12px; display: grid; place-items: center; border-radius: 12px; border: 1.5px dashed var(--text-2); background: color-mix(in srgb, var(--stage) 85%, transparent); color: var(--text); font-weight: 500; pointer-events: none; z-index: 2; }
+.hud { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; white-space: nowrap;
+  background: var(--surface); color: var(--text-2); border-radius: 8px; padding: 6px 12px; font-size: 12px; box-shadow: 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
+.hud kbd { font: 500 11px var(--mono); color: var(--text); }
+.hud .dim { color: var(--text-3); }
+
+aside { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-left: 1px solid var(--line); }
+.controls { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 24px; }
+section { display: flex; flex-direction: column; gap: 10px; }
+h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.hint { margin: 0; color: var(--text-3); font-size: 12px; }
+
+.seg { display: flex; background: var(--fill); border-radius: 8px; padding: 2px; gap: 2px; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--text-2); font: 500 12px var(--font); height: 26px; border-radius: 6px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px var(--line); }
+.seg button:focus-visible, .btn:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
+.slider label { color: var(--text-2); font-size: 12px; }
+.slider output { font: 12px var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
+.slider input { grid-column: 1 / -1; }
+.slider.emph label { color: var(--text); font-weight: 500; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; background: transparent; margin: 0; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(var(--text), var(--text)) 0 / var(--p, 50%) 100% no-repeat, var(--line); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--text); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--text); }
+input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--text); }
+
+.row { display: grid; grid-template-columns: 56px 1fr auto; gap: 8px; align-items: center; }
+.row > span { color: var(--text-2); font-size: 12px; }
+.btns { display: flex; gap: 6px; }
+.btns .btn { flex: 1; }
+.text { font: 12px var(--mono); height: 28px; min-width: 0; border-radius: 8px; border: 0; background: var(--fill); color: var(--text); padding: 0 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; border: 0; background: var(--fill);
+  color: var(--text); font: 500 12px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+.btn:hover { background: var(--line); }
+.btn.icon { width: 28px; padding: 0; }
+.btn.primary { background: var(--accent); color: var(--accent-text); box-shadow: none; }
+.btn.primary:hover { opacity: .9; }
+.btn.big { height: 40px; width: 100%; border-radius: 12px; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.swatch { position: relative; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 4px; border-radius: 8px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); font: 12px var(--mono); min-width: 0; }
+.swatch i { width: 20px; height: 20px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); flex: none; }
+.swatch input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.check { display: flex; gap: 8px; align-items: center; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.check input { accent-color: var(--text); margin: 0; }
+
+footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--text); padding: 6px 12px; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); font-size: 12px; z-index: 5; }
+[hidden] { display: none !important; }
+
+@media (max-width: 767px) {
+  html, body { height: auto; min-height: 100%; }
+  .app { flex: none; grid-template-columns: 1fr; grid-template-rows: minmax(300px, 55vh) auto; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+  .controls { overflow: visible; }
+  .hud .dim { display: none; }
+}
+.frame { background: var(--fill); cursor: zoom-in; }
+main.zoom { place-items: start; overflow: auto; }
+main.zoom .frame { cursor: zoom-out; margin: 24px; }
+.inkrow { display: grid; grid-template-columns: 14px 1fr; gap: 8px; align-items: start; }
+.inkrow > i { width: 14px; height: 14px; border-radius: 50%; margin-top: 2px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1); }
+</style>
+</head>
+<body>
+<script src="../toolbar.js"></script>
+<div class="app">
+  <main id="stage">
+    <div class="frame" id="frame"><canvas id="cv" role="img" aria-label="La imagen separada en cuatro tintas con trama"></canvas></div>
+    <div class="drop" id="drop" hidden>Soltá la imagen</div>
+    <div class="hud"><span id="stats">—</span><span class="dim">Clic: ver de cerca</span></div>
+  </main>
+
+  <aside>
+    <div class="controls">
+      <section>
+        <h2>Imagen</h2>
+        <button class="btn" id="upload">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V2.5M4.5 6 8 2.5 11.5 6"/><path d="M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg>
+          Subir imagen
+        </button>
+        <input type="file" id="file" accept="image/*" hidden>
+        <p class="hint">También podés arrastrarla o pegarla.</p>
+        <div id="sl-bright"></div>
+        <div id="sl-contrast"></div>
+        <div id="sl-sat"></div>
+      </section>
+
+      <section>
+        <h2>Trama</h2>
+        <div id="sl-lpi"></div>
+        <div class="seg" data-key="shape" aria-label="Forma del punto">
+          <button data-v="dot">Punto</button><button data-v="ellipse">Elipse</button><button data-v="square">Cuadrado</button><button data-v="diamond">Rombo</button><button data-v="line">Línea</button>
+        </div>
+        <div id="sl-gain"></div>
+        <div id="sl-rough"></div>
+        <div id="sl-reg"></div>
+        <div id="sl-soft"></div>
+      </section>
+
+      <section>
+        <h2>Tintas</h2>
+        <div class="seg" data-key="view" aria-label="Ver">
+          <button data-v="all">Todas</button><button data-v="0">Verde</button><button data-v="1">Celeste</button><button data-v="2">Amarillo</button><button data-v="3">Violeta</button>
+        </div>
+        <div id="sl-amt0"></div><div id="sl-ang0"></div>
+        <div id="sl-amt1"></div><div id="sl-ang1"></div>
+        <div id="sl-amt2"></div><div id="sl-ang2"></div>
+        <div id="sl-amt3"></div><div id="sl-ang3"></div>
+        <button class="btn" id="reset-angles" title="Los ángulos de una cuatricromía: 45°, 15°, 0° y 75°">Ángulos clásicos</button>
+      </section>
+    </div>
+    <footer>
+      <label class="swatch" style="padding-left:8px"><span style="color:var(--text-2)">Tamaño</span><select id="exp-size" aria-label="Tamaño al exportar" style="margin-left:auto;border:0;background:none;font:inherit;color:inherit"><option value="2048">2048 px</option><option value="4096">4096 px</option><option value="0">Original</option></select></label>
+      <button class="btn primary big" id="png">Exportar PNG</button>
+    </footer>
+  </aside>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+// Separaciones: an image separated into four inks of the brand (verde, celeste, amarillo, violeta) instead of CMYK,
+// each printed as a halftone screen at its own angle, as a four-colour print is made. On the light background the
+// inks overprint (each one darkens what is under it, as ink on paper); on the dark one they add up as light.
+const INKS = [['Verde', '#6BCDAE'], ['Celeste', '#84BFFF'], ['Amarillo', '#F5B921'], ['Violeta', '#7B52D4']];
+const ANGLES = [45, 15, 0, 75]; // (the classic screen angles, K C Y M, given to the darkest… the four inks)
+const WHITE = '#FAFAFA', BLACK = '#111111';
+const DEFAULTS = { bright: 0, contrast: 0, sat: 0, lpi: 90, shape: 'dot', gain: 0, rough: 0, reg: 0, soft: .5, view: 'all',
+  amt0: 1, amt1: 1, amt2: 1, amt3: 1, ang0: ANGLES[0], ang1: ANGLES[1], ang2: ANGLES[2], ang3: ANGLES[3], dark: false };
+const S = structuredClone(DEFAULTS);
+
+// ---------- colour ----------
+const s2l = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+const lin = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => s2l(v / 255)); };
+// How much of each ink a colour takes: the amounts (0–1 each) whose mix comes nearest to it. On the light background
+// in optical density (each ink takes away its share of the light: the logs of the colours add up), on the dark one in
+// light itself (the inks add up). Solved in the shader, per halftone cell, from these: the inks as a 3 × 4 matrix,
+// Aᵀ A and its largest eigenvalue (the solver's step).
+function basis(dark) {
+  const cols = INKS.map(([, h]) => lin(h)), bg = lin(dark ? BLACK : WHITE);
+  const A = cols.map(c => dark ? c.map((v, k) => Math.max(0, v - bg[k])) : c.map((v, k) => -Math.log(Math.max(.004, v) / bg[k])));
+  const AtA = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) AtA.push(A[i][0] * A[j][0] + A[i][1] * A[j][1] + A[i][2] * A[j][2]);
+  let v = [1, 1, 1, 1], L = 1;
+  for (let it = 0; it < 40; it++) { const w = [0, 1, 2, 3].map(i => v.reduce((s, x, j) => s + AtA[i * 4 + j] * x, 0)); L = Math.hypot(...w); v = w.map(x => x / L); }
+  return { A: A.flat(), AtA, step: 1 / (L + .05) };
+}
+// The dot of each shape: a spot function s(x, y) over the cell (−½…½), and the threshold under which a share c of the
+// cell is inked (measured once: the c-quantile of s), so a cell with 30 % of an ink is 30 % covered, whatever its shape.
+const SHAPES = ['dot', 'ellipse', 'square', 'diamond', 'line'];
+const spot = (k, x, y) => {
+  // (Punto, Elipse: the Euclidean dot of PostScript: round dots that grow until they touch at 50 %, then round holes)
+  const eu = (u, v) => { u = Math.abs(u * 2); v = Math.abs(v * 2); return u + v <= 1 ? u * u + v * v - 1 : 1 - (u - 1) ** 2 - (v - 1) ** 2; };
+  if (k === 0) return eu(x, y);
+  if (k === 1) return eu(x * 1.25, y * .8);
+  if (k === 2) return Math.max(Math.abs(x), Math.abs(y)) * 2;
+  if (k === 3) return Math.abs(x) + Math.abs(y);
+  return Math.abs(y) * 2;
+};
+const QN = 64, QUANT = SHAPES.map((_, k) => {
+  const v = []; for (let i = 0; i < 128; i++) for (let j = 0; j < 128; j++) v.push(spot(k, (i + .5) / 128 - .5, (j + .5) / 128 - .5));
+  v.sort((a, b) => a - b); const q = []; for (let i = 0; i <= QN; i++) q.push(i === 0 ? v[0] - 1e-3 : i === QN ? v[v.length - 1] + 1e-3 : v[Math.round(i / QN * (v.length - 1))]); return q;
+});
+
+// ---------- WebGL ----------
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), frame = $('#frame'), stage = $('#stage');
+const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, premultipliedAlpha: false, antialias: false });
+const VS = `#version 300 es
+in vec2 p; out vec2 uv;
+void main() { uv = p * .5 + .5; gl_Position = vec4(p, 0, 1); }`;
+const FS = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+uniform sampler2D img; uniform vec2 res, imgRes; uniform float cell, soft, gain, rough, reg, bright, contrast, sat, dark, shape, seed;
+uniform vec3 inkC[4]; uniform float amt[4], ang[4], on[4];
+uniform vec3 bg; uniform vec3 A[4]; uniform mat4 AtA; uniform float stepK; uniform float Q[${QN + 1}];
+vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
+vec3 toSrgb(vec3 c) { c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }
+// the picture as the press sees it: brightness, contrast, saturation
+vec3 look(vec3 c) {
+  c = clamp((c - .5) * (1. + contrast) + .5 + bright, 0., 1.);
+  float l = dot(c, vec3(.2126, .7152, .0722)); return clamp(mix(vec3(l), c, 1. + sat), 0., 1.);
+}
+// the four amounts, by projected gradient: nearest mix with every amount between 0 and 1
+vec4 separate(vec3 srgb) {
+  vec3 L = max(toLin(srgb), vec3(.004)), t = dark > .5 ? max(L - bg, 0.) : -log(L / bg);
+  vec4 Atb = vec4(dot(A[0], t), dot(A[1], t), dot(A[2], t), dot(A[3], t)), c = vec4(.25);
+  for (int k = 0; k < 48; k++) c = clamp(c - stepK * (AtA * c - Atb + .004), 0., 1.);
+  return c;
+}
+float spot(vec2 f) {
+  int k = int(shape + .5); vec2 a = abs(f);
+  if (k <= 1) { vec2 g = abs(f * (k == 1 ? vec2(1.25, .8) : vec2(1.)) * 2.); vec2 h = g - 1.; return g.x + g.y <= 1. ? dot(g, g) - 1. : 1. - dot(h, h); }
+  if (k == 2) return max(a.x, a.y) * 2.;
+  if (k == 3) return a.x + a.y;
+  return a.y * 2.;
+}
+float thresh(float c) { float x = clamp(c, 0., 1.) * ${QN}.; int i = int(min(x, ${QN - 1}.)); return mix(Q[i], Q[i + 1], x - float(i)); }
+void main() {
+  vec2 px = vec2(uv.x, 1. - uv.y) * res;  // output pixels, y down
+  vec3 col = bg;
+  for (int i = 0; i < 4; i++) {
+    if (on[i] < .5) continue;
+    float a = radians(ang[i]); mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a));
+    // registration: each ink shifted a little its own way (Registro)
+    vec2 off = reg * cell * .5 * vec2(cos(float(i) * 2.1 + 1.3), sin(float(i) * 2.1 + 1.3)), q = px - off;
+    vec2 g = (R * q) / cell, cc = floor(g) + .5, f = g - cc;
+    // the picture at the middle of the cell, averaged over the cell (a mipmap level as big as the cell)
+    vec2 sp = transpose(R) * (cc * cell) + off, suv = clamp(sp / res, 0., 1.);
+    float lod = log2(max(1., cell * imgRes.x / res.x));
+    vec4 c4 = separate(look(textureLod(img, vec2(suv.x, 1. - suv.y), lod).rgb));
+    float c = c4[i] * amt[i];
+    c = clamp(c + gain * c * (1. - c) * 2., 0., 1.); // dot gain: the middle tones spread (or, below 0, thin)
+    float s = spot(f) + rough * (vnoise(px / max(2., cell * .18) + float(i) * 17. + seed) - .5) * .35;
+    float T = thresh(c), w = max(fwidth(s) * (.5 + soft * 1.5), 1e-4);
+    float m = c <= 0. ? 0. : 1. - smoothstep(T - w, T + w, s);
+    if (dark > .5) col = 1. - (1. - col) * (1. - inkC[i] * m); // light: the inks add up (screen)
+    else col *= mix(vec3(1.), inkC[i], m);                     // ink on paper: each takes away its share (multiply)
+  }
+  o = vec4(toSrgb(col), 1.);
+}`;
+function program() {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, name); }
+  return { p, u };
+}
+let P = null, tex = null, img = null;
+if (gl) {
+  P = program(); gl.useProgram(P.p);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+}
+function setImage(source) {
+  const iw = source.naturalWidth || source.width, ih = source.naturalHeight || source.height;
+  const cap = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)), k = Math.min(1, cap / Math.max(iw, ih));
+  const w = Math.round(iw * k), h = Math.round(ih * k), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(source, 0, 0, w, h);
+  if (tex) gl.deleteTexture(tex);
+  tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  img = { w, h };
+}
+// Draw at w × h pixels (the view, or the export): the screen's lines are counted across the short side, so a
+// bigger drawing has the same screen, only finer.
+function render(w, h) {
+  if (!img) return;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  gl.viewport(0, 0, w, h); gl.useProgram(P.p); const u = P.u, B = basis(S.dark);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(u.img, 0);
+  gl.uniform2f(u.res, w, h); gl.uniform2f(u.imgRes, img.w, img.h);
+  gl.uniform1f(u.cell, Math.min(w, h) / S.lpi); gl.uniform1f(u.soft, S.soft); gl.uniform1f(u.gain, S.gain); gl.uniform1f(u.rough, S.rough); gl.uniform1f(u.reg, S.reg);
+  gl.uniform1f(u.bright, S.bright); gl.uniform1f(u.contrast, S.contrast); gl.uniform1f(u.sat, S.sat); gl.uniform1f(u.dark, S.dark ? 1 : 0); gl.uniform1f(u.shape, SHAPES.indexOf(S.shape)); gl.uniform1f(u.seed, 3);
+  gl.uniform3fv(u.inkC, INKS.flatMap(([, h]) => lin(h)));
+  gl.uniform1fv(u.amt, [S.amt0, S.amt1, S.amt2, S.amt3]); gl.uniform1fv(u.ang, [S.ang0, S.ang1, S.ang2, S.ang3]);
+  gl.uniform1fv(u.on, [0, 1, 2, 3].map(i => S.view === 'all' || S.view === String(i) ? 1 : 0));
+  gl.uniform3fv(u.bg, lin(S.dark ? BLACK : WHITE)); gl.uniform3fv(u.A, B.A); gl.uniformMatrix4fv(u.AtA, false, B.AtA); gl.uniform1f(u.stepK, B.step);
+  gl.uniform1fv(u.Q, QUANT[SHAPES.indexOf(S.shape)]);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// ---------- UI ----------
+const pct = v => Math.round(v * 100) + '%', signed = v => (v > 0 ? '+' : '') + v.toFixed(2), deg = v => Math.round(v) + '°';
+const SLIDERS = {
+  bright: { label: 'Brillo', min: -.5, max: .5, step: .01, fmt: signed },
+  contrast: { label: 'Contraste', min: -.8, max: 1.5, step: .01, fmt: signed },
+  sat: { label: 'Saturación', min: -1, max: 1.5, step: .01, fmt: signed },
+  lpi: { label: 'Lineatura (líneas a lo ancho)', min: 12, max: 300, step: 1, fmt: v => Math.round(v) + ' líneas', emph: true },
+  gain: { label: 'Ganancia de punto', min: -.5, max: .5, step: .01, fmt: signed },
+  rough: { label: 'Borde irregular', min: 0, max: 1, step: .01, fmt: pct },
+  reg: { label: 'Fuera de registro', min: 0, max: 1, step: .01, fmt: pct },
+  soft: { label: 'Suavidad del borde', min: 0, max: 1, step: .01, fmt: pct },
+};
+INKS.forEach(([n], i) => {
+  SLIDERS['amt' + i] = { label: 'Tinta ' + n.toLowerCase(), min: 0, max: 1.5, step: .01, fmt: pct, ink: i, emph: true };
+  SLIDERS['ang' + i] = { label: 'Ángulo ' + n.toLowerCase(), min: 0, max: 90, step: 1, fmt: deg };
+});
+for (const [key, d] of Object.entries(SLIDERS)) {
+  const host = $('#sl-' + key);
+  host.className = 'slider' + (d.emph ? ' emph' : '');
+  host.innerHTML = `<label for="in-${key}">${d.label}</label><output id="out-${key}"></output><input type="range" id="in-${key}" min="${d.min}" max="${d.max}" step="${d.step}" title="Doble clic para restablecer">`;
+  const input = host.querySelector('input');
+  input.addEventListener('input', () => { S[key] = +input.value; sync(); });
+  input.addEventListener('dblclick', () => { S[key] = DEFAULTS[key]; sync(); });
+}
+document.querySelectorAll('.seg[data-key]').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; S[seg.dataset.key] = b.dataset.v; sync();
+}));
+// the ink choices show their colour (the panel's menu takes it as their thumbnail)
+document.querySelectorAll('[data-key="view"] button').forEach(b => { b.dataset.sw = b.dataset.v === 'all' ? INKS.map(x => x[1]).join() : INKS[+b.dataset.v][1]; });
+$('#reset-angles').addEventListener('click', () => { ANGLES.forEach((a, i) => { S['ang' + i] = a; }); sync(); });
+const syncTheme = PerceptaTheme(stage, () => S.dark, d => { S.dark = d; sync(); });
+frame.addEventListener('click', () => { stage.classList.toggle('zoom'); schedule(); });
+
+function sync() {
+  for (const key of Object.keys(SLIDERS)) {
+    const input = $('#in-' + key), d = SLIDERS[key];
+    if (+input.value !== S[key]) input.value = S[key];
+    input.style.setProperty('--p', ((S[key] - d.min) / (d.max - d.min) * 100) + '%');
+    $('#out-' + key).textContent = d.fmt(S[key]);
+  }
+  document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(S[seg.dataset.key]))));
+  frame.style.background = S.dark ? BLACK : WHITE; syncTheme();
+  schedule();
+}
+// the view: the picture fitted to the stage (or, Clic, at twice the screen's pixels: the dots seen up close)
+function size() {
+  const r = stage.getBoundingClientRect(), dpr = devicePixelRatio || 1, zoom = stage.classList.contains('zoom');
+  const k = Math.max(.01, Math.min((r.width - 64) / img.w, (r.height - 96) / img.h)), cw = img.w * k, ch = img.h * k;
+  const f = zoom ? 2.5 : 1, W = Math.round(cw * f), H = Math.round(ch * f);
+  frame.style.width = W + 'px'; frame.style.height = H + 'px';
+  return [Math.round(W * dpr), Math.round(H * dpr)];
+}
+let raf = 0;
+function schedule() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!img) return; const [w, h] = size(); render(w, h); }); }
+new ResizeObserver(schedule).observe(stage);
+
+// ---------- Input ----------
+let name = 'imagen';
+async function openFile(file) {
+  if (!file || !file.type.startsWith('image/')) return toast('Eso no parece una imagen.');
+  const url = URL.createObjectURL(file);
+  try { const im = new Image(); im.src = url; await im.decode(); setImage(im); name = file.name.replace(/\.[^.]+$/, '') || 'imagen'; $('#stats').textContent = `${img.w} × ${img.h} px`; schedule(); }
+  catch { toast('No se pudo leer la imagen.'); }
+  finally { URL.revokeObjectURL(url); }
+}
+$('#upload').addEventListener('click', () => $('#file').click());
+$('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+let dragDepth = 0;
+stage.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; $('#drop').hidden = false; });
+stage.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
+stage.addEventListener('dragover', e => e.preventDefault());
+stage.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('#drop').hidden = true; openFile(e.dataTransfer.files[0]); });
+addEventListener('paste', e => { const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if (item) openFile(item.getAsFile()); });
+
+// ---------- Export ----------
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2400); }
+$('#png').addEventListener('click', () => {
+  if (!img) return;
+  const want = +$('#exp-size').value || Math.max(img.w, img.h), cap = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), L = Math.min(want, cap);
+  const k = L / Math.max(img.w, img.h), w = Math.round(img.w * k), h = Math.round(img.h * k);
+  render(w, h);
+  cv.toBlob(b => {
+    if (!b) { toast('No se pudo exportar.'); schedule(); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${name}-separaciones.png`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(`${a.download} descargado (${w} × ${h} px)`); schedule();
+  }, 'image/png');
+});
+
+if (!gl) toast('Este navegador no soporta WebGL2.');
+else {
+  sync();
+  const im = new Image(); im.onload = () => { if (img) return; setImage(im); $('#stats').textContent = 'Imagen de ejemplo · subí la tuya'; schedule(); }; im.src = '../pixel-image/default.jpg';
+}
+</script>
+</body>
+</html>

@@ -27,7 +27,13 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   si hay; la profundidad se guarda en IndexedDB; la de la imagen por defecto viene en `default-depth.png`).
 - `prism/` — **Prism**: el mismo `pixel-model/` con `?look=prism`. De cerca, cada partícula es un prisma de vidrio
   (dibujado en WebGL por `prism-sprite.js`).
-- `toolbar.js` — compartido: barra de arriba (Percepta · Pixel · Prism), paletas, panel DialKit, presets
+- `separaciones/` — **Separaciones**: una imagen separada en cuatro tintas de la marca (verde `#6BCDAE`, celeste
+  `#84BFFF`, amarillo `#F5B921`, violeta `#7B52D4`) en vez de CMYK, cada una en su trama de semitono con su ángulo
+  (45°, 15°, 0°, 75°). WebGL2; por celda calcula la mezcla de las 4 tintas más cercana al color (en claro, tinta sobre
+  papel: densidad óptica, multiplicar; en oscuro, luz que se suma). Lineatura, forma del punto, ganancia, borde
+  irregular, fuera de registro, cantidad y ángulo por tinta, ver una sola tinta; exporta PNG. El amarillo se usa también
+  en modo claro (es una de las cuatro tintas: excepción pedida).
+- `toolbar.js` — compartido: barra de arriba (Percepta · Pixel · Prism · Separaciones), paletas, panel DialKit, presets
   compartidos entre mitades, etc. Para sumar una exploración a la barra: `EXPLORATIONS` en `toolbar.js`.
 - `stipple3d.js` (render 3D a puntos), `prism-sprite.js`, `video-source.js`, `gif-media.js`, `vendor/` (DialKit,
   mp4-muxer, omggif), `presets.json` + `scripts/dev.mjs` (presets compartidos).
@@ -38,7 +44,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - **Paleta** (al azar, nunca negro ni blanco): violeta `#7B52D4`, lila `#B386FF`, celeste `#84BFFF`, amarillo
   `#F5B921`, verde `#6BCDAE`, lavanda `#E3DCFD`.
 - **El amarillo no aparece en modo claro** (Paleta, Un color, Prism; Prism C en claro usa verde). **Excepciones:**
-  **Monocromática** y **Gradientes**, cuyos amarillos se ven también en claro.
+  **Monocromática** y **Gradientes**, cuyos amarillos se ven también en claro, y la tinta amarilla de **Separaciones**.
 - **Modos de color:** Un color (tinta solo Oscuro o Claro), Monocromática (paletas de 3 tonos por luz: Violeta, Azul,
   Amarillo, Verde; aparte, bajo el subtítulo "Complementarios": Turquesa, Lima, Rojo, Cobalto), Paleta, Original (colores del archivo). El comportamiento es siempre "al azar".
 - **Gradientes** (modo de color): dos colores de la paleta, dominante y acento (~70 / 30), con nombre de sector:
