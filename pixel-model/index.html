@@ -234,6 +234,7 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
         <span class="tm" id="kf-tm">0.00 / 5.00 s</span>
         <button id="kf-ins" title="Insertar keyframe (I)">◆ Keyframe</button>
         <label>Duración <input id="kf-dur" type="number" min="0.5" max="120" step="0.5" value="5" aria-label="Duración en segundos"> s</label>
+        <label title="Calidad de la previsualización mientras la línea de tiempo está abierta (como en After Effects): menos resolución, más fluida. No cambia lo exportado">Previsualización <select id="kf-q" aria-label="Calidad de la previsualización"><option value="1">Alta</option><option value="2">Mitad</option><option value="3">Un tercio</option><option value="4">Un cuarto</option></select></label>
         <label class="kf-morph" title="Morph de Forma: cuánto gira todo en el cambio, de una forma a la otra (180: media vuelta, 90: un cuarto, 360: una vuelta; negativo: al otro lado)">Giro <input id="kf-mrot" type="number" min="-720" max="720" step="15" aria-label="Giro del morph en grados"> °</label>
         <label class="kf-morph" title="Morph de Forma: cuánto se dispersan los píxeles a mitad de camino (se abren y se vuelven a cerrar), en %">Dispersión <input id="kf-mspread" type="number" min="0" max="300" step="10" aria-label="Dispersión del morph"></label>
         <label class="kf-morph" title="Morph de Forma: cuánto los revuelve un ruido fractal a mitad de camino (en px)">Ruido <input id="kf-mnoise" type="number" min="0" max="400" step="5" aria-label="Ruido del morph"></label>
@@ -1267,6 +1268,9 @@ const prismById = new Map(), prismByIdx = new Map(); let prismLen = -1, prismZoo
 //  'size'    as each particle's own size on screen crosses Prisma desde (so the bigger, darker ones change first)
 //  'zoom'    all at once, when the zoom makes the largest particle (Tamaño máx) cross Prisma desde
 //  'stagger' as 'zoom', but each waits a moment of its own (up to Escalonado) before it turns
+// (the share of the screen's pixels the view's canvas has now: less with a lower Previsualización, which must not change
+// where a pixel turns into a prism)
+let viewQ = 1, kfQ = 1; // (kfQ: Previsualización, 1 / 2 / 3 / 4)
 const prismCss = () => (frame.getBoundingClientRect().width || 1000) / AW; // screen px per artboard px, as in the view (exports too)
 const prismDelay = p => S.pSpread * nHash((p.id ?? p._pi) | 0, 41, 7);
 // delay: (Escalonado) how long after its goal changes this particle waits before it starts turning
@@ -1306,7 +1310,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
       const hh = line ? PerceptaStroke.half(z0 / 2, S.strokeW) : 0, g = line && hh ? ctx : line ? solid : ctx, z = line && hh ? hh * 2 : z0;
       const cx = lensX(p.x + (p.dx || 0), f) - ox, cy = lensY(p.y + (p.dy || 0), f) - oy;
       { const X = T.a * cx + T.c * cy + T.e, Y = T.b * cx + T.d * cy + T.f, m = z0 * dev; if (X < -m || Y < -m || X > CW + m || Y > CH + m) continue; } // off the canvas (zoomed in, most are)
-      if (PRISM) { const e = sstep(0, 1, S.pMode === 'size' ? prismState(p, z0 * dev >= S.pFrom * (devicePixelRatio || 1)) : prismState(p, prismZoomOn, S.pMode === 'stagger' ? prismDelay(p) : 0)); if (e > 0) { prisms.push([c, cx, cy, z0, e, p]); if (e < 1) fades.push([c, cx, cy, z0, 1 - e]); continue; } }
+      if (PRISM) { const e = sstep(0, 1, S.pMode === 'size' ? prismState(p, z0 * dev >= S.pFrom * (devicePixelRatio || 1) * viewQ) : prismState(p, prismZoomOn, S.pMode === 'stagger' ? prismDelay(p) : 0)); if (e > 0) { prisms.push([c, cx, cy, z0, e, p]); if (e < 1) fades.push([c, cx, cy, z0, 1 - e]); continue; } }
       // Líneas horizontales: circles
       if (roundNow()) { g.moveTo(cx + z / 2, cy); g.arc(cx, cy, z / 2, 0, Math.PI * 2); continue; }
       if (line && hh) g.rect(cx - z / 2, cy - z / 2, z, z);
@@ -1600,15 +1604,19 @@ function render() {
   const w = Math.round(AW * k), h = Math.round(AH * k), dpr = devicePixelRatio || 1;
   frame.style.width = w + 'px'; frame.style.height = h + 'px'; frame.style.background = themeBg();
   placeBar();
-  const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+  // the preview's quality (Previsualización, while the timeline is open): the canvas at a half, a third or a quarter of
+  // the screen's pixels, stretched to the frame, each of its pixels a square (as After Effects shows it)
+  const pq = KF.open ? kfQ : 1, pw = Math.max(1, Math.round(w * dpr / pq)), ph = Math.max(1, Math.round(h * dpr / pq));
   if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+  { const ir = pq > 1 ? 'pixelated' : ''; if (cv.style.imageRendering !== ir) cv.style.imageRendering = ir; }
+  viewQ = 1 / pq;
   const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, pw, ph);
   const v = viewBox(), z = AW / v.w;
   ctx.setTransform(cv.width / AW * z, 0, 0, cv.height / AH * z, -v.x * cv.width / AW * z, -v.y * cv.height / AH * z);
   const list = shown || pts;
   if (!list) return;
   if (PRISM) { prismT = prismClock = performance.now() / 1000; prismBusy = false; }
-  drawB(ctx, list);
+  drawB(ctx, list); viewQ = 1;
   // moving bubbles: the picture is drawn again every frame while prisms show
   cancelAnimationFrame(prismRaf); if (PRISM && ((S.pMove > 0 && prismSeen) || prismBusy) && !filming) prismRaf = requestAnimationFrame(prismTick); // (and while some are turning)
   $('#stats').textContent = `${list.length.toLocaleString('es')} píxeles · ${modelName} · arrastrá para girar, con Shift para mover (doble clic: centrar)`;
@@ -2681,6 +2689,10 @@ $('#kf-tab').addEventListener('click', () => kfOpen(true));
 $('#kf-fold').addEventListener('click', () => kfOpen(false));
 $('#kf-ins').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); kfInsertMenu(r.left, r.top - 190); });
 $('#kf-clear').addEventListener('click', () => { if (!kfCount()) return; if (KF.playing) kfToggle(); for (const tr of Object.keys(KF_TRACKS)) KF[tr] = []; KF.sel = null; KF.multi.clear(); kfDraw(); toast('Keyframes borrados.'); });
+// Previsualización: remembered by the browser (a convenience: nothing else depends on it)
+try { kfQ = [1, 2, 3, 4].includes(+localStorage.getItem('percepta-preview-q')) ? +localStorage.getItem('percepta-preview-q') : 1; } catch (e) {}
+$('#kf-q').value = String(kfQ);
+$('#kf-q').addEventListener('change', e => { kfQ = +e.target.value || 1; try { localStorage.setItem('percepta-preview-q', kfQ); } catch (err) {} render(); });
 $('#kf-dur').addEventListener('change', e => { KF.dur = clamp(+e.target.value || 5, .5, 120); e.target.value = KF.dur; KF.t = Math.min(KF.t, KF.dur); kfDraw(); });
 $('#kf-fps').value = '30';
 for (const [id, k, lo, hi] of [['#kf-mrot', 'mRot', -720, 720], ['#kf-mspread', 'mSpread', 0, 300], ['#kf-mnoise', 'mNoise', 0, 400]]) {

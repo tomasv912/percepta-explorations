@@ -72,6 +72,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   del tramo y nada más), Dispersión y Ruido. Para mantener una forma quieta: dos keyframes iguales con curva Constante.
 - Se pega a los keyframes puestos; con Shift, a las marcas de la regla. Selección por caja para mover o borrar varios.
 - Videos 4K / 2K / Full HD, MP4 / GIF / PNG; la exportación sigue la timeline.
+- **Previsualización** (al lado de Duración, como en After Effects): Alta, Mitad, Un tercio, Un cuarto. Baja la
+  resolución del viewport mientras la timeline está abierta (píxeles cuadrados); no cambia la exportación ni dónde
+  aparecen los prismas. El navegador la recuerda.
 
 ## Prism
 
