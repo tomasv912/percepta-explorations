@@ -55,17 +55,45 @@
   };
   // The bubbles of a prism, at time t: [x, y, r, which] in units of the sphere's radius (centre 0), which: 0 the main
   // colour, 1 the accent; the big ones first (behind).
-  function layout(main, variant, t = 0, move = 0, turb = 1, style = 'a') {
+  // C / D, an atom (Figma 5996:551): a nucleus of glossy spheres packed round the middle, turning slowly, and a few
+  // small particles on orbits round it; a blurred echo of the nucleus below (the glass's progressive blur). Every seed
+  // and variant builds another: how many spheres, how they are packed and tilted, how many orbits and where.
+  // which: 0–3 one of the four colours given; +10: drawn blurred.
+  function atom(variant, t, move, turb, seed) {
+    const r = rng(variant * 104729 + seed * 7919 + 17), balls = [], back = [], front = [];
+    const n = 6 + Math.floor(r() * 7), rad = .15 + r() * .05, spread = rad * (1 + r() * .3), tilt = (r() - .5) * 1.2, spin = r() * 6.283;
+    const turn = spin + t * move * (.35 + turb * .25), cy0 = -.06 + (r() - .5) * .08;
+    // the nucleus: a sphere in the middle and the rest round it (points spread over a sphere), seen turned and tilted
+    const pts = [[0, 0, 0]];
+    for (let i = 1; i < n; i++) { const k = (i - .5) / (n - 1), phi = Math.acos(1 - 2 * k), th = i * 2.39996 + r() * .4; pts.push([Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th)]); }
+    const ca = Math.cos(turn), sa = Math.sin(turn), cb = Math.cos(tilt), sb = Math.sin(tilt);
+    const nuc = pts.map(([x, y, z], i) => {
+      const x1 = x * ca + z * sa, z1 = -x * sa + z * ca, y1 = y * cb - z1 * sb, z2 = y * sb + z1 * cb;
+      return { x: x1 * spread, y: cy0 + y1 * spread, z: z2, r: rad * (1 + z2 * .12) * (i ? 1 : 1.08), c: Math.floor(r() * 4) };
+    }).sort((a, b) => a.z - b.z);
+    // its blurred echo below
+    for (const q of nuc) back.push([q.x, q.y + .26, q.r * 1.05, 10 + q.c]);
+    // the orbits
+    for (let k = 0, m = 3 + Math.floor(r() * 4); k < m; k++) {
+      const A = .42 + r() * .26, B = A * (.15 + r() * .45), ot = r() * 3.1416, ph = r() * 6.283, sp = (.4 + r() * .8) * (r() < .5 ? -1 : 1);
+      const ang = ph + t * move * sp * (.6 + turb * .4), ox = Math.cos(ang) * A, oy = Math.sin(ang) * B, z = Math.sin(ang);
+      const b = [ox * Math.cos(ot) - oy * Math.sin(ot), cy0 + ox * Math.sin(ot) + oy * Math.cos(ot), .022 + r() * .022, Math.floor(r() * 4) + (z < -.3 ? 10 : 0)];
+      (z < 0 ? back : front).push(b);
+    }
+    return [...back, ...nuc.map(q => [q.x, q.y, q.r, q.c]), ...front].slice(0, 36);
+  }
+  function layout(main, variant, t = 0, move = 0, turb = 1, style = 'a', seed = 1) {
+    if (style === 'c' || style === 'd') return atom(variant, t, move, turb, seed);
     const r = rng(variant * 7919 + parseInt(main.slice(1), 16) % 9973), balls = [];
     // B: a big, dark, very soft blob too (which 2), off to one side
-    if (style === 'b') { const a = r() * Math.PI * 2; balls.push([Math.cos(a) * .35, Math.sin(a) * .35, .42 + r() * .12, 2]); }
+    if (style === 'b') { const a = r() * Math.PI * 2; balls.push([Math.cos(a) * .35, Math.sin(a) * .35, .42 + r() * .12, 4]); }
     const cx0 = (r() - .5) * .25, cy0 = (r() - .3) * .2;
     balls.push([cx0, cy0, .26 + r() * .08, 0]);
     for (let i = 0, n = 5 + Math.floor(r() * 4); i < n; i++) { const a = r() * Math.PI * 2, d = .25 + r() * .45; balls.push([cx0 + Math.cos(a) * d, cy0 + Math.sin(a) * d, .09 + r() * .17, 0]); }
     for (let i = 0, n = 2 + Math.floor(r() * 2); i < n; i++) { const a = r() * Math.PI * 2; balls.push([Math.cos(a) * .95, Math.sin(a) * .95, .18 + r() * .14, 0]); } // running out past the rim
     for (let i = 0, n = 6 + Math.floor(r() * 5); i < n; i++) { const a = r() * Math.PI * 2, d = .3 + r() * .55; balls.push([Math.cos(a) * d, Math.sin(a) * d, .04 + r() * .06, 1]); }
     balls.forEach((b, i) => { const [dx, dy] = drift(variant * 131 + i * 17 + 5, t, move, turb); b[0] += dx * .3; b[1] += dy * .3; });
-    return balls.sort((a, b) => (b[3] === 2) - (a[3] === 2) || b[2] - a[2]).slice(0, 28); // (the dark blob furthest behind)
+    return balls.sort((a, b) => (b[3] === 4) - (a[3] === 4) || b[2] - a[2]).slice(0, 36); // (the dark blob furthest behind)
   }
   // ---- The glass, on the graphics card (WebGL), with the settings of the Figma "Glass" effect of the Prism
   // (refraction 1, depth 75 of the 120 px radius, dispersion 1, light intensity 1, splay 1) and its progressive
@@ -75,11 +103,15 @@
   const GLASS = { refraction: 1, depth: 75 / 120, dispersion: 1, light: 1, splay: 1, blur: 47.6 / 120, lightAngle: -2.36 };
   const VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
   const FS = `precision highp float;
-uniform vec2 uRes; uniform float uScale; uniform int uN; uniform vec4 uB[28]; uniform vec3 uC[8];
+uniform vec2 uRes; uniform float uScale; uniform int uN; uniform vec4 uB[36]; uniform vec3 uC[16];
 uniform float uRefr, uDepth, uDisp, uLight, uSplay, uBlur, uAng, uLine, uStyle; uniform vec3 uWarm;
 vec3 ramp(float ci, float g) {
-  if (ci > 1.5) return uC[3] * .75; // B's dark blob
-  vec3 l = ci < .5 ? uC[0] : uC[4], b = ci < .5 ? uC[1] : uC[5], d = ci < .5 ? uC[2] : uC[6], e = ci < .5 ? uC[3] : uC[7];
+  if (ci > 3.5) return uC[3] * .75; // B's dark blob
+  // four colours, each its light shade, itself, its darker and darkest (ci: which)
+  vec3 l = uC[0], b = uC[1], d = uC[2], e = uC[3];
+  if (ci > 2.5) { l = uC[12]; b = uC[13]; d = uC[14]; e = uC[15]; }
+  else if (ci > 1.5) { l = uC[8]; b = uC[9]; d = uC[10]; e = uC[11]; }
+  else if (ci > .5) { l = uC[4]; b = uC[5]; d = uC[6]; e = uC[7]; }
   if (g < .5) return mix(l, b, g / .5);
   if (g < .92) return mix(b, d, (g - .5) / .42);
   return mix(d, e, (g - .92) / .08);
@@ -91,15 +123,16 @@ vec4 field(vec2 p, float bw) {
     vec3 f = g < .35 ? mix(mix(uWarm, uC[1], .35), uC[1], g / .35) : mix(uC[1], uC[2], (g - .35) / .65);
     col = f * .72; a = .72;
   }
-  for (int i = 0; i < 28; i++) {
+  for (int i = 0; i < 36; i++) {
     if (i >= uN) break;
     vec4 b = uB[i]; vec2 q = (p - b.xy) / b.z; float d = length(q);
-    float w = max((bw + uStyle * (b.w > 1.5 ? .34 : .14)) / b.z, 1.5 / (uRes.x * .5 * b.z)); // (B: every bubble blurred as in Figma: 16 px, the dark blob 40, of the 120 px radius)
+    float ci = mod(b.w, 10.), soft = b.w > 9.5 ? .07 : 0.; // (+10: one drawn blurred: an atom's echo, a far orbit)
+    float w = max((bw + soft + uStyle * (ci > 3.5 ? .34 : .14)) / b.z, 1.5 / (uRes.x * .5 * b.z)); // (B: every bubble blurred as in Figma: 16 px, the dark blob 40, of the 120 px radius)
     float m = 1. - smoothstep(1. - w, 1. + w, d);
     if (m <= 0.) continue;
     float g = clamp(length(q - vec2(-.32, -.38)) / 1.42, 0., 1.);
     g = mix(g, .5, clamp(uStyle * w * .6, 0., .85)); // (a blurred bubble's light is blurred with it)
-    vec3 c = ramp(b.w, g) * mix(1., .8, smoothstep(.72, 1., d) * (1. - uStyle * .8));
+    vec3 c = ramp(ci, g) * mix(1., .8, smoothstep(.72, 1., d) * (1. - uStyle * .8));
     col = col * (1. - m) + c * m; a = a * (1. - m) + m;
   }
   return vec4(col, a);
@@ -151,14 +184,14 @@ void main() {
   const rgb01 = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
   // B keeps a margin for its glow: its sphere is this share of the drawing (drawn that much bigger, see extent)
   const B_SPHERE = .78;
-  function buildGL(main, accent, balls, S, style = 'a') {
+  function buildGL(cols, balls, S, style = 'a') {
     if (!glInit()) return null;
     if (glCv.width !== S || glCv.height !== S) { glCv.width = glCv.height = S; }
     gl.viewport(0, 0, S, S); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     const R = style === 'b' ? S / 2 * B_SPHERE : S / 2 - 3 * S / SIZE;
     gl.uniform2f(loc.uRes, S, S); gl.uniform1f(loc.uScale, (S / 2) / R); gl.uniform1f(loc.uStyle, style === 'b' ? 1 : 0); gl.uniform3fv(loc.uWarm, new Float32Array(rgb01(WARM))); gl.uniform1i(loc.uN, balls.length);
-    const B = new Float32Array(28 * 4); balls.forEach((b, i) => B.set(b, i * 4)); gl.uniform4fv(loc.uB, B);
-    const C = []; for (const col of [main, accent]) for (const st of [1, 0, -1, -2]) C.push(...rgb01(shade(col, st))); gl.uniform3fv(loc.uC, new Float32Array(C));
+    const B = new Float32Array(36 * 4); balls.forEach((b, i) => B.set(b, i * 4)); gl.uniform4fv(loc.uB, B);
+    const C = []; for (const col of cols) for (const st of [1, 0, -1, -2]) C.push(...rgb01(shade(col, st))); gl.uniform3fv(loc.uC, new Float32Array(C));
     gl.uniform1f(loc.uRefr, GLASS.refraction); gl.uniform1f(loc.uDepth, GLASS.depth); gl.uniform1f(loc.uDisp, GLASS.dispersion);
     gl.uniform1f(loc.uLight, GLASS.light); gl.uniform1f(loc.uSplay, GLASS.splay); gl.uniform1f(loc.uBlur, GLASS.blur); gl.uniform1f(loc.uAng, GLASS.lightAngle);
     gl.uniform1f(loc.uLine, Math.max(.004, 1.1 / R));
@@ -166,11 +199,11 @@ void main() {
     const out = canvas(S); out.getContext('2d').drawImage(glCv, 0, 0); return out;
   }
   // ---- without WebGL: the glass approximated on a 2D canvas
-  function build2D(main, accent, balls, S) {
+  function build2D(cols, balls, S) {
     const c = S / 2, R = S / 2 - 3 * S / SIZE;
     const bub = canvas(S), bx = bub.getContext('2d');
     for (const [x0, y0, rr, w] of balls) {
-      const x = c + x0 * R, y = c + y0 * R, rad = rr * R, col = w ? accent : main;
+      const x = c + x0 * R, y = c + y0 * R, rad = rr * R, col = cols[Math.min(3, w % 10)] || cols[0];
       const g = bx.createRadialGradient(x - rad * .32, y - rad * .38, rad * .05, x, y, rad);
       g.addColorStop(0, shade(col, 1)); g.addColorStop(.5, col); g.addColorStop(.92, shade(col, -1)); g.addColorStop(1, shade(col, -2));
       bx.fillStyle = g; bx.beginPath(); bx.arc(x, y, rad, 0, Math.PI * 2); bx.fill();
@@ -199,9 +232,17 @@ void main() {
     o.strokeStyle = 'rgba(218,218,218,.85)'; o.lineWidth = 1.2 * u; o.beginPath(); o.arc(c, c, R, 0, Math.PI * 2); o.stroke();
     return out;
   }
-  function build(main, accent, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a') {
-    const balls = layout(main, variant, t, move, turb, style);
-    return buildGL(main, accent, balls, S, style) || build2D(main, accent, balls, S);
+  function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1) {
+    const balls = layout(cols[0], variant, t, move, turb, style, seed);
+    return buildGL(cols, balls, S, style) || build2D(cols, balls, S);
+  }
+  // the four colours of a prism: A / B the colour and an accent; C the palette mixed (blue, the two violets, and the
+  // yellow on the dark or the green on the light); D the colour alone
+  const BLUE = '#84bfff', VIOLET = '#7b52d4', LILA = '#b386ff', YELLOW = '#f5b921', GREEN = '#6bcdae';
+  function colsOf(m, others, variant, style, palette) {
+    if (style === 'c') { const dark = (palette || []).some(x => x.toLowerCase() === YELLOW); return [BLUE, VIOLET, LILA, dark ? YELLOW : GREEN]; }
+    if (style === 'd') return [m, m, m, m];
+    const a = accentOf(m, others, variant, style); return [m, a, m, m];
   }
   // the accent of B's small bubbles: a pale tint of the colour itself (the Figma orbs: light, lavender-white spots)
   const accentOf = (m, others, variant, style) => style === 'b' ? shade(m, 2) : others.length ? others[(variant * 3 + 1) % others.length] : shade(m, 2);
@@ -210,6 +251,7 @@ void main() {
     shade,
     // which particle: 'a' the prism (glass with sharp bubbles), 'b' the soft glowing orb (Partículas B, Figma 5969:2815)
     style: 'a',
+    seed: 1, // (C / D: each seed builds other atoms)
     // how much bigger than the particle a drawing is (B's glow reaches out of its sphere)
     extent() { return this.style === 'b' ? 1 / B_SPHERE : 1; },
     // the prism of a colour (accent: another colour of the palette for the small bubbles), one of VARIANTS layouts
@@ -217,10 +259,10 @@ void main() {
     // px: how big it is drawn (device pixels), so a big prism is drawn finely enough (256, 512 or 1024 across)
     get(main, palette, variant = 0, anim = null, px = 0) {
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
-      const st = this.style, accent = accentOf(m, others, variant, st);
+      const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' ? this.seed : 0;
       if (anim && anim.move > 0) return this.frames(main, palette, variant, anim, px)[0][0];
-      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, k = st + '|' + m + '|' + accent + '|' + variant + '|' + res;
-      let s = cache.get(k); if (!s) { s = build(m, accent, variant, 0, 0, 1, res, st); cache.set(k, s); }
+      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res;
+      let s = cache.get(k); if (!s) { s = build(cols, variant, 0, 0, 1, res, st, sd); cache.set(k, s); }
       return s;
     },
     // What to draw for a prism now: [[sprite, 1]]. Moving: the prism drawn again for this moment (60 steps a second,
@@ -230,11 +272,11 @@ void main() {
       if (!anim || !(anim.move > 0)) return [[this.get(main, palette, variant, null, px), 1]];
       const res = px > 600 ? 768 : px > 300 ? 512 : px > 150 ? 320 : 192;
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
-      const st = this.style, accent = accentOf(m, others, variant, st);
+      const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' ? this.seed : 0;
       const tq = Math.round(anim.t * anim.speed * 60) / 60, set = [tq, anim.move, anim.turb].join();
       if (set !== liveKey) { liveKey = set; live = new Map(); }
-      const k = st + '|' + m + '|' + accent + '|' + variant + '|' + res;
-      let s = live.get(k); if (!s) { s = build(m, accent, variant, tq, anim.move, anim.turb, res, st); live.set(k, s); }
+      const k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res;
+      let s = live.get(k); if (!s) { s = build(cols, variant, tq, anim.move, anim.turb, res, st, sd); live.set(k, s); }
       return [[s, 1]];
     },
   };
