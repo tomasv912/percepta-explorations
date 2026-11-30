@@ -444,7 +444,7 @@
     if (!document.querySelector('aside') || document.querySelector('script[data-dialkit]')) return;
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('vendor/dialkit/styles.css', root).href; document.head.appendChild(css);
     const st = document.createElement('style');
-    st.textContent = `.pdk-m { display: none !important; } .pdk { margin: -4px -6px 0; } .pdk .dialkit-root, .pdk .dialkit-panel { width: 100% !important; max-width: none !important; box-shadow: none !important; } .pdk .dialkit-panel-toolbar, .pdk .dialkit-panel-section-toolbar, .pdk .dialkit-panel-section-toolbar-clip, .pdk .dialkit-folder-copy, .pdk [class*=dialkit-version] { display: none !important; }`;
+    st.textContent = `.pdk-m { display: none !important; } .pdk { margin: -4px -6px 0; } .pdk .dialkit-root, .pdk .dialkit-panel { width: 100% !important; max-width: none !important; box-shadow: none !important; } .pdk .dialkit-panel-toolbar, .pdk .dialkit-panel-section-toolbar, .pdk .dialkit-panel-section-toolbar-clip, .pdk .dialkit-folder-copy, .pdk [class*=dialkit-version] { display: none !important; } .pdk-sw { display: inline-flex; flex: none; height: 12px; margin-right: 6px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgb(127 127 127 / .35); vertical-align: middle; } .pdk-sw i { display: block; width: 7px; height: 100%; } .dialkit-select-option .pdk-sw { margin-right: 8px; } .dialkit-select-option { display: flex; align-items: center; }`;
     document.head.appendChild(st);
     const js = document.createElement('script'); js.src = new URL('vendor/dialkit/browser.global.js', root).href; js.dataset.dialkit = '';
     js.onload = () => { try { dialPanel(); } catch (e) { console.warn('DialKit:', e); } };
@@ -501,6 +501,10 @@
             const val = b => b.dataset.v ?? b.dataset.p ?? b.dataset.ink ?? b.dataset.ord ?? b.dataset.set;
             const cur = () => btns.find(b => b.getAttribute('aria-pressed') === 'true') || btns[0];
             const opts = btns.map(b => ({ value: val(b), label: clean(b.textContent) || clean(b.title) || val(b) }));
+            // colour choices: the colours each option stands for, for its thumbnail in the menu
+            const swOf = b => b.dataset.ink ? [b.dataset.ink] : b.dataset.sw ? b.dataset.sw.split(',').filter(Boolean) : [...b.querySelectorAll(':scope > i')].map(i => i.style.background).filter(Boolean);
+            const swm = new Map(); btns.forEach((b, i) => { const c = swOf(b); if (c.length) swm.set(opts[i].label, c); });
+            if (swm.size) SWATCH.set(el.matches('.inks, .levels') ? 'Tinta' : clean(el.getAttribute('aria-label') || el.dataset.key) || g, () => { const m = new Map(); btns.forEach((b, i) => { const c = swOf(b); if (c.length) m.set(opts[i].label, c); }); return m; });
             add(el, el.closest('.row') && !el.closest('.row').querySelector('input, select:not(.seg *)') ? el.closest('.row') : el, el.matches('.inks, .levels') ? 'Tinta' : clean(el.getAttribute('aria-label') || el.dataset.key) || g, { type: 'select', options: opts, default: val(cur()) }, { get: () => val(cur()), set: v => btns.find(b => val(b) === v)?.click() });
           } else if (el.matches('button') && !el.closest('.seg, .presets, .inks, .levels, .palette, #palsets, .pal-sets, .swatch') && !el.matches('.kf-dia, .icon') && clean(el.textContent)) {
             add(el, el, clean(el.textContent) || clean(el.title), { type: 'action', label: clean(el.textContent) || clean(el.title) }, { action: true, get: () => null, set: () => el.click() });
@@ -544,6 +548,31 @@
       for (const g in all) for (const k in all[g]) dialPrev[g + '.' + k] = all[g][k];
     }
     let quiet = false, pending = 0; const dialPrev = {};
+    // Colour menus show what each choice looks like: a small swatch (its colours side by side) before the value and
+    // before each option. SWATCH: menu label → () => Map(option label → colours).
+    const SWATCH = new Map();
+    const chip = cols => { const s = document.createElement('span'); s.className = 'pdk-sw'; s.dataset.c = cols.join(); s.innerHTML = cols.map(c => `<i style="background:${c}"></i>`).join(''); return s; };
+    function decorate() {
+      for (const tr of document.querySelectorAll('.dialkit-select-trigger')) {
+        const lab = tr.querySelector('.dialkit-select-label')?.textContent.trim(), get = SWATCH.get(lab), val = tr.querySelector('.dialkit-select-value');
+        const old = tr.querySelector('.pdk-sw'), cols = get && val ? get().get(val.textContent.trim()) : null;
+        if (!cols) { old?.remove(); continue; }
+        if (old?.dataset.c === cols.join()) continue;
+        old?.remove(); val.before(chip(cols));
+        if (tr.getAttribute('aria-expanded') === 'true' || tr.dataset.open === 'true') tr.dataset.pdkOpen = lab;
+      }
+      const open = [...document.querySelectorAll('.dialkit-select-trigger')].find(t => t.getAttribute('aria-expanded') === 'true' || t.dataset.open === 'true');
+      const get = open && SWATCH.get(open.querySelector('.dialkit-select-label')?.textContent.trim());
+      if (!get) return;
+      const m = get();
+      for (const o of document.querySelectorAll('.dialkit-select-option')) {
+        const cols = m.get((o.querySelector('.pdk-lab')?.textContent ?? o.textContent).trim()), old = o.querySelector('.pdk-sw');
+        if (!cols || old?.dataset.c === cols.join()) continue;
+        old?.remove(); o.prepend(chip(cols));
+      }
+    }
+    let decoRaf = 0;
+    new MutationObserver(() => { if (!decoRaf) decoRaf = requestAnimationFrame(() => { decoRaf = 0; decorate(); }); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['aria-expanded', 'data-open', 'data-sw'] });
     function pull() {
       pending = 0; const upd = {};
       for (const l of links) { if (l.action) continue; const v = l.get(); if (v !== l.last) { l.last = v; (upd[l.g] = upd[l.g] || {})[l.k] = v; } }

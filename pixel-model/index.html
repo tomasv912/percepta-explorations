@@ -1403,7 +1403,8 @@ $('#presets').addEventListener('click', e => {
   if (filming) return; inputVersion++; stopVideo();
   preset = b.dataset.p; modelName = ''; if (preset === 'relief') reliefSrc = null; loadPreset(); key = ''; sync(); // a source chosen: no longer the file given before
 });
-const renderInks = () => { $('#inks').innerHTML = [...S.palette, ...(S.onlyPal ? [] : [INK, WHITE])].map(h => `<button data-ink="${h}" style="background:${h}" title="${h}" aria-label="${h}"></button>`).join(''); };
+// Un color: the ink is dark or light only (on the other background it turns to the opposite, as always)
+const renderInks = () => { $('#inks').innerHTML = [[INK, 'Oscuro'], [WHITE, 'Claro']].map(([h, n]) => `<button data-ink="${h}" style="background:${h}" title="${n}" aria-label="${n}"></button>`).join(''); };
 renderInks();
 const markMono = palettePicker($('#monosets'), () => S.palette, colors => {
   S.monoPalette = PERCEPTA_MONO_PALETTES.findIndex(p => p.colors.join() === colors.join());
@@ -1479,6 +1480,14 @@ function sync(fast) {
   S.size = S.sizeMax; if (S.sizeMin > S.sizeMax) S.sizeMin = S.sizeMax;
   if (PerceptaMono.sync(S)) renderInks();
   S.colorHow = S.colorSrc === 'mono' ? 'tone' : 'random'; // Monochrome shades follow the lighting.
+  if (![INK, WHITE].some(c => c.toLowerCase() === (S.ink || '').toLowerCase())) S.ink = INK; // (the ink: dark or light only)
+  // the yellow never on the light background: Monocromático's yellow is not offered there (and gives way to violet)
+  { const light = lum(S.bg) >= 128, yi = (window.PERCEPTA_MONO_PALETTES || []).findIndex(m => /amarillo/i.test(m.name));
+    if (light && S.monoPalette === yi) { S.monoPalette = 0; if (S.colorSrc === 'mono') S.palette = PERCEPTA_MONO_PALETTES[0].colors.slice(); }
+    const yb = [...document.querySelectorAll('#monosets button')].find(b => /amarillo/i.test(b.title)); if (yb && yb.hidden !== light) yb.hidden = light; }
+  // the colour each choice of Color stands for (its thumbnail in the menu)
+  { const sw = { ink: [onBg(S.ink, S.bg)], mono: ((PERCEPTA_MONO_PALETTES[S.monoPalette] || PERCEPTA_MONO_PALETTES[0]).colors), pal: palNow(S), orig: ['#d9634a', '#e0b84a', '#5aa36b', '#4a7fd9'] };
+    document.querySelectorAll('[data-key="colorSrc"] button').forEach(b => { const v = (sw[b.dataset.v] || []).join(); if (b.dataset.sw !== v) b.dataset.sw = v; }); }
   S.chaos = 0; S.blend = false; // Caos and Pasaje: not offered
   S.onlyPal = false; // the palette never has black or white in it (they are for the background), so nothing to choose
   S.colorMode = (S.colorSrc === 'pal' || S.colorSrc === 'mono') ? S.colorHow : S.colorSrc; // Color: its source, and for the palette its behaviour
