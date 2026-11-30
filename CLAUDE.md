@@ -1,0 +1,90 @@
+# Percepta Explorations
+
+Exploraciones visuales de la marca Percepta: herramientas web estáticas (HTML + JS, sin build) que convierten modelos
+3D, fotos, videos y GIFs en "píxeles" (puntos) con la paleta de la marca. Este archivo junta las decisiones de diseño
+tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitamente.
+
+## Cómo se trabaja
+
+- **Rama:** todo el trabajo vive en `claude/vigilant-turing-t6sljd` (no en `main`). Partí de ahí; para juntar trabajo,
+  pull requests hacia esa rama. Antes de empezar, `git fetch` y traé lo nuevo: varias personas trabajan en paralelo.
+- **Idioma:** hablá con la persona en el idioma en que escribe (en general, español rioplatense). La **interfaz** de las
+  herramientas va **en español**. Los **comentarios del código**, en inglés, en prosa (explican el porqué).
+- **Commits:** mensajes en español, que describan el cambio para quien usa la herramienta. Commit y push al terminar.
+- **Probar:** servir el repo y abrirlo en el navegador. `npm run dev` (scripts/dev.mjs, http://localhost:5173) o
+  `python3 -m http.server`. Probá con Playwright (ya instalado en las sesiones en la nube) mirando capturas: los cambios
+  son visuales y hay que verlos. Hay pruebas de regresión en `tests/*.html` (cada una expone `window.testResults`).
+- **Antes de cambiar algo que la persona preguntó "¿por qué pasa X?"**, explicá primero; cambiá cuando lo pida.
+
+## Estructura
+
+- `index.html` — **Pixel**: un contenedor con dos iframes, `pixel-model/` (lo que se ve) y `pixel-image/` (oculto).
+  `window.PixelShell` los conecta.
+- `pixel-model/index.html` — la herramienta en sí (casi todo está acá): cada fuente es un **modelo 3D** que gira
+  (Imagen, Rascacielos, Building, Procedural Building, Manzanas, Formas, o un archivo .obj/.fbx/.glb/.gltf). Una
+  **imagen** también es un modelo: un relieve levantado por su mapa de profundidad ("Imagen"). Videos y GIFs también.
+- `pixel-image/index.html` — oculto: lee las fotos y calcula su profundidad (Depth Anything V2 en el navegador, WebGPU
+  si hay; la profundidad se guarda en IndexedDB; la de la imagen por defecto viene en `default-depth.png`).
+- `prism/` — **Prism**: el mismo `pixel-model/` con `?look=prism`. De cerca, cada partícula es un prisma de vidrio
+  (dibujado en WebGL por `prism-sprite.js`).
+- `transition/` — **Transition**: el mismo `pixel-model/` con `?look=transition`. Transiciones de una foto a sus píxeles.
+- `toolbar.js` — compartido: barra de arriba (Percepta · Pixel · Prism · Transition), paletas, panel DialKit, presets
+  compartidos entre mitades, etc. Para sumar una exploración a la barra: `EXPLORATIONS` en `toolbar.js`.
+- `stipple3d.js` (render 3D a puntos), `prism-sprite.js`, `video-source.js`, `gif-media.js`, `vendor/` (DialKit,
+  mp4-muxer, omggif), `presets.json` + `scripts/dev.mjs` (presets compartidos).
+
+## Color (reglas firmes)
+
+- **Blanco `#FAFAFA`, negro `#111111`** en todas las herramientas. Son solo para **fondo** (y la tinta de "Un color").
+- **Paleta** (al azar, nunca negro ni blanco): violeta `#7B52D4`, lila `#B386FF`, celeste `#84BFFF`, amarillo
+  `#F5B921`, verde `#6BCDAE`, lavanda `#E3DCFD`.
+- **El amarillo nunca aparece en modo claro, en ningún modo de color.** En oscuro sí. (Prism C, en claro, usa verde.)
+- **Modos de color:** Un color (tinta solo Oscuro o Claro), Monocromática (paletas de 3 tonos por luz: Violeta, Azul,
+  Amarillo —solo en oscuro—, Verde), Paleta, Original (colores del archivo). El comportamiento es siempre "al azar".
+- Los **shades** de la marca siguen un criterio OKLCH común: mismo tono; 3 más oscuros hacia L 0,30 y 3 más claros
+  hacia L 0,95 (`PrismSprite.shade` lo implementa).
+- Todo desplegable de color muestra la **miniatura** del color (lo hace `toolbar.js` sola, si las opciones tienen colores).
+- **Modo claro / oscuro:** toggle abajo a la derecha del viewport, con transición animada (el amarillo "se enciende").
+
+## Panel e interfaz
+
+- El panel derecho es **DialKit** (`vendor/dialkit`): `toolbar.js` refleja los controles nativos del `<aside>` como
+  diales. Para sumar un parámetro: agregá el control nativo (slider en `SLIDERS`, `.seg`, `<select>`, botón) y aparece.
+  Rótulos largos: acortalos en el mapa `SHORT` de `toolbar.js`. Solo el dial que se mueve llega a la herramienta.
+- Lo que se saca de la interfaz pero el código sigue leyendo va envuelto en `.gone` (queda en su valor fijo).
+- **La cámara es independiente:** cambiar un parámetro nunca reencuadra ni hace zoom out; solo otro modelo se reencuadra.
+- **Imagen:** se carga de frente (0°), no rota salvo con la herramienta **Rotación** (barra izquierda); Relieve y Cortar
+  saltos en 0 por defecto; las líneas siguen la profundidad de la foto aunque Relieve sea 0.
+- Barra izquierda (tipo Adobe): **Profundidad** (Lejos / Cerca achica o agranda los puntos) y Rotación (solo Imagen).
+- Barra de animación centrada sobre el viewport, abajo (sin "Quieta": es el estado por defecto). Formato por defecto 16:9.
+- Se sacaron a pedido: Caos, Pasaje, Convertir en imagen, Fondo de paleta, Comportamiento del color, "Solo la paleta".
+
+## Timeline
+
+- Pistas: Rotación, Posición, Zoom, Forma (morph entre modelos), Profundidad, Tamaño del píxel, Color, y Transición
+  (solo en Transition). Curvas por tramo: Suave, Lineal, Entrada, Salida, Constante.
+- **Morph** (Forma): los píxeles se reutilizan (pares por transporte óptimo); Giro (180° por defecto, sigue la curva
+  del tramo y nada más), Dispersión y Ruido. Para mantener una forma quieta: dos keyframes iguales con curva Constante.
+- Se pega a los keyframes puestos; con Shift, a las marcas de la regla. Selección por caja para mover o borrar varios.
+- Videos 4K / 2K / Full HD, MP4 / GIF / PNG; la exportación sigue la timeline.
+
+## Prism
+
+- Partícula **A** (prisma de vidrio con burbujas), **B** (esfera suave que brilla), **C** (átomo con la paleta
+  mezclada), **D** (átomo de un solo color). Diseños en Figma: archivo "Percepta – Brand (b.)", nodos 5971:970 (A),
+  5969:2815 (B), 5996:551 (C/D), sección Shades 5956:5009.
+- El vidrio replica el efecto Glass de Figma en WebGL (refracción, dispersión con una sola cobertura, luz, desenfoque
+  progresivo). Las pelotas, como en Figma: degradé claro → color → oscuro y dos sombras interiores (nunca hacia el negro).
+- Cambio de color plano a prisma: **Prisma desde** (100 px), **Duración** (tiempo), **Cambio** (por tamaño, todas a la
+  vez, escalonado). Las burbujas se mueven (Movimiento, Velocidad, Turbulencia). Zoom hasta que la partícula mida ~450 px.
+- Sin profundidad de campo (se probó y se sacó).
+
+## Transition
+
+- La foto va debajo de sus píxeles, alineada; **Progreso** 0 = foto, 1 = píxeles. Plantillas: Barrido, Radial, Por luz,
+  Profundidad, Disolver, Ensamblar, Mosaico. Es un punto de partida: se itera con la persona.
+
+## Presets
+
+- `presets.json` en la raíz: compartidos por todo el repo. Con `npm run dev`, "Guardar preset" escribe ahí (commit para
+  compartirlo); sin eso, se guardan en el navegador y se descargan. Un preset es el look, nunca la cámara ni el modelo.
