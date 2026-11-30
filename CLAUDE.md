@@ -37,15 +37,15 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - **Blanco `#FAFAFA`, negro `#111111`** en todas las herramientas. Son solo para **fondo** (y la tinta de "Un color").
 - **Paleta** (al azar, nunca negro ni blanco): violeta `#7B52D4`, lila `#B386FF`, celeste `#84BFFF`, amarillo
   `#F5B921`, verde `#6BCDAE`, lavanda `#E3DCFD`.
-- **El amarillo nunca aparece en modo claro, en ningún modo de color.** En oscuro sí. (Prism C, en claro, usa verde.)
+- **El amarillo no aparece en modo claro** (Paleta, Un color, Prism; Prism C en claro usa verde). **Excepciones:**
+  **Monocromática** y **Gradientes**, cuyos amarillos se ven también en claro.
 - **Modos de color:** Un color (tinta solo Oscuro o Claro), Monocromática (paletas de 3 tonos por luz: Violeta, Azul,
   Amarillo, Verde), Paleta, Original (colores del archivo). El comportamiento es siempre "al azar".
 - **Gradientes** (modo de color): dos colores de la paleta, dominante y acento (~70 / 30), con nombre de sector:
   Healthcare (celeste + lavanda), Finance (verde + celeste), Supply Chain (amarillo + verde), Government (violeta +
   celeste), Energy (verde + amarillo), Manufacturing (celeste + violeta), Alternative (violeta + amarillo). Modo
   **Lineal** (dos manejadores: inicio y fin) o **Por luz** (tres tonos de cada color según la luz, mezclados al azar).
-  Las opciones con amarillo (Monocromático Amarillo, Supply Chain, Energy, Alternative) se ofrecen siempre: elegidas en
-  modo claro, la herramienta pasa a oscuro; al pasar a claro con una elegida, cambia a otra sin amarillo. En Por luz, el lavanda usa los tonos del archivo de marca: `#9B7FEE`, `#8F87D8`,
+  Las opciones con amarillo (Supply Chain, Energy, Alternative) se usan igual en claro y en oscuro. En Por luz, el lavanda usa los tonos del archivo de marca: `#9B7FEE`, `#8F87D8`,
   `#DCDFFD`; el resto, los shades OKLCH.
 - Los **shades** de la marca siguen un criterio OKLCH común: mismo tono; 3 más oscuros hacia L 0,30 y 3 más claros
   hacia L 0,95 (`PrismSprite.shade` lo implementa).
