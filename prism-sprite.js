@@ -62,28 +62,47 @@
   function atom(variant, t, move, turb, seed) {
     const r = rng(variant * 104729 + seed * 7919 + 17), balls = [], back = [], front = [];
     const n = 6 + Math.floor(r() * 7), rad = .15 + r() * .05, spread = rad * (1 + r() * .3), tilt = (r() - .5) * 1.2, spin = r() * 6.283;
-    const turn = spin + t * move * (.35 + turb * .25), cy0 = -.06 + (r() - .5) * .08;
+    // (every sphere keeps its place in the stack, always: the nucleus sways, it doesn't turn round, so none passes in front
+    // of another, and each orbiting particle swings to and fro on its side of it)
+    const turn = spin + Math.sin(t * move * (.35 + turb * .25)) * .35, cy0 = -.06 + (r() - .5) * .08;
     // the nucleus: a sphere in the middle and the rest round it (points spread over a sphere), seen turned and tilted
     const pts = [[0, 0, 0]];
     for (let i = 1; i < n; i++) { const k = (i - .5) / (n - 1), phi = Math.acos(1 - 2 * k), th = i * 2.39996 + r() * .4; pts.push([Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th)]); }
-    const ca = Math.cos(turn), sa = Math.sin(turn), cb = Math.cos(tilt), sb = Math.sin(tilt);
-    const nuc = pts.map(([x, y, z], i) => {
-      const x1 = x * ca + z * sa, z1 = -x * sa + z * ca, y1 = y * cb - z1 * sb, z2 = y * sb + z1 * cb;
-      return { x: x1 * spread, y: cy0 + y1 * spread, z: z2, r: rad * (1 + z2 * .12) * (i ? 1 : 1.08), c: Math.floor(r() * 4) };
-    }).sort((a, b) => a.z - b.z);
+    const cb = Math.cos(tilt), sb = Math.sin(tilt), cols = pts.map(() => Math.floor(r() * 4));
+    const view = a => { const ca = Math.cos(a), sa = Math.sin(a); return pts.map(([x, y, z], i) => { const x1 = x * ca + z * sa, z1 = -x * sa + z * ca, y1 = y * cb - z1 * sb, z2 = y * sb + z1 * cb; return { x: x1 * spread, y: cy0 + y1 * spread, z: z2, r: rad * (1 + z2 * .12) * (i ? 1 : 1.08), c: cols[i] }; }); };
+    // the order of the stack: as at rest (spin), whatever the sway does
+    const order = view(spin).map((q, i) => [q.z, i]).sort((a, b) => a[0] - b[0]).map(e => e[1]), now = view(turn), nuc = order.map(i => now[i]);
     // its blurred echo below
     for (const q of nuc) back.push([q.x, q.y + .26, q.r * 1.05, 10 + q.c]);
     // the orbits
     for (let k = 0, m = 3 + Math.floor(r() * 4); k < m; k++) {
       const A = .42 + r() * .26, B = A * (.15 + r() * .45), ot = r() * 3.1416, ph = r() * 6.283, sp = (.4 + r() * .8) * (r() < .5 ? -1 : 1);
-      const ang = ph + t * move * sp * (.6 + turb * .4), ox = Math.cos(ang) * A, oy = Math.sin(ang) * B, z = Math.sin(ang);
-      const b = [ox * Math.cos(ot) - oy * Math.sin(ot), cy0 + ox * Math.sin(ot) + oy * Math.cos(ot), .022 + r() * .022, Math.floor(r() * 4) + (z < -.3 ? 10 : 0)];
-      (z < 0 ? back : front).push(b);
+      // its side (behind or in front of the nucleus) is where it starts, and it stays there: it swings along its orbit
+      // within that half
+      const z0 = Math.sin(ph), ang = (z0 < 0 ? -1 : 1) * (Math.PI / 2) + Math.cos(ph) * .9 * Math.cos(t * move * sp * (.6 + turb * .4)), ox = Math.cos(ang) * A, oy = Math.sin(ang) * B;
+      const b = [ox * Math.cos(ot) - oy * Math.sin(ot), cy0 + ox * Math.sin(ot) + oy * Math.cos(ot), .022 + r() * .022, Math.floor(r() * 4) + (z0 < -.3 ? 10 : 0)];
+      (z0 < 0 ? back : front).push(b);
     }
     return [...back, ...nuc.map(q => [q.x, q.y, q.r, q.c]), ...front].slice(0, 36);
   }
+  // E, coloured circles (Figma 6011:909): circles of the particle's colour, most of them sharp (some a little soft), and
+  // circles of two other palette colours, out of focus like lights far behind. Drawn always in the same order (the
+  // soft ones behind, then the big, then the small): moving, none passes another. which: 0 the colour, 1 and 2 the two
+  // others; +20 a little soft (4–8 px), +30 out of focus (16 px of the 120 px radius).
+  function circles(variant, t, move, turb, seed) {
+    const r = rng(variant * 6151 + seed * 3571 + 29), out = [];
+    const put = (x, y, rad, w) => out.push([x, y, rad, w, out.length]);
+    const n1 = 2 + Math.floor(r() * 3), n2 = 6 + Math.floor(r() * 5), n3 = 8 + Math.floor(r() * 5);
+    for (let i = 0; i < n1; i++) { const a = r() * 6.283, d = .2 + r() * .55; put(Math.cos(a) * d, Math.sin(a) * d, .12 + r() * .1, 1 + Math.floor(r() * 2) + 30); } // big soft lights
+    for (let i = 0; i < n2; i++) { const a = r() * 6.283, d = .35 + r() * .55; put(Math.cos(a) * d, Math.sin(a) * d, .05 + r() * .03, 1 + Math.floor(r() * 2) + 30); } // small soft lights
+    const cx = (r() - .5) * .3, cy = (r() - .5) * .3; put(cx, cy, .24 + r() * .08, 0); // the big one of its colour
+    for (let i = 0; i < n3; i++) { const a = r() * 6.283, d = .22 + r() * .55; put(Math.cos(a) * d, Math.sin(a) * d, .06 + r() * .1, r() < .3 ? 20 : 0); } // its colour, round about
+    for (const b of out) { const [dx, dy] = drift(variant * 97 + b[4] * 13 + 3, t, move, turb); b[0] += dx * .25; b[1] += dy * .25; b.length = 4; }
+    return out;
+  }
   function layout(main, variant, t = 0, move = 0, turb = 1, style = 'a', seed = 1) {
     if (style === 'c' || style === 'd') return atom(variant, t, move, turb, seed);
+    if (style === 'e') return circles(variant, t, move, turb, seed);
     const r = rng(variant * 7919 + parseInt(main.slice(1), 16) % 9973), balls = [];
     // B: a big, dark, very soft blob too (which 2), off to one side
     if (style === 'b') { const a = r() * Math.PI * 2; balls.push([Math.cos(a) * .35, Math.sin(a) * .35, .42 + r() * .12, 4]); }
@@ -130,7 +149,7 @@ vec4 field(vec2 p, float bw) {
   for (int i = 0; i < 36; i++) {
     if (i >= uN) break;
     vec4 b = uB[i]; vec2 q = (p - b.xy) / b.z; float d = length(q);
-    float ci = mod(b.w, 10.), soft = b.w > 9.5 ? .07 : 0.; // (+10: one drawn blurred: an atom's echo, a far orbit)
+    float ci = mod(b.w, 10.), lv = floor(b.w / 10. + .01), soft = lv > 2.5 ? .133 : lv > 1.5 ? .05 : lv > .5 ? .07 : 0.; // (+10 an atom's echo or far orbit, +20 a little soft, +30 out of focus)
     float w = max((bw + soft + uStyle * (ci > 3.5 ? .34 : .14)) / b.z, 1.5 / (uRes.x * .5 * b.z)); // (B: every bubble blurred as in Figma: 16 px, the dark blob 40, of the 120 px radius)
     float m = 1. - smoothstep(1. - w, 1. + w, d);
     if (m <= 0.) continue;
@@ -252,6 +271,7 @@ void main() {
   function colsOf(m, others, variant, style, palette) {
     if (style === 'c') { const dark = (palette || []).some(x => x.toLowerCase() === YELLOW); return [BLUE, VIOLET, LILA, dark ? YELLOW : GREEN]; }
     if (style === 'd') return [m, m, m, m];
+    if (style === 'e') { const o = others.length ? others : [shade(m, 2)]; return [m, o[(variant * 2 + 1) % o.length], o[(variant * 2 + 3) % o.length] || o[0], m]; }
     const a = accentOf(m, others, variant, style); return [m, a, m, m];
   }
   // the accent of B's small bubbles: a pale tint of the colour itself (the Figma orbs: light, lavender-white spots)
@@ -269,7 +289,7 @@ void main() {
     // px: how big it is drawn (device pixels), so a big prism is drawn finely enough (256, 512 or 1024 across)
     get(main, palette, variant = 0, anim = null, px = 0) {
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
-      const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' ? this.seed : 0;
+      const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' ? this.seed : 0;
       if (anim && anim.move > 0) return this.frames(main, palette, variant, anim, px)[0][0];
       const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res;
       let s = cache.get(k); if (!s) { s = build(cols, variant, 0, 0, 1, res, st, sd); cache.set(k, s); }
@@ -282,7 +302,7 @@ void main() {
       if (!anim || !(anim.move > 0)) return [[this.get(main, palette, variant, null, px), 1]];
       const res = px > 600 ? 768 : px > 300 ? 512 : px > 150 ? 320 : 192;
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
-      const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' ? this.seed : 0;
+      const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' ? this.seed : 0;
       const tq = Math.round(anim.t * anim.speed * 60) / 60, set = [tq, anim.move, anim.turb].join();
       if (set !== liveKey) { liveKey = set; live = new Map(); }
       const k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res;

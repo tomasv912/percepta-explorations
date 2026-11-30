@@ -76,8 +76,11 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism
 
 - Partícula **A** (prisma de vidrio con burbujas), **B** (esfera suave que brilla), **C** (átomo con la paleta
-  mezclada), **D** (átomo de un solo color). Diseños en Figma: archivo "Percepta – Brand (b.)", nodos 5971:970 (A),
-  5969:2815 (B), 5996:551 (C/D), sección Shades 5956:5009.
+  mezclada), **D** (átomo de un solo color), **E** (círculos de su color, nítidos, y luces desenfocadas de otros dos
+  colores). Diseños en Figma: archivo "Percepta – Brand (b.)", nodos 5971:970 (A),
+  5969:2815 (B), 5996:551 (C/D), 6011:909 (E), sección Shades 5956:5009.
+- **Las capas nunca cambian de orden** dentro de una partícula: con movimiento, ninguna esfera pasa por delante de otra
+  (el núcleo de C / D se balancea, no da la vuelta; lo que orbita oscila de su lado).
 - El vidrio replica el efecto Glass de Figma en WebGL (refracción, dispersión con una sola cobertura, luz, desenfoque
   progresivo). Las pelotas, como en Figma: degradé claro → color → oscuro y dos sombras interiores (nunca hacia el negro).
 - Cambio de color plano a prisma: **Prisma desde** (100 px), **Duración** (tiempo), **Cambio** (por tamaño, todas a la
