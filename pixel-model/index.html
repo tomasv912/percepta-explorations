@@ -132,6 +132,7 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
 #building-controls .seg { flex-wrap: wrap; }
 #building-controls .seg button, #shape-controls .seg button { flex: 1 0 30%; }
 #shape-controls .seg { flex-wrap: wrap; }
+#grad-rows { display: flex; flex-direction: column; gap: 10px; }
 #block-controls, #relief-controls, #pbuild-controls { display: flex; flex-direction: column; gap: 10px; }
 #pbuild-controls .seg { flex-wrap: wrap; } #pbuild-controls .seg button { flex: 1 0 30%; }
 .crop-hud { position: absolute; bottom: 72px; left: 14px; flex-direction: column; align-items: stretch; display: flex; gap: 4px; align-items: center; white-space: nowrap; z-index: 4; padding: 4px; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: 12px; color: var(--text-2); }
@@ -202,6 +203,7 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
 .ptools button[hidden], .tt-play[hidden] { display: none !important; }
 .ptools button:hover { background: var(--fill); color: var(--text); }
 .ptools button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
+.grad-h .a, .grad-h .m { border-color: #8a8a8a !important; } .grad-h .b, .grad-h .lab { background: #8a8a8a !important; } .grad-h line { stroke: #8a8a8a; }
 .dof-h .a, .dof-h .m { border-color: #7B52D4 !important; } .dof-h .b, .dof-h .lab { background: #7B52D4 !important; } .dof-h line { stroke: #7B52D4; }
 .guides { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .guides i { position: absolute; display: block; background: #7B52D4; opacity: .8; }
@@ -397,7 +399,7 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
       <section>
         <h2>Color</h2>
         <div class="seg" data-key="colorSrc" aria-label="Color">
-          <button data-v="ink">Un color</button><button data-v="mono" title="Tres tonos de un mismo color según la luz: sombras, medios tonos y luces">Monocromática</button><button data-v="pal" title="Los colores de la paleta, al azar (el amarillo, solo en modo oscuro); el negro y el blanco quedan para el fondo">Paleta</button><button data-v="orig" title="El color original del modelo (sus materiales), uno por partícula">Original</button>
+          <button data-v="ink">Un color</button><button data-v="mono" title="Tres tonos de un mismo color según la luz: sombras, medios tonos y luces">Monocromática</button><button data-v="pal" title="Los colores de la paleta, al azar (el amarillo, solo en modo oscuro); el negro y el blanco quedan para el fondo">Paleta</button><button data-v="orig" title="El color original del modelo (sus materiales), uno por partícula">Original</button><button data-v="grad" title="Dos colores de la paleta, uno dominante y otro de acento (alrededor de 70 / 30)">Gradientes</button>
         </div>
         <div class="row gone" id="how-row" style="grid-template-columns:auto 1fr">
           <span>Comportamiento</span>
@@ -406,6 +408,10 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
         <div class="gone"><label class="check" title="Cada partícula dibujada con su contorno en vez de rellena; la línea queda adentro, así no cambia el tamaño"><input type="checkbox" data-check="stroke"> Contorno (sin relleno)</label></div>
         <div class="gone"><div id="sl-strokeW"></div></div>
         <div id="monosets" aria-label="Monocromático"></div>
+        <div id="grad-rows">
+          <div class="seg" data-key="grad" aria-label="Gradiente"><button data-v="healthcare" data-sw="#84BFFF,#84BFFF,#84BFFF,#E3DCFD" title="healthcare: #84BFFF dominante, #E3DCFD acento">healthcare</button><button data-v="finance" data-sw="#6BCDAE,#6BCDAE,#6BCDAE,#84BFFF" title="finance: #6BCDAE dominante, #84BFFF acento">finance</button><button data-v="supply chain" data-sw="#F5B921,#F5B921,#F5B921,#6BCDAE" title="supply chain: #F5B921 dominante, #6BCDAE acento">supply chain</button><button data-v="government" data-sw="#7B52D4,#7B52D4,#7B52D4,#84BFFF" title="government: #7B52D4 dominante, #84BFFF acento">government</button><button data-v="energy" data-sw="#6BCDAE,#6BCDAE,#6BCDAE,#F5B921" title="energy: #6BCDAE dominante, #F5B921 acento">energy</button><button data-v="manufacturing" data-sw="#84BFFF,#84BFFF,#84BFFF,#7B52D4" title="manufacturing: #84BFFF dominante, #7B52D4 acento">manufacturing</button><button data-v="alternative" data-sw="#7B52D4,#7B52D4,#7B52D4,#F5B921" title="alternative: #7B52D4 dominante, #F5B921 acento">alternative</button></div>
+          <div class="seg" data-key="gradHow" aria-label="Modo del gradiente" title="Lineal: de un color al otro a lo largo de una línea (sus dos manejadores sobre la imagen). Por luz: los dos colores mezclados al azar, cada uno en tres tonos según la luz"><button data-v="linear">Lineal</button><button data-v="tone">Por luz</button></div>
+        </div>
         <div id="palsets" class="gone"></div>
         <div id="sl-bloom"></div>
         <label class="check" title="Solo brillan los píxeles amarillos, blancos y lavanda"><input type="checkbox" data-check="bloomSel"> Bloom solo en amarillo, blanco y lavanda</label>
@@ -486,7 +492,7 @@ const DEFAULTS = {
   count: 40000, size: 3, sizeMin: .6, sizeMax: 3, contrast: 1, threshold: 0, edge: .8, jitter: 1, seed: 1,
   anim: 'none', fps: 8, boil: .35, floatAmp: 6, floatSpeed: .4, floatScale: 1, hoverRadius: 140, hoverForce: 1,
   ttDur: 6, ttFps: '24', ttDir: '1', ttFixed: true, turn: false, vidFmt: 'mp4',
-  monoPalette: 0, colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'a', pMode: 'size', pSpread: 1, pFrom: 100, pDur: .6, pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
+  monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'a', pMode: 'size', pSpread: 1, pFrom: 100, pDur: .6, pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
   rlDepth: 0, rlCut: 0, pbType: 'auto', mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
   paintRate: 2500, paintDur: 1.4, paintRand: true, revDir: 'up', revSoft: .12, revOrg: .7, revScale: true, revHold: .25, ease: 'inOut', entDir: 'left', entSpread: .5, entStagger: .6, entInf: false, entStay: .6,
 };
@@ -1169,9 +1175,29 @@ function toneList() {
   if (toneMemo.k !== k) toneMemo = { k, v: [...(S.onlyPal ? usablePal(S) : palNow(S))].sort((a, b) => lum(b) - lum(a)) };
   return toneMemo.v;
 }
+// Gradientes: two colours of the palette, one dominant and one accent (about 70 / 30), by name (the brand's sectors).
+//  Lineal:  along the line between its two handles the accent takes over: none before the start, all past the end,
+//           each pixel one colour or the other (by a number of its own), so the change is a gradient of pixels.
+//  Por luz: the two mixed at random (7 to 3), each pixel in one of three shades of its colour by its light, as in
+//           Monocromático. Those with yellow are only offered on the dark background.
+const GRADS = [['healthcare', '#84BFFF', '#E3DCFD'], ['finance', '#6BCDAE', '#84BFFF'], ['supply chain', '#F5B921', '#6BCDAE'], ['government', '#7B52D4', '#84BFFF'], ['energy', '#6BCDAE', '#F5B921'], ['manufacturing', '#84BFFF', '#7B52D4'], ['alternative', '#7B52D4', '#F5B921']];
+const gradOf = () => GRADS.find(g => g[0] === S.grad) || GRADS[0];
+const gradShades = c => [PrismSprite.shade(c, -2), PrismSprite.shade(c, -1), c]; // shadows, midtones, lights
+let gradMemo = { k: '', v: null };
+function gradColor(p) {
+  const [, dom, acc] = gradOf(), n = (p.pick ?? .5) * 7.31 % 1;
+  if (S.gradHow === 'tone') {
+    const k = dom + acc; if (gradMemo.k !== k) gradMemo = { k, v: [gradShades(dom), gradShades(acc)] };
+    return PerceptaMono.shade(gradMemo.v[n < .28 ? 1 : 0], 1 - (p.tone ?? .5));
+  }
+  const ax = S.gradA[0] * AW, ay = S.gradA[1] * AH, dx = S.gradB[0] * AW - ax, dy = S.gradB[1] * AH - ay, L2 = dx * dx + dy * dy || 1;
+  const t = Math.min(1, Math.max(0, ((p.x + (p.dx || 0) - ax) * dx + (p.y + (p.dy || 0) - ay) * dy) / L2));
+  return n < sstep(.35, 1, t) ? acc : dom; // (on average 32 % accent along the line)
+}
 function colorOf(p) {
   if (themeMix) { const c = themeMix.get(p); if (c) return c; } // part way from light to dark (or back)
   if (kfMix) { const c = kfMix.get(p); if (c) return c; } // part way through a Color change on the timeline
+  if (S.colorSrc === 'grad') return gradColor(p);
   // Surface samples store darkness (0 = lit, 1 = shadow), not brightness.
   if (S.colorSrc === 'mono') return PerceptaMono.shade(S.palette, 1 - p.tone);
   // Original: the material's colour in the light that falls on it (like a render), never quite reaching the paper
@@ -1251,7 +1277,7 @@ function prismState(p, on, delay = 0) {
 // the prism's colour: the pixel's own, or (part way through a colour change) the nearest of the palette, so a
 // transition doesn't make a sprite per passing colour
 function prismColor(c) {
-  const P = [...palNow(S), ...(window.PERCEPTA_MONO_PALETTES || []).flatMap(m => m.colors), S.ink];
+  const P = [...palNow(S), ...(window.PERCEPTA_MONO_PALETTES || []).flatMap(m => m.colors), S.ink, ...(S.colorSrc === 'grad' ? [gradOf()[1], gradOf()[2]] : [])];
   if (P.some(x => x.toLowerCase() === c.toLowerCase())) return c;
   const n = parseInt(c.slice(1), 16), d = h => { const m = parseInt(h.slice(1), 16); return ((n >> 16 & 255) - (m >> 16 & 255)) ** 2 + ((n >> 8 & 255) - (m >> 8 & 255)) ** 2 + ((n & 255) - (m & 255)) ** 2; };
   return P.reduce((a, b) => d(b) < d(a) ? b : a);
@@ -1484,9 +1510,13 @@ function sync(fast) {
   // the yellow never on the light background: Monocromático's yellow is not offered there (and gives way to violet)
   { const light = lum(S.bg) >= 128, yi = (window.PERCEPTA_MONO_PALETTES || []).findIndex(m => /amarillo/i.test(m.name));
     if (light && S.monoPalette === yi) { S.monoPalette = 0; if (S.colorSrc === 'mono') S.palette = PERCEPTA_MONO_PALETTES[0].colors.slice(); }
-    const yb = [...document.querySelectorAll('#monosets button')].find(b => /amarillo/i.test(b.title)); if (yb && yb.hidden !== light) yb.hidden = light; }
+    const yb = [...document.querySelectorAll('#monosets button')].find(b => /amarillo/i.test(b.title)); if (yb && yb.hidden !== light) yb.hidden = light;
+    // (nor the gradients with yellow)
+    const hasY = g => g.slice(1).some(c => c.toLowerCase() === YELLOW);
+    if (light && hasY(gradOf())) S.grad = GRADS.find(g => !hasY(g))[0];
+    document.querySelectorAll('[data-key="grad"] button').forEach(b => { const h = light && hasY(GRADS.find(g => g[0] === b.dataset.v)); if (b.hidden !== h) b.hidden = h; }); }
   // the colour each choice of Color stands for (its thumbnail in the menu)
-  { const sw = { ink: [onBg(S.ink, S.bg)], mono: ((PERCEPTA_MONO_PALETTES[S.monoPalette] || PERCEPTA_MONO_PALETTES[0]).colors), pal: palNow(S), orig: ['#d9634a', '#e0b84a', '#5aa36b', '#4a7fd9'] };
+  { const sw = { ink: [onBg(S.ink, S.bg)], mono: ((PERCEPTA_MONO_PALETTES[S.monoPalette] || PERCEPTA_MONO_PALETTES[0]).colors), pal: palNow(S), orig: ['#d9634a', '#e0b84a', '#5aa36b', '#4a7fd9'], grad: [gradOf()[1], gradOf()[1], gradOf()[1], gradOf()[2]] };
     document.querySelectorAll('[data-key="colorSrc"] button').forEach(b => { const v = (sw[b.dataset.v] || []).join(); if (b.dataset.sw !== v) b.dataset.sw = v; }); }
   S.chaos = 0; S.blend = false; // Caos and Pasaje: not offered
   S.onlyPal = false; // the palette never has black or white in it (they are for the background), so nothing to choose
@@ -1501,7 +1531,7 @@ function sync(fast) {
   document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[seg.dataset.key])));
   document.querySelectorAll('[data-check]').forEach(inp => inp.checked = S[inp.dataset.check]);
   document.querySelectorAll('[data-ink]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ink.toLowerCase() === S.ink.toLowerCase()));
-  $('#inks').hidden = S.colorSrc !== 'ink'; $('#how-row').hidden = S.colorSrc === 'ink'; $('#colorHow').value = S.colorHow; $('#onlypal-row').hidden = S.colorSrc !== 'pal'; $('#palsets').hidden = S.colorSrc === 'orig'; $('#sl-strokeW').hidden = !S.stroke; markPalette(); $('#monosets').hidden = S.colorSrc !== 'mono'; markMono();
+  $('#inks').hidden = S.colorSrc !== 'ink'; $('#how-row').hidden = S.colorSrc === 'ink'; $('#colorHow').value = S.colorHow; $('#onlypal-row').hidden = S.colorSrc !== 'pal'; $('#palsets').hidden = S.colorSrc === 'orig'; $('#sl-strokeW').hidden = !S.stroke; markPalette(); $('#monosets').hidden = S.colorSrc !== 'mono'; markMono(); $('#grad-rows').hidden = S.colorSrc !== 'grad';
   const gridOnly = S.snap && !S.blend && !S.lines;
   $('#sl-count').hidden = gridOnly; $('#sl-size').hidden = false; if (typeof syncModeBar === 'function') syncModeBar();
   $('#sl-lineGap').hidden = $('#sl-lineFollow').hidden = $('#sl-lineDot').hidden = $('#lineAM-row').hidden = !S.lines;
@@ -2237,6 +2267,7 @@ $('#video').addEventListener('click', async () => {
     const r = bar.querySelector('#tool-rot'), img = preset === 'relief' && !modelName.includes('.'); r.hidden = !img; r.setAttribute('aria-pressed', S.imgRot); // only for an image (models always turn)
   };
 }
+PerceptaBlendHandles({ frame, cls: 'grad-h', labels: ['Inicio', 'Fin'], titles: ['Inicio del gradiente: antes, todo el color dominante. Shift: ángulos de 15°', 'Fin del gradiente: después, todo el acento. Shift: ángulos de 15°', 'Mover el gradiente (Shift: en un eje)'], visible: () => S.colorSrc === 'grad' && S.gradHow === 'linear', get: () => [S.gradA, S.gradB], set: (A, B) => { S.gradA = A; S.gradB = B; schedule(); }, view: () => { const v = viewBox(); return { x: v.x / AW, y: v.y / AH, w: v.w / AW, h: v.h / AH }; } });
 PerceptaBlendHandles({ frame, cls: 'dof-h', labels: ['Lejos', 'Cerca'], titles: ['Lejos: acá los píxeles son más chicos. Shift: ángulos de 15°', 'Cerca: acá los píxeles tienen su tamaño entero. Shift: ángulos de 15°', 'Mover los dos (Shift: en un eje)'], visible: () => S.dof, get: () => [S.dofA, S.dofB], set: (A, B) => { S.dofA = A; S.dofB = B; window.kfHook?.(); schedule(); }, view: () => { const v = viewBox(); return { x: v.x / AW, y: v.y / AH, w: v.w / AW, h: v.h / AH }; } });
 PerceptaBlendHandles({ frame, visible: () => S.blend, get: () => [S.blendA, S.blendB], set: (A, B) => { S.blendA = A; S.blendB = B; sync(); }, view: () => { const v = viewBox(); return { x: v.x / AW, y: v.y / AH, w: v.w / AW, h: v.h / AH }; } });
 $('#blend-swap').addEventListener('click', () => { [S.blendA, S.blendB] = [S.blendB, S.blendA]; sync(); });
@@ -2309,9 +2340,10 @@ const kfApply = v => { S.yaw = wrapDeg(v.yaw); S.pitch = v.pitch; S.panX = v.pan
 };
 // ---- Color: a track of colour settings (the mode, the palette, the ink, the background). Between two keys every pixel
 // goes from its colour in the first to its colour in the second, on the stretch's curve, and the background with it.
-const kfColorState = () => ({ src: S.colorSrc, pal: S.palette.slice(), ink: S.ink, bg: S.bg, mono: S.monoPalette });
+const kfColorState = () => ({ src: S.colorSrc, pal: S.palette.slice(), ink: S.ink, bg: S.bg, mono: S.monoPalette, grad: S.grad, gradHow: S.gradHow, gradA: S.gradA.slice(), gradB: S.gradB.slice() });
 function kfColorSet(st) {
   S.colorSrc = st.src; S.palette = st.pal.slice(); S.ink = st.ink; S.bg = st.bg; S.monoPalette = st.mono;
+  if (st.grad) { S.grad = st.grad; S.gradHow = st.gradHow; S.gradA = st.gradA.slice(); S.gradB = st.gradB.slice(); }
   S.colorHow = st.src === 'mono' ? 'tone' : 'random'; S.colorMode = st.src === 'pal' || st.src === 'mono' ? S.colorHow : st.src;
 }
 const hexMix = (a, b, u) => { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), m = sh => Math.round((p >> sh & 255) + ((q >> sh & 255) - (p >> sh & 255)) * u); return '#' + (1 << 24 | m(16) << 16 | m(8) << 8 | m(0)).toString(16).slice(1); };
