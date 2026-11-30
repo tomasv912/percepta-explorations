@@ -572,7 +572,9 @@
       }
     }
     let decoRaf = 0;
-    new MutationObserver(() => { if (!decoRaf) decoRaf = requestAnimationFrame(() => { decoRaf = 0; decorate(); }); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['aria-expanded', 'data-open', 'data-sw'] });
+    // (only changes in DialKit's own elements: the tool's text changes every frame, e.g. its stats line)
+    const inDial = n => { const e = n.nodeType === 1 ? n : n.parentElement; return !!(e && e.closest('[class*="dialkit"]')); };
+    new MutationObserver(recs => { if (!decoRaf && recs.some(r => inDial(r.target) || [...r.addedNodes].some(n => n.nodeType === 1 && inDial(n.firstElementChild || n) || String(n.className).includes('dialkit')))) decoRaf = requestAnimationFrame(() => { decoRaf = 0; decorate(); }); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['aria-expanded', 'data-open', 'data-sw'] });
     function pull() {
       pending = 0; const upd = {};
       for (const l of links) { if (l.action) continue; const v = l.get(); if (v !== l.last) { l.last = v; (upd[l.g] = upd[l.g] || {})[l.k] = v; } }

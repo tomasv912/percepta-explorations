@@ -388,7 +388,7 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
           <label class="swatch bg-pick"><select id="pMode" aria-label="Cambio"><option value="size">Por tamaño</option><option value="zoom">Todas a la vez</option><option value="stagger">Escalonado</option></select></label>
         </div>
         <div id="sl-pSpread"></div>
-        <div class="seg" data-key="pType" aria-label="Partícula" title="A: el prisma (vidrio con burbujas). B: la esfera suave que brilla. C: un átomo con la paleta mezclada. D: un átomo de un solo color"><button data-v="a">A · Prisma</button><button data-v="b">B · Brillo</button><button data-v="c" title="Un átomo dentro del prisma, con las esferas de toda la paleta mezcladas (azul, violetas y amarillo; en claro, verde en vez de amarillo)">C · Átomo</button><button data-v="d" title="Un átomo dentro del prisma, todo del color de su partícula">D · Átomo color</button><button data-v="e" title="Círculos de su color, la mayoría nítidos, y luces desenfocadas de otros dos colores de la paleta">E · Círculos</button></div>
+        <div class="seg" data-key="pType" aria-label="Partícula" title="A: el prisma (vidrio con burbujas). B: la esfera suave que brilla. C: un átomo con la paleta mezclada. D: un átomo de un solo color"><button data-v="a">A · Prisma</button><button data-v="b">B · Brillo</button><button data-v="c" title="Un átomo dentro del prisma, con las esferas de toda la paleta mezcladas (azul, violetas y amarillo; en claro, verde en vez de amarillo)">C · Átomo</button><button data-v="d" title="Un átomo dentro del prisma, todo del color de su partícula">D · Átomo color</button><button data-v="e" title="Los círculos de los diseños de Figma, tal cual: cada color con su composición (verde, celeste, amarillo, lila; violeta y lavanda usan la del lila con sus tonos)">E · Círculos</button></div>
         <div id="sl-pFrom"></div>
         <div id="sl-pDur"></div>
         <div id="sl-gRefr"></div>
@@ -1321,9 +1321,15 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   for (const [c, x, y, z, a] of fades) { ctx.globalAlpha = a; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, z / 2, 0, Math.PI * 2); ctx.fill(); }
   const pal = palNow(S), anim = S.pMove > 0 ? { t: prismT, move: S.pMove, speed: S.pSpeed, turb: S.pTurb } : null;
   PrismSprite.style = ['a', 'b', 'c', 'd', 'e'].includes(S.pType) ? S.pType : 'a'; PrismSprite.seed = S.seed; PrismSprite.setGlass({ refraction: S.gRefr, depth: S.gDepth, dispersion: S.gDisp, light: S.gLight, blur: S.gBlur }); const ex = PrismSprite.extent(); // (B's drawing is larger: its glow)
+  const vOf = p => Math.floor((p.pick ?? .5) * 997) % PrismSprite.VARIANTS;
+  // moving: every drawing this frame needs, made at once (one sheet on the graphics card, copied out once)
+  if (anim) PrismSprite.prepare(pal, anim, prisms.map(([c, , , z, , p]) => [prismColor(c), vOf(p), z * ex * dev]));
   for (const [c, x, y, z, a, p] of prisms) {
     const Z = z * ex;
-    for (const [img, iw] of PrismSprite.frames(prismColor(c), pal, Math.floor((p.pick ?? .5) * 997) % PrismSprite.VARIANTS, anim, Z * dev)) { ctx.globalAlpha = a * iw; ctx.drawImage(img, x - Z / 2, y - Z / 2, Z, Z); }
+    for (const [img, iw, sx, sy, sz] of PrismSprite.frames(prismColor(c), pal, vOf(p), anim, Z * dev)) {
+      ctx.globalAlpha = a * iw;
+      if (sx === undefined) ctx.drawImage(img, x - Z / 2, y - Z / 2, Z, Z); else ctx.drawImage(img, sx, sy, sz, sz, x - Z / 2, y - Z / 2, Z, Z);
+    }
   }
   ctx.restore();
 }
@@ -1579,7 +1585,16 @@ function placeBar() {
   const fr = frame.getBoundingClientRect(), sr = stage.getBoundingClientRect(), at = `${Math.round(fr.left + fr.width / 2 - sr.left)}px,${Math.round(sr.bottom - fr.bottom + 16)}px`;
   if (at !== barAt) { barAt = at; const [x, y] = at.split(','); tt.style.left = x; tt.style.bottom = y; }
 }
+// the moving bubbles change 30 times a second (their drawings are made at that rate): the picture is drawn again only
+// when they have, or every frame while prisms are turning
+const prismStep = () => Math.round(performance.now() / 1000 * S.pSpeed * 30);
+let prismLast = -1;
+function prismTick() {
+  if (!prismBusy && prismStep() === prismLast) { prismRaf = requestAnimationFrame(prismTick); return; }
+  render();
+}
 function render() {
+  if (PRISM) prismLast = prismStep();
   // the picture as large as the stage allows, 16 px from its edges (and above the timeline when it is open)
   const r = stage.getBoundingClientRect(), k = Math.max(.01, Math.min((r.width - 32) / AW, (r.height - 32 - (stage.classList.contains('kf-open') ? 290 : 0)) / AH));
   const w = Math.round(AW * k), h = Math.round(AH * k), dpr = devicePixelRatio || 1;
@@ -1595,7 +1610,7 @@ function render() {
   if (PRISM) { prismT = prismClock = performance.now() / 1000; prismBusy = false; }
   drawB(ctx, list);
   // moving bubbles: the picture is drawn again every frame while prisms show
-  cancelAnimationFrame(prismRaf); if (PRISM && ((S.pMove > 0 && prismSeen) || prismBusy) && !filming) prismRaf = requestAnimationFrame(render); // (and while some are turning)
+  cancelAnimationFrame(prismRaf); if (PRISM && ((S.pMove > 0 && prismSeen) || prismBusy) && !filming) prismRaf = requestAnimationFrame(prismTick); // (and while some are turning)
   $('#stats').textContent = `${list.length.toLocaleString('es')} píxeles · ${modelName} · arrastrá para girar, con Shift para mover (doble clic: centrar)`;
 }
 new ResizeObserver(() => pts && schedule()).observe(stage);

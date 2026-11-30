@@ -43,6 +43,8 @@
   }
   const SIZE = 256, cache = new Map();
   let liveKey = '', live = new Map(); // moving prisms: their drawings by time step
+  const LIVE_RES = [96, 128, 160, 192, 256, 320, 384, 448, 512, 640, 768];
+  const ATLAS = 2048, atlases = []; let atlasUsed = 0; // (the sheets the moving prisms of a moment are drawn on)
   // The bubbles drift on a turbulent noise when moving (move: how far, 0–1 of a bubble's room; speed; turb: how
   // tangled, more and faster swirls): each bubble on a sum of slow sines of its own, so the motion never repeats
   // soon and neighbours don't move together. At time t the prism is drawn again (smaller, as it is redrawn often).
@@ -85,24 +87,14 @@
     }
     return [...back, ...nuc.map(q => [q.x, q.y, q.r, q.c]), ...front].slice(0, 36);
   }
-  // E, coloured circles (Figma 6011:909): circles of the particle's colour, most of them sharp (some a little soft), and
-  // circles of two other palette colours, out of focus like lights far behind. Drawn always in the same order (the
-  // soft ones behind, then the big, then the small): moving, none passes another. which: 0 the colour, 1 and 2 the two
-  // others; +20 a little soft (4–8 px), +30 out of focus (16 px of the 120 px radius).
-  function circles(variant, t, move, turb, seed) {
-    const r = rng(variant * 6151 + seed * 3571 + 29), out = [];
-    const put = (x, y, rad, w) => out.push([x, y, rad, w, out.length]);
-    const n1 = 2 + Math.floor(r() * 3), n2 = 6 + Math.floor(r() * 5), n3 = 8 + Math.floor(r() * 5);
-    for (let i = 0; i < n1; i++) { const a = r() * 6.283, d = .2 + r() * .55; put(Math.cos(a) * d, Math.sin(a) * d, .12 + r() * .1, 1 + Math.floor(r() * 2) + 30); } // big soft lights
-    for (let i = 0; i < n2; i++) { const a = r() * 6.283, d = .35 + r() * .55; put(Math.cos(a) * d, Math.sin(a) * d, .05 + r() * .03, 1 + Math.floor(r() * 2) + 30); } // small soft lights
-    const cx = (r() - .5) * .3, cy = (r() - .5) * .3; put(cx, cy, .24 + r() * .08, 0); // the big one of its colour
-    for (let i = 0; i < n3; i++) { const a = r() * 6.283, d = .22 + r() * .55; put(Math.cos(a) * d, Math.sin(a) * d, .06 + r() * .1, r() < .3 ? 20 : 0); } // its colour, round about
-    for (const b of out) { const [dx, dy] = drift(variant * 97 + b[4] * 13 + 3, t, move, turb); b[0] += dx * .25; b[1] += dy * .25; b.length = 4; }
-    return out;
+  // E (the Figma designs, see E_FIGMA): every circle where the design has it, drifting a little round its place when
+  // moving; drawn always in the design's layer order, so none passes another.
+  function circles(des, variant, t, move, turb) {
+    return des.map((b, i) => { const [dx, dy] = drift(variant * 97 + i * 13 + 3, t, move, turb); return [b.x + dx * .25, b.y + dy * .25, b.r, 0]; });
   }
   function layout(main, variant, t = 0, move = 0, turb = 1, style = 'a', seed = 1) {
     if (style === 'c' || style === 'd') return atom(variant, t, move, turb, seed);
-    if (style === 'e') return circles(variant, t, move, turb, seed);
+    if (style === 'e') return circles(eDesign(main, true), variant, t, move, turb);
     const r = rng(variant * 7919 + parseInt(main.slice(1), 16) % 9973), balls = [];
     // B: a big, dark, very soft blob too (which 2), off to one side
     if (style === 'b') { const a = r() * Math.PI * 2; balls.push([Math.cos(a) * .35, Math.sin(a) * .35, .42 + r() * .12, 4]); }
@@ -123,7 +115,7 @@
   let glassSig = JSON.stringify(GLASS);
   const VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
   const FS = `precision highp float;
-uniform vec2 uRes; uniform float uScale; uniform int uN; uniform vec4 uB[36]; uniform vec3 uC[16];
+uniform vec2 uRes, uOff; uniform float uScale; uniform int uN; uniform vec4 uB[36]; uniform vec3 uC[16];
 uniform float uRefr, uDepth, uDisp, uLight, uSplay, uBlur, uAng, uLine, uStyle; uniform vec3 uWarm;
 vec3 ramp(float ci, float g) {
   if (ci > 3.5) return uC[3] * .75; // B's dark blob
@@ -152,6 +144,7 @@ vec4 field(vec2 p, float bw) {
     vec4 b = uB[i];
     float ci = mod(b.w, 10.), lv = floor(b.w / 10. + .01), soft = lv > 2.5 ? .133 : lv > 1.5 ? .05 : lv > .5 ? .07 : 0.; // (+10 an atom's echo or far orbit, +20 a little soft, +30 out of focus)
     float blur = bw + soft + uStyle * (ci > 3.5 ? .34 : .14); // (B: every bubble blurred as in Figma: 16 px, the dark blob 40, of the 120 px radius)
+    if (length(p - b.xy) > b.z + blur + soft + .02) continue; // (out of its reach: nothing to work out)
     vec3 c; float m;
     if (lv > 1.5 && lv < 3.5) {
       // out of focus as through a lens (bokeh): the circle grows by its blur and stays an even disc of its colour with
@@ -179,7 +172,7 @@ vec4 field(vec2 p, float bw) {
   return vec4(col, a);
 }
 void main() {
-  vec2 uv = (gl_FragCoord.xy / uRes) * 2. - 1.; uv.y = -uv.y; uv *= uScale;
+  vec2 uv = ((gl_FragCoord.xy - uOff) / uRes) * 2. - 1.; uv.y = -uv.y; uv *= uScale;
   float r = length(uv), aa = 2. * uScale / uRes.x;
   float inside = 1. - smoothstep(1. - aa, 1. + aa, r);
   if (inside <= 0.) {
@@ -192,7 +185,8 @@ void main() {
   // each colour a little differently (dispersion)
   float band = smoothstep(1. - uDepth, 1., r), k = uRefr * .34 * band * band;
   float bw = uBlur * smoothstep(-.15, .95, uv.y) * .55 + k * .06;
-  vec4 R = field(uv * (1. - k * (1. + .1 * uDisp)), bw), G = field(uv * (1. - k), bw), B = field(uv * (1. - k * (1. - .1 * uDisp)), bw);
+  vec4 G = field(uv * (1. - k), bw), R = G, B = G; // (where the glass doesn't bend, one picture for the three colours)
+  if (uDisp * k > .001) { R = field(uv * (1. - k * (1. + .1 * uDisp)), bw); B = field(uv * (1. - k * (1. - .1 * uDisp)), bw); }
   // one coverage for the three colours (as Figma bends one picture): each channel taken unblended, then laid over the
   // same coverage, so where they part there is a fringe of colour, never a grey veil
   float a = (R.a + G.a + B.a) / 3.;
@@ -208,7 +202,197 @@ void main() {
   col = mix(col, vec3(.853), line * .9); a = max(a, line * .9);
   gl_FragColor = vec4(col, a) * inside;
 }`;
-  let gl = null, glCv = null, prog = null, loc = null, glFailed = false;
+  // ---- E, exactly as the Figma designs (Partículas E, the bottom row of section 6011:1236: 6001:763 green, 6001:625
+  // blue, 6001:675 yellow, 6001:650 violet). Each circle as drawn there, in its layer order (the first is the bottom
+  // one): [x, y, radius] in units of the sphere's radius (centre 0, y down), its layer blur (px of the 120.7 px radius),
+  // its radial gradient (stops 0, .5, 1) and its two inner shadows (colour, blur px). (Figma keeps these circles turned
+  // 180°: their positions here are where they show, and their gradient is lit from below, as they show.)
+  const E_FIGMA = {
+    green: [
+      [-0.1816,-0.3386,0.1915,0,'#6bcdae','#40bf97','#1b4a3b','#26735b',16,'#9affdf',5.1],
+      [0.3588,-0.186,0.2011,16,'#f5b921','#fbecc5','#b386ff','#0075f5',12,'#84bfff',3.8],
+      [0.0312,0.3128,0.2112,0,'#6bcdae','#40bf97','#26735b','#26735b',16,'#6bcdae',5.1],
+      [-0.2502,0.5076,0.1339,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [-0.5586,0.0288,0.1228,0,'#6bcdae','#40bf97','#26735b','#26735b',16,'#6bcdae',5.1],
+      [-0.568,-0.2424,0.1153,0,'#6bcdae','#40bf97','#26735b','#26735b',16,'#6bcdae',5.1],
+      [-0.6832,0.5566,0.0869,4,'#6bcdae','#40bf97','#26735b','#26735b',16,'#6bcdae',5.1],
+      [-0.1034,0.8404,0.0615,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [0.2322,0.7474,0.0615,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [-0.0108,0.618,0.0615,4,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [-0.7042,0.1338,0.0615,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [-0.442,-0.5244,0.0615,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [0.0714,-0.6456,0.0615,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [0.4984,-0.5244,0.0615,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [0.708,-0.1214,0.0615,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [0.3584,-0.0764,0.3479,0,'#6bcdae','#40bf97','#26735b','#26735b',16,'#6bcdae',5.1],
+      [-0.3664,0.284,0.1201,0,'#6bcdae','#40bf97','#26735b','#26735b',16,'#6bcdae',5.1],
+      [0.4662,0.4082,0.0828,8,'#6bcdae','#40bf97','#26735b','#26735b',16,'#6bcdae',5.1],
+      [0.2322,0.2352,0.1626,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [-0.2512,-0.0712,0.1349,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+    ],
+    blue: [
+      [-0.1816,0.334,0.1915,16,'#be9bf9','#89c1fe','#84bfff','#0075f5',12,'#84bfff',3.8],
+      [0.3588,0.1816,0.2011,2,'#be9bf9','#89c1fe','#84bfff','#0075f5',12,'#84bfff',3.8],
+      [0.1464,-0.2712,0.2836,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [-0.2502,-0.512,0.1339,16,'#be9bf9','#89c1fe','#84bfff','#0075f5',12,'#84bfff',3.8],
+      [-0.5586,-0.0334,0.1228,2,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [-0.568,0.2378,0.1153,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [-0.6832,-0.5612,0.0869,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [-0.1034,-0.8448,0.0615,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [0.2322,-0.7518,0.0615,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [-0.3378,-0.5728,0.0615,2,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [-0.7042,-0.1384,0.0615,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [-0.442,0.5198,0.0615,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [0.0714,0.6412,0.0615,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [0.4984,0.5198,0.0615,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [0.708,0.117,0.0615,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [-0.0352,-0.0264,0.3289,0,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [0.4984,-0.4472,0.1142,0,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [0.2322,-0.2398,0.1626,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+      [-0.2298,0.3786,0.413,40.6,'#1761b1','#19528f','#0753a6','#0075f5',30.5,'#84bfff',9.7],
+      [-0.2512,0.0668,0.1349,16,'#84bfff','#4ca2ff','#0075f5','#0075f5',12,'#84bfff',3.8],
+    ],
+    yellow: [
+      [-0.1816,-0.3386,0.1915,16,'#f5b921','#fbecc5','#b386ff','#0075f5',12,'#84bfff',3.8],
+      [0.3588,-0.186,0.2011,16,'#f5b921','#fbecc5','#b386ff','#0075f5',12,'#84bfff',3.8],
+      [0.1464,0.2668,0.2836,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [-0.2016,0.5334,0.1339,16,'#f8e2a8','#f5b921','#f5a421','#f59f00',12,'#ffd15b',3.8],
+      [-0.5586,0.0288,0.1228,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [-0.568,-0.2424,0.1153,4,'#f8e2a8','#f5b921','#f5a421','#f59f00',12,'#ffd15b',3.8],
+      [-0.6832,0.5566,0.0869,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [-0.0256,0.7836,0.0615,4,'#f8e2a8','#f5b921','#f5a421','#f59f00',12,'#ffd15b',3.8],
+      [0.2322,0.7474,0.0615,4,'#f8e2a8','#f5b921','#f5a421','#f59f00',12,'#ffd15b',3.8],
+      [-0.3378,0.5682,0.0615,4,'#f8e2a8','#f5b921','#f5a421','#f59f00',12,'#ffd15b',3.8],
+      [-0.7042,0.1338,0.0615,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [-0.442,-0.5244,0.0615,4,'#f8e2a8','#f5b921','#f5a421','#f59f00',12,'#ffd15b',3.8],
+      [0.0714,-0.6456,0.0615,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [0.4984,-0.5244,0.0615,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [0.708,-0.1214,0.0615,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [0.2692,-0.209,0.381,4,'#f8e2a8','#f5b921','#f5a421','#f8e2a8',12,'#f8e2a8',3.8],
+      [-0.2402,0.11,0.3355,0,'#f8e2a8','#f5b921','#f5a421','#f0b61b',12,'#f8e2a8',3.8],
+      [0.4984,0.4428,0.1142,0,'#f8e2a8','#f5b921','#f5a421','#f0b61b',12,'#f8e2a8',3.8],
+      [0.2322,0.2352,0.1626,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+      [-0.2512,-0.0712,0.1349,16,'#f8e2a8','#f5b921','#f5a421','#0075f5',12,'#84bfff',3.8],
+    ],
+    purple: [
+      [-0.1816,0.334,0.1915,16,'#be9bf9','#ffffff','#7b52d4','#0075f5',12,'#84bfff',3.8],
+      [0.3588,0.1816,0.2011,16,'#be9bf9','#ffffff','#7b52d4','#0075f5',12,'#84bfff',3.8],
+      [0.1464,-0.2712,0.2836,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [-0.2502,-0.512,0.1339,16,'#be9bf9','#ffffff','#7b52d4','#0075f5',12,'#84bfff',3.8],
+      [-0.5586,-0.0334,0.1228,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [-0.568,0.2378,0.1153,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [-0.6832,-0.5612,0.0869,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [-0.1034,-0.8448,0.0615,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [0.2322,-0.7518,0.0615,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [-0.3378,-0.5728,0.0615,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [-0.7042,-0.1384,0.0615,0,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [-0.442,0.5198,0.0615,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [0.0714,0.6412,0.0615,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [0.4984,0.5198,0.0615,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [0.708,0.117,0.0615,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [0.2026,0.2092,0.5669,0,'#c6a9ff','#b386ff','#6434ae','#480cfd',12,'#e684ff',3.8],
+      [0.4984,-0.4472,0.1142,0,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+      [0.2332,-0.491,0.1617,16,'#f8e2a8','#f5b921','#f5a421','#f0b61b',12,'#f8e2a8',3.8],
+      [-0.4684,0.2384,0.1947,4,'#6434ae','#6434ae','#c2b3fa','#0075f5',12,'#84bfff',3.8],
+      [-0.2512,0.0668,0.1349,16,'#c6a9ff','#b386ff','#6434ae','#0075f5',12,'#84bfff',3.8],
+    ],
+  };
+  const E_PX = 120.7; // the sphere's radius in the Figma frame (241.45 px across)
+  // light-mode stand-ins for the designs' yellow tones (no yellow on the light background, except where the particle
+  // itself is yellow): the matching greens
+  const NO_YELLOW = { '#f5b921': '#6bcdae', '#fbecc5': '#d4f2e8', '#f8e2a8': '#a8e3d0', '#f5a421': '#40bf97', '#f0b61b': '#26735b', '#f59f00': '#26735b', '#ffd15b': '#9affdf' };
+  const hueOf = hex => toOklch(hex)[2];
+  // which design a colour takes (its own, or the one nearest in hue) and, when it isn't one of the four, its tones in
+  // place of the design's own colour
+  const E_OWN = { green: '#6bcdae,#40bf97', blue: '#84bfff,#4ca2ff', yellow: '#f8e2a8,#f5b921', purple: '#c6a9ff,#b386ff' };
+  const E_MAIN = { green: '#6bcdae', blue: '#84bfff', yellow: '#f5b921', purple: '#b386ff' };
+  const eMemo = new Map();
+  function eDesign(m, yellowOk) {
+    const mk = m + yellowOk; if (eMemo.has(mk)) return eMemo.get(mk);
+    let key = Object.keys(E_MAIN).find(k => E_MAIN[k] === m);
+    const exact = !!key;
+    if (!key) { const h = hueOf(m); let best = 9; for (const k in E_MAIN) { let dh = Math.abs(hueOf(E_MAIN[k]) - h); dh = Math.min(dh, 6.283 - dh); if (dh < best) { best = dh; key = k; } } }
+    const own = E_OWN[key]; // (the design's own gradient: by its first two stops)
+    const tone = [shade(m, 1), m, shade(m, -2)], sh = [shade(m, -2), shade(m, 1)];
+    const out = E_FIGMA[key].map(b => {
+      let g = b.slice(4, 7), s = [b[7], b[9]];
+      if (!exact && g.slice(0, 2).join() === own) { g = tone; s = sh; }
+      if (!yellowOk && m !== YELLOW_E) { g = g.map(c => NO_YELLOW[c] || c); s = s.map(c => NO_YELLOW[c] || c); }
+      return { x: b[0], y: b[1], r: b[2], blur: b[3], g, s, sr: [b[8], b[10]] };
+    });
+    out.forEach(b => { b.mean = eMean(b); }); eMemo.set(mk, out); return out;
+  }
+  const YELLOW_E = '#f5b921';
+  // the ball's colour at q (in its own radius, centre 0): Figma's radial gradient (centre 0.1, 0.51; radius 1.77), then
+  // its two inner shadows (a shadow of blur R reaches in as the edge of the disc blurred by R / 2)
+  const erf = x => { const s = Math.sign(x), a = Math.abs(x), t = 1 / (1 + .3275911 * a); return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-a * a)); };
+  function eMean(b) {
+    const G = b.g.map(rgb01), S = b.s.map(rgb01), acc = [0, 0, 0]; let n = 0;
+    for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+      const qx = i / 6, qy = j / 6, d = Math.hypot(qx, qy); if (d > 1) continue;
+      const g = Math.min(1, Math.hypot(qx - .1, qy - .512) / 1.77), c = g < .5 ? G[0].map((v, k) => v + (G[1][k] - v) * g * 2) : G[1].map((v, k) => v + (G[2][k] - v) * (g * 2 - 1));
+      const e = (1 - d) * b.r * E_PX;
+      for (let k = 0; k < 2; k++) { const w = .5 * (1 - erf(e / (b.sr[k] / 2) * Math.SQRT1_2)); for (let z = 0; z < 3; z++) c[z] += (S[k][z] - c[z]) * w; }
+      for (let z = 0; z < 3; z++) acc[z] += c[z]; n++;
+    }
+    return acc.map(v => v / n);
+  }
+  const FS_E = `precision highp float;
+uniform vec2 uRes, uOff; uniform float uScale; uniform int uN;
+uniform vec4 uB[20]; uniform vec3 uG[60]; uniform vec3 uS[40]; uniform vec2 uSR[20]; uniform vec3 uM[20];
+uniform float uRefr, uDepth, uDisp, uLight, uSplay, uBlur, uAng, uLine, uRP;
+float erf(float x) { float a = abs(x), t = 1. / (1. + .3275911 * a); return sign(x) * (1. - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * exp(-a * a)); }
+vec4 field(vec2 p, float bw) {
+  vec3 col = vec3(0.); float a = 0.; float px = uScale * 2. / uRes.x;
+  for (int i = 0; i < 20; i++) {
+    if (i >= uN) break;
+    vec4 b = uB[i];
+    // the layer blur and the glass's background blur (sigmas add as squares); at least half a pixel (the edge's antialias)
+    float sg = max(sqrt(b.w * b.w + bw * bw), px * .5), k = .70710678 / sg;
+    vec2 q = (p - b.xy) / b.z; float d = length(q) * b.z;
+    if (d > b.z + sg * 3.5) continue;
+    // the blurred disc's coverage (exact in the middle, and at the rim for a ball much larger than its blur)
+    float m = .5 * (erf((b.z - d) * k) + erf((b.z + d) * k));
+    m *= (1. - exp(-b.z * b.z / (2. * sg * sg))) / max(erf(b.z * k), 1e-4);
+    // its colour: the gradient, then the two inner shadows, as on the sharp ball; blurred, towards its mean colour
+    vec2 qc = q / max(1., length(q));
+    float g = clamp(length(qc - vec2(.1, .512)) / 1.77, 0., 1.);
+    vec3 c = g < .5 ? mix(uG[i * 3], uG[i * 3 + 1], g * 2.) : mix(uG[i * 3 + 1], uG[i * 3 + 2], g * 2. - 1.);
+    float e = max(0., b.z - d);
+    vec2 sr = uSR[i];
+    c = mix(c, uS[i * 2], .5 * (1. - erf(e / sr.x * .70710678)));
+    c = mix(c, uS[i * 2 + 1], .5 * (1. - erf(e / sr.y * .70710678)));
+    c = mix(c, uM[i], smoothstep(0., 1., sg / b.z * 1.4));
+    m = clamp(m, 0., 1.);
+    col = col * (1. - m) + c * m; a = a * (1. - m) + m;
+  }
+  return vec4(col, a);
+}
+void main() {
+  vec2 uv = ((gl_FragCoord.xy - uOff) / uRes) * 2. - 1.; uv.y = -uv.y; uv *= uScale;
+  float r = length(uv), aa = 2. * uScale / uRes.x;
+  float inside = 1. - smoothstep(1. - aa, 1. + aa, r);
+  if (inside <= 0.) { gl_FragColor = vec4(0.); return; }
+  // the glass bends what is behind it within depth of its rim, more towards the edge (past a point, what shows near
+  // the rim comes from across the middle: mirrored, as through a thick lens), each colour a little differently
+  float x = clamp((r - (1. - uDepth)) / uDepth, 0., 1.), k = uRefr * pow(x, uRP);
+  vec2 sR = uv * (1. - k * (1. + .06 * uDisp)), sG = uv * (1. - k), sB = uv * (1. - k * (1. - .06 * uDisp));
+  // the background blur, progressive: none from a little above the middle down, the most at the top
+  float bw = uBlur * clamp((-.132 - sG.y) / .868, 0., 1.);
+  vec4 G = field(sG, bw), R = G, B = G; // (where the glass doesn't bend, one picture for the three colours)
+  if (uDisp * k > .001) { R = field(sR, bw); B = field(sB, bw); }
+  float a = (R.a + G.a + B.a) / 3.;
+  vec3 col = vec3(R.a > 0. ? R.r / R.a : 0., G.a > 0. ? G.g / G.a : 0., B.a > 0. ? B.b / B.a : 0.) * a;
+  col += vec3(.01) * (1. - a); a += .01 * (1. - a); // the glass body (1 % white)
+  vec2 L = vec2(cos(uAng), sin(uAng));
+  float face = abs(dot(normalize(uv + 1e-5), L)), rim = smoothstep(1. - .16 * uSplay, 1., r);
+  float spec = uLight * rim * face * face * .05; // (Figma's light on these shows as little more than the rim line)
+  col += vec3(spec); a = max(a, min(1., spec));
+  float line = smoothstep(1. - uLine - aa, 1. - uLine, r);
+  col = mix(col, vec3(.853), line * .9); a = max(a, line * .9);
+  gl_FragColor = vec4(col, a) * inside;
+}`;
+  let gl = null, glCv = null, prog = null, loc = null, progE = null, locE = null, glFailed = false;
   function glInit() {
     if (gl || glFailed) return !!gl;
     try {
@@ -218,20 +402,56 @@ void main() {
       const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
       prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+      progE = gl.createProgram(); gl.attachShader(progE, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(progE, sh(gl.FRAGMENT_SHADER, FS_E)); gl.bindAttribLocation(progE, 0, 'p'); gl.bindAttribLocation(prog, 0, 'p'); gl.linkProgram(prog); gl.linkProgram(progE);
+      if (!gl.getProgramParameter(progE, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(progE));
       gl.useProgram(prog);
       const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      const pl = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(pl); gl.vertexAttribPointer(pl, 2, gl.FLOAT, false, 0, 0);
-      loc = {}; for (const n of ['uRes', 'uScale', 'uN', 'uB', 'uC', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uStyle', 'uWarm']) loc[n] = gl.getUniformLocation(prog, n);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      loc = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uC', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uStyle', 'uWarm']) loc[n] = gl.getUniformLocation(prog, n);
+      locE = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uG', 'uS', 'uSR', 'uM', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uRP']) locE[n] = gl.getUniformLocation(progE, n);
       return true;
     } catch (e) { console.warn('Prism: sin WebGL, vidrio aproximado', e); gl = null; glFailed = true; return false; }
   }
   const rgb01 = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
   // B keeps a margin for its glow: its sphere is this share of the drawing (drawn that much bigger, see extent)
   const B_SPHERE = .78;
+  // Where a drawing goes: alone (the canvas grows to it, is cleared, and the drawing is copied out to a canvas of its
+  // own), or, while an atlas is being filled (cell), into its cell of the canvas, left there (see prepare).
+  let cell = null;
+  function begin(pr, L, S) {
+    gl.useProgram(pr);
+    if (cell) { gl.viewport(cell[0], cell[1], S, S); gl.uniform2f(L.uOff, cell[0], cell[1]); return; }
+    if (glCv.width < S || glCv.height < S) { glCv.width = Math.max(glCv.width, S); glCv.height = Math.max(glCv.height, S); }
+    gl.viewport(0, 0, S, S); gl.uniform2f(L.uOff, 0, 0); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  function finish(S) {
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (cell) return null;
+    const out = canvas(S); out.getContext('2d').drawImage(glCv, 0, glCv.height - S, S, S, 0, 0, S, S); return out;
+  }
+  // E: the circles of a design (eDesign) drawn by FS_E; balls: their places now ([x, y] each, moved or not)
+  function buildE(des, balls, S) {
+    const R = S / 2 - 3 * S / SIZE, L = locE, n = des.length;
+    begin(progE, L, S);
+    const B = new Float32Array(80), G = new Float32Array(180), Sh = new Float32Array(120), SR = new Float32Array(40), M = new Float32Array(60);
+    des.forEach((b, i) => {
+      B.set([balls[i][0], balls[i][1], b.r, b.blur / 2 * E_GLASS.bs / E_PX], i * 4);
+      b.g.forEach((c, k) => G.set(rgb01(c), i * 9 + k * 3)); b.s.forEach((c, k) => Sh.set(rgb01(c), i * 6 + k * 3));
+      SR.set([b.sr[0] / 2 / E_PX, b.sr[1] / 2 / E_PX], i * 2); M.set(b.mean, i * 3);
+    });
+    gl.uniform2f(L.uRes, S, S); gl.uniform1f(L.uScale, (S / 2) / R); gl.uniform1i(L.uN, n);
+    gl.uniform4fv(L.uB, B); gl.uniform3fv(L.uG, G); gl.uniform3fv(L.uS, Sh); gl.uniform2fv(L.uSR, SR); gl.uniform3fv(L.uM, M);
+    gl.uniform1f(L.uRefr, GLASS.refraction * E_GLASS.k); gl.uniform1f(L.uRP, E_GLASS.p); gl.uniform1f(L.uDepth, GLASS.depth); gl.uniform1f(L.uDisp, GLASS.dispersion);
+    gl.uniform1f(L.uLight, GLASS.light); gl.uniform1f(L.uSplay, GLASS.splay); gl.uniform1f(L.uBlur, GLASS.blur / 4); gl.uniform1f(L.uAng, GLASS.lightAngle);
+    gl.uniform1f(L.uLine, Math.max(.004, 1.1 / R));
+    return finish(S);
+  }
+  // how Figma's glass bends near the rim, fitted on the four E designs: the pull towards the middle reaches k (in
+  // the sphere's radius, 1 = the middle itself) at the rim, rising as the power p across the depth
+  const E_GLASS = { k: .8, p: 4, bs: 1 };
   function buildGL(cols, balls, S, style = 'a') {
     if (!glInit()) return null;
-    if (glCv.width !== S || glCv.height !== S) { glCv.width = glCv.height = S; }
-    gl.viewport(0, 0, S, S); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    begin(prog, loc, S);
     const R = style === 'b' ? S / 2 * B_SPHERE : S / 2 - 3 * S / SIZE;
     gl.uniform2f(loc.uRes, S, S); gl.uniform1f(loc.uScale, (S / 2) / R); gl.uniform1f(loc.uStyle, style === 'b' ? 1 : 0); gl.uniform3fv(loc.uWarm, new Float32Array(rgb01(WARM))); gl.uniform1i(loc.uN, balls.length);
     const B = new Float32Array(36 * 4); balls.forEach((b, i) => B.set(b, i * 4)); gl.uniform4fv(loc.uB, B);
@@ -239,8 +459,7 @@ void main() {
     gl.uniform1f(loc.uRefr, GLASS.refraction); gl.uniform1f(loc.uDepth, GLASS.depth); gl.uniform1f(loc.uDisp, GLASS.dispersion);
     gl.uniform1f(loc.uLight, GLASS.light); gl.uniform1f(loc.uSplay, GLASS.splay); gl.uniform1f(loc.uBlur, GLASS.blur); gl.uniform1f(loc.uAng, GLASS.lightAngle);
     gl.uniform1f(loc.uLine, Math.max(.004, 1.1 / R));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const out = canvas(S); out.getContext('2d').drawImage(glCv, 0, 0); return out;
+    return finish(S);
   }
   // ---- without WebGL: the glass approximated on a 2D canvas
   function build2D(cols, balls, S) {
@@ -278,6 +497,8 @@ void main() {
   }
   function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1) {
     const balls = layout(cols[0], variant, t, move, turb, style, seed);
+    if (style === 'e' && glInit()) return buildE(eDesign(cols[0], cols[1] === 'y'), balls, S);
+    if (cell) return buildGL(cols, balls, S, style); // (into the atlas: nothing to hand back)
     return buildGL(cols, balls, S, style) || build2D(cols, balls, S);
   }
   // the four colours of a prism: A / B the colour and an accent; C the palette mixed (blue, the two violets, and the
@@ -286,13 +507,15 @@ void main() {
   function colsOf(m, others, variant, style, palette) {
     if (style === 'c') { const dark = (palette || []).some(x => x.toLowerCase() === YELLOW); return [BLUE, VIOLET, LILA, dark ? YELLOW : GREEN]; }
     if (style === 'd') return [m, m, m, m];
-    if (style === 'e') { const o = others.length ? others : [shade(m, 2)]; return [m, o[(variant * 2 + 1) % o.length], o[(variant * 2 + 3) % o.length] || o[0], m]; }
+    // E: the colour, and whether its design's yellow touches may show (not on the light background, unless it is yellow)
+    if (style === 'e') return [m, m === YELLOW || (palette || []).some(x => x.toLowerCase() === YELLOW) ? 'y' : 'n'];
     const a = accentOf(m, others, variant, style); return [m, a, m, m];
   }
   // the accent of B's small bubbles: a pale tint of the colour itself (the Figma orbs: light, lavender-white spots)
   const accentOf = (m, others, variant, style) => style === 'b' ? shade(m, 2) : others.length ? others[(variant * 3 + 1) % others.length] : shade(m, 2);
   window.PrismSprite = {
     VARIANTS: 6,
+    eGlass: E_GLASS, // (E's glass bend, fitted to Figma: see E_GLASS)
     shade,
     // which particle: 'a' the prism (glass with sharp bubbles), 'b' the soft glowing orb (Partículas B, Figma 5969:2815)
     style: 'a',
@@ -308,24 +531,56 @@ void main() {
     get(main, palette, variant = 0, anim = null, px = 0) {
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' ? this.seed : 0;
-      if (anim && anim.move > 0) return this.frames(main, palette, variant, anim, px)[0][0];
+      if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
       const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res;
       let s = cache.get(k); if (!s) { s = build(cols, variant, 0, 0, 1, res, st, sd); cache.set(k, s); }
       return s;
     },
-    // What to draw for a prism now: [[sprite, 1]]. Moving: the prism drawn again for this moment (60 steps a second,
-    // the prisms in use only), never a blend of two drawings (a blend of two semi-transparent glasses is dimmer than
-    // either: the prisms pulsed with it).
+    // What to draw for a prism now: [[sprite, 1, sx, sy, size]] (sx…: its square in an atlas, if it is in one).
+    // Moving: the prism drawn again for this moment (30 steps a second, the prisms in use only), never a blend of two
+    // drawings (a blend of two semi-transparent glasses is dimmer than either: the prisms pulsed with it).
     frames(main, palette, variant = 0, anim = null, px = 0) {
       if (!anim || !(anim.move > 0)) return [[this.get(main, palette, variant, null, px), 1]];
-      const res = px > 600 ? 768 : px > 300 ? 512 : px > 150 ? 320 : 192;
+      const q = this._live(main, palette, variant, anim, px);
+      let s = live.get(q.k); if (!s) { s = [build(q.cols, variant, q.tq, anim.move, anim.turb, q.res, q.st, q.sd), 1]; live.set(q.k, s); }
+      return [s];
+    },
+    // the moment's step (30 a second) and the key of a moving prism's drawing; a new step forgets the last one's drawings
+    _live(main, palette, variant, anim, px) {
+      // (as big as it shows, no bigger: the drawing is made again every step)
+      const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1];
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' ? this.seed : 0;
-      const tq = Math.round(anim.t * anim.speed * 60) / 60, set = [tq, anim.move, anim.turb].join();
-      if (set !== liveKey) { liveKey = set; live = new Map(); }
-      const k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res;
-      let s = live.get(k); if (!s) { s = build(cols, variant, tq, anim.move, anim.turb, res, st, sd); live.set(k, s); }
-      return [[s, 1]];
+      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join();
+      if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
+      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res, res, cols, st, sd, tq };
+    },
+    // Before drawing the moving prisms of a frame: all the drawings it needs, made at once on one atlas (one sheet on
+    // the graphics card, copied out once), instead of each on a canvas of its own, copied out one by one.
+    // reqs: [[main, variant, px], …]
+    prepare(palette, anim, reqs) {
+      if (!anim || !(anim.move > 0) || !glInit()) return;
+      const want = new Map();
+      for (const [main, variant, px] of reqs) { const q = this._live(main, palette, variant, anim, px); if (!live.has(q.k) && !want.has(q.k)) want.set(q.k, [q, variant]); }
+      if (want.size < 2) return;
+      // shelves, the biggest first, on a sheet up to ATLAS across; what doesn't fit is drawn alone (frames)
+      const list = [...want.values()].sort((a, b) => b[0].res - a[0].res), put = [];
+      let x = 0, y = 0, shelf = 0, w = 0;
+      for (const e of list) {
+        const r = e[0].res; if (x + r > ATLAS) { x = 0; y += shelf; shelf = 0; }
+        if (y + r > ATLAS) break;
+        put.push([e, x, y]); x += r; shelf = Math.max(shelf, r); w = Math.max(w, x);
+      }
+      const h = y + shelf; if (put.length < 2) return;
+      if (glCv.width < w || glCv.height < h) { glCv.width = Math.max(glCv.width, w); glCv.height = Math.max(glCv.height, h); }
+      gl.viewport(0, 0, glCv.width, glCv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      for (const [[q, variant], px0, py0] of put) { cell = [px0, glCv.height - py0 - q.res]; build(q.cols, variant, q.tq, anim.move, anim.turb, q.res, q.st, q.sd); }
+      cell = null;
+      // the sheet copied out once (a canvas of its own for each sheet of this moment: an earlier one is still in use)
+      const sheet = atlases[atlasUsed] || (atlases[atlasUsed] = canvas(2)); atlasUsed++;
+      if (sheet.width < w || sheet.height < h) { sheet.width = Math.max(sheet.width, w); sheet.height = Math.max(sheet.height, h); }
+      const sx = sheet.getContext('2d'); sx.clearRect(0, 0, w, h); sx.drawImage(glCv, 0, 0, w, h, 0, 0, w, h);
+      for (const [[q], px0, py0] of put) live.set(q.k, [sheet, 1, px0, py0, q.res]);
     },
   };
 })();
