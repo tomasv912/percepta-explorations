@@ -39,12 +39,13 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   `#F5B921`, verde `#6BCDAE`, lavanda `#E3DCFD`.
 - **El amarillo nunca aparece en modo claro, en ningún modo de color.** En oscuro sí. (Prism C, en claro, usa verde.)
 - **Modos de color:** Un color (tinta solo Oscuro o Claro), Monocromática (paletas de 3 tonos por luz: Violeta, Azul,
-  Amarillo —solo en oscuro—, Verde), Paleta, Original (colores del archivo). El comportamiento es siempre "al azar".
+  Amarillo, Verde), Paleta, Original (colores del archivo). El comportamiento es siempre "al azar".
 - **Gradientes** (modo de color): dos colores de la paleta, dominante y acento (~70 / 30), con nombre de sector:
-  healthcare (celeste + lavanda), finance (verde + celeste), supply chain (amarillo + verde), government (violeta +
-  celeste), energy (verde + amarillo), manufacturing (celeste + violeta), alternative (violeta + amarillo). Modo
+  Healthcare (celeste + lavanda), Finance (verde + celeste), Supply Chain (amarillo + verde), Government (violeta +
+  celeste), Energy (verde + amarillo), Manufacturing (celeste + violeta), Alternative (violeta + amarillo). Modo
   **Lineal** (dos manejadores: inicio y fin) o **Por luz** (tres tonos de cada color según la luz, mezclados al azar).
-  Los que tienen amarillo solo existen en modo oscuro. En Por luz, el lavanda usa los tonos del archivo de marca: `#9B7FEE`, `#8F87D8`,
+  Las opciones con amarillo (Monocromático Amarillo, Supply Chain, Energy, Alternative) se ofrecen siempre: elegidas en
+  modo claro, la herramienta pasa a oscuro; al pasar a claro con una elegida, cambia a otra sin amarillo. En Por luz, el lavanda usa los tonos del archivo de marca: `#9B7FEE`, `#8F87D8`,
   `#DCDFFD`; el resto, los shades OKLCH.
 - Los **shades** de la marca siguen un criterio OKLCH común: mismo tono; 3 más oscuros hacia L 0,30 y 3 más claros
   hacia L 0,95 (`PrismSprite.shade` lo implementa).
