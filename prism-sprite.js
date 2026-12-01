@@ -667,6 +667,33 @@ void main() {
     frame() { this._t0 = performance.now(); this.pending = false; }, frameEnd() { this._t0 = 0; }, _t0: 0, pending: false,
     // Caracteres: how many parallels (lines of characters) a sphere has
     get glyphRows() { return glyphRows; }, set glyphRows(v) { glyphRows = Math.max(3, Math.min(60, Math.round(v) || 15)); },
+    // Caracteres, part way to its flat dot (g, 1 = flat): its drawing (the characters, always the same) is laid with
+    // glyphAlpha(g), and the sphere of colour is painted over it here, on the page, every frame: no steps, so the change
+    // runs as smooth as the zoom. r: the sphere's radius on the page; the same three ways as in buildGlyphs.
+    glyphAlpha(g) { const e = g * g * (3 - 2 * g); return glyphTrans === 'core' ? 1 - e : 1; },
+    glyphOverlay(ctx, m, g, x, y, r) {
+      if (!(g > 0)) return;
+      ctx.save(); ctx.fillStyle = m;
+      if (glyphTrans === 'blur') {
+        // ease in and out (smoothstep: it starts and lands gently, never faster than 1.5 times the zoom's pace); the blur
+        // clears a little sooner than it grows, so it lands sharp
+        const e = g * g * (3 - 2 * g), rr = r * e, soft = Math.pow(1 - e, 1.5) * r * .55;
+        ctx.globalAlpha *= e;
+        if (soft < .3) { ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill(); }
+        else {
+          const n = parseInt(m.slice(1), 16), rgb = `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`, r0 = Math.max(0, rr - soft), r1 = Math.min(r, rr + soft);
+          const gr = ctx.createRadialGradient(x, y, r0, x, y, Math.max(r0 + .01, r1));
+          // (the edge's fall as a blurred disc's: an S, not a straight ramp)
+          for (let i = 0; i <= 6; i++) { const t = i / 6; gr.addColorStop(t, `rgba(${rgb},${(1 - t * t * (3 - 2 * t)).toFixed(3)})`); }
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, Math.max(r0 + .01, r1), 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        const e = g * g * (3 - 2 * g);
+        if (glyphTrans === 'fade') { ctx.globalAlpha *= e; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+        else { ctx.beginPath(); ctx.arc(x, y, r * e, 0, Math.PI * 2); ctx.fill(); }
+      }
+      ctx.restore();
+    },
     // Caracteres: how the full sphere comes over the characters ('core', 'fade', 'blur'; see buildGlyphs)
     get glyphTrans() { return glyphTrans; }, set glyphTrans(v) { glyphTrans = ['core', 'fade', 'blur'].includes(v) ? v : 'core'; },
     // the nucleus's growth in steps (a drawing per step): fine enough that zooming through it reads as continuous
@@ -690,7 +717,7 @@ void main() {
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px, g)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
-      const gq = Math.round(g * this.G_STEPS) / this.G_STEPS;
+      const gq = st === 'g' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS; // (Caracteres: the change is drawn over it, glyphOverlay)
       const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, kb = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|', tail = st === 'g' ? '|' + glyphRows + glyphTrans : '', k = kb + gq + tail;
       let s = cache.get(k);
       if (!s) {
@@ -725,7 +752,7 @@ void main() {
       const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1];
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
-      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = Math.round(g * this.G_STEPS) / this.G_STEPS;
+      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = st === 'g' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS;
       if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
       return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows + glyphTrans : ''), res, cols, st, sd, tq, gq };
     },

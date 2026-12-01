@@ -87,8 +87,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   **Círculos** (por defecto; antes "E") y **Caracteres**. Cada píxel es un punto de color hasta **Prisma desde** (100 px en pantalla).
 - **Transición por zoom, continua** (sin tiempo): en Prisma desde, el **núcleo** de la partícula la llena con su color
   (se ve igual que el punto plano); acercándote hasta **Prisma completo** (260 px), el núcleo vuelve a su lugar y el
-  resto aparece alrededor. Alejándote, al revés. **Cambio**: por tamaño (cada una), todas a la vez (por la más grande) o
-  escalonado. `prismGrow` en `pixel-model`; `g` (1 = punto plano … 0 = prisma entero) en `prism-sprite.js`.
+  resto aparece alrededor. Alejándote, al revés. **Cambio**: **todas a la vez** (por la más grande; por defecto), por tamaño (cada
+  una) o escalonado. `prismGrow` en `pixel-model`; `g` (1 = punto plano … 0 = prisma entero) en `prism-sprite.js`.
 - **Círculos** (`E_FIGMA`, `eDesign` en `prism-sprite.js`): los círculos de los diseños de Figma (sección 6011:1236, fila de
   abajo: 6001:763 verde, 6001:625 celeste, 6001:675 amarillo, 6001:650 lila; girados 180° en Figma), cada uno con su
   degradé, desenfoque, sombras interiores y orden de capas, **procedural** (ubicados de nuevo por variante y Semilla: chicos
@@ -103,8 +103,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   calcula una vez, cada carácter se dibuja una vez en una hoja y se estampa, y el lienzo se reutiliza al girar;
   del color de la partícula, que gira con Movimiento; los de adelante más grandes y brillantes, hacia el borde más
   angostos, la mitad de atrás oculta. **Transición** (solo Caracteres): **Núcleo** (un disco del color crece desde el
-  medio hasta ser el punto plano), **Opacidad** (toda la esfera se llena de color por opacidad) o **Desenfoque** (la
-  esfera de color crece de 0 a 100 %, de transparente y desenfocada a opaca y nítida).
+  medio hasta ser el punto plano), **Opacidad** (toda la esfera se llena de color por opacidad) o **Desenfoque** (por
+  defecto: la esfera de color crece de 0 a 100 %, de transparente y desenfocada a opaca y nítida, con ease in / out).
+  La esfera de caracteres se dibuja una vez y la de color se pinta encima en cada cuadro (`glyphOverlay`), sin escalones.
 - Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) y la transición por tiempo (Duración).
 - **Performance:** con movimiento, los prismas de Círculos de cada cuadro se dibujan juntos en una sola hoja
   (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven (con 2 px vacíos entre uno y otro: sin eso, un resto de la hoja
