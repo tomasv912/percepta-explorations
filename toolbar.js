@@ -5,9 +5,8 @@
   // Pixel is one tool with two ways of working, chosen by what goes in: an image (or Olas, Refracción, Flor) at the
   // pixel-image/, a 3D model at pixel-model/, both held by the page at the root. All the same tab.
   const EXPLORATIONS = [
-    { name: 'Pixel', path: '', also: ['pixel-model/', 'pixel-image/'] },
-    { name: 'Prism', path: 'prism/' },
-    { name: 'Separaciones', path: 'separaciones/' },
+    // (Prism is in Pixel now: its Partícula; prism/ only sends old links there)
+    { name: 'Pixel', path: '', also: ['pixel-model/', 'pixel-image/', 'prism/'] },
   ];
   // Tools that belong to no direction: only on Home, not in the bar.
   const GENERAL = [{ name: 'Photo Preset', path: 'photo-preset/' }];

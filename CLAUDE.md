@@ -25,15 +25,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   **imagen** también es un modelo: un relieve levantado por su mapa de profundidad ("Imagen"). Videos y GIFs también.
 - `pixel-image/index.html` — oculto: lee las fotos y calcula su profundidad (Depth Anything V2 en el navegador, WebGPU
   si hay; la profundidad se guarda en IndexedDB; la de la imagen por defecto viene en `default-depth.png`).
-- `prism/` — **Prism**: el mismo `pixel-model/` con `?look=prism`. De cerca, cada partícula es un prisma de vidrio
-  (dibujado en WebGL por `prism-sprite.js`).
-- `separaciones/` — **Separaciones**: una imagen separada en cuatro tintas de la marca (verde `#6BCDAE`, celeste
-  `#84BFFF`, amarillo `#F5B921`, violeta `#7B52D4`) en vez de CMYK, cada una en su trama de semitono con su ángulo
-  (45°, 15°, 0°, 75°). WebGL2; por celda calcula la mezcla de las 4 tintas más cercana al color (en claro, tinta sobre
-  papel: densidad óptica, multiplicar; en oscuro, luz que se suma). Lineatura, forma del punto, ganancia, borde
-  irregular, fuera de registro, cantidad y ángulo por tinta, ver una sola tinta; exporta PNG. El amarillo se usa también
-  en modo claro (es una de las cuatro tintas: excepción pedida).
-- `toolbar.js` — compartido: barra de arriba (Percepta · Pixel · Prism · Separaciones), paletas, panel DialKit, presets
+- `prism/` — solo redirige a Pixel: **Prism ya no es una herramienta aparte**, es la **Partícula** de Pixel (ver Prism).
+- `toolbar.js` — compartido: barra de arriba (Percepta · Pixel), paletas, panel DialKit, presets
   compartidos entre mitades, etc. Para sumar una exploración a la barra: `EXPLORATIONS` en `toolbar.js`.
 - `stipple3d.js` (render 3D a puntos), `prism-sprite.js`, `video-source.js`, `gif-media.js`, `vendor/` (DialKit,
   mp4-muxer, omggif), `presets.json` + `scripts/dev.mjs` (presets compartidos).
@@ -43,8 +36,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - **Blanco `#FAFAFA`, negro `#111111`** en todas las herramientas. Son solo para **fondo** (y la tinta de "Un color").
 - **Paleta** (al azar, nunca negro ni blanco): violeta `#7B52D4`, lila `#B386FF`, celeste `#84BFFF`, amarillo
   `#F5B921`, verde `#6BCDAE`, lavanda `#E3DCFD`.
-- **El amarillo no aparece en modo claro** (Paleta, Un color, Prism; Prism C en claro usa verde). **Excepciones:**
-  **Monocromática** y **Gradientes**, cuyos amarillos se ven también en claro, y la tinta amarilla de **Separaciones**.
+- **El amarillo no aparece en modo claro** (Paleta, Un color, las partículas). **Excepciones:**
+  **Monocromática** y **Gradientes**, cuyos amarillos se ven también en claro.
 - **Modos de color:** Un color (tinta solo Oscuro o Claro), Monocromática (paletas de 3 tonos por luz: Violeta, Azul,
   Amarillo, Verde; aparte, bajo el subtítulo "Complementarios": Turquesa, Lima, Rojo, Cobalto), Paleta, Original (colores del archivo). El comportamiento es siempre "al azar".
 - **Gradientes** (modo de color): dos colores de la paleta, dominante y acento (~70 / 30), con nombre de sector:
@@ -85,36 +78,35 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   interno del modelo (`zRes`, lo que más pesa por cuadro); en baja, los puntos se dibujan cuadrados. No cambia la
   exportación ni dónde aparecen los prismas. El navegador la recuerda.
 
-## Prism
+## Prism (la Partícula de Pixel)
 
-- Partícula **A** (prisma de vidrio con burbujas), **B** (esfera suave que brilla), **C** (átomo con la paleta
-  mezclada), **D** (átomo de un solo color), **E** (círculos como los de Figma, procedurales). Diseños en Figma: archivo
-  "Percepta – Brand (b.)", nodos 5971:970 (A), 5969:2815 (B), 5996:551 (C/D), sección Shades 5956:5009. Todas juntas
-  en la sección 6011:1236 (fila de abajo: E).
-- **E se arma con los diseños de Figma** (`E_FIGMA` en `prism-sprite.js`: 6001:763 verde, 6001:625 celeste, 6001:675
-  amarillo, 6001:650 lila; cada círculo con su degradé, desenfoque y sombras interiores, en su orden de capas; en Figma
-  están girados 180°). **Procedural, siempre distinta** (`eDesign`): los mismos círculos, ubicados de nuevo con las
-  reglas de los diseños (chicos en anillo hacia el borde, medianos en cualquier lado, grandes nítidos cerca del centro,
-  los nítidos sin taparse del todo), según variante y Semilla (16 variantes por color). Violeta, lavanda u otro color usan
-  el diseño de tono más cercano con sus propios tonos. En claro, los toques amarillos pasan a verde (salvo si la
-  partícula es amarilla). La curva del vidrio de E (`E_GLASS`) se ajustó comparando píxel a píxel con las capturas.
-- **Parámetros del vidrio** en la sección Prisma: Refracción, Profundidad del vidrio, Dispersión, Luz y Desenfoque del
-  vidrio (por defecto, los valores del Glass de Figma). Una pelota desenfocada no se oscurece en el borde (sin sombra en
-  modo claro).
-- **Performance:** con movimiento, los prismas de cada cuadro se dibujan juntos en una sola hoja (`PrismSprite.prepare`)
-  a 30 pasos por segundo y del tamaño en que se ven; el cuadro se redibuja solo cuando cambian.
-- **Las capas nunca cambian de orden** dentro de una partícula: con movimiento, ninguna esfera pasa por delante de otra
-  (el núcleo de C / D se balancea, no da la vuelta; lo que orbita oscila de su lado).
-- El vidrio replica el efecto Glass de Figma en WebGL (refracción, dispersión con una sola cobertura, luz, desenfoque
-  progresivo). Las pelotas, como en Figma: degradé claro → color → oscuro y dos sombras interiores (nunca hacia el negro).
-- Cambio de color plano a prisma: **Prisma desde** (100 px), **Duración** (tiempo), **Cambio** (por tamaño, todas a la
-  vez, escalonado). Las burbujas se mueven (Movimiento, Velocidad, Turbulencia). Zoom hasta que la partícula mida ~450 px.
-- Sin profundidad de campo (se probó y se sacó).
+- Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color), **E ·
+  Círculos** (por defecto) y **Caracteres**. Cada píxel es un punto de color hasta **Prisma desde** (100 px en pantalla).
+- **Transición por zoom, continua** (sin tiempo): en Prisma desde, el **núcleo** de la partícula la llena con su color
+  (se ve igual que el punto plano); acercándote hasta **Prisma completo** (260 px), el núcleo vuelve a su lugar y el
+  resto aparece alrededor. Alejándote, al revés. **Cambio**: por tamaño (cada una), todas a la vez (por la más grande) o
+  escalonado. `prismGrow` en `pixel-model`; `g` (1 = punto plano … 0 = prisma entero) en `prism-sprite.js`.
+- **E** (`E_FIGMA`, `eDesign` en `prism-sprite.js`): los círculos de los diseños de Figma (sección 6011:1236, fila de
+  abajo: 6001:763 verde, 6001:625 celeste, 6001:675 amarillo, 6001:650 lila; girados 180° en Figma), cada uno con su
+  degradé, desenfoque, sombras interiores y orden de capas, **procedural** (ubicados de nuevo por variante y Semilla: chicos
+  en anillo, medianos sueltos, grandes nítidos cerca del centro; 16 variantes por color). Su **núcleo** es el círculo
+  nítido más grande: crece hasta cubrir el prisma mientras los demás y el vidrio se desvanecen (las capas no cambian de
+  orden). Violeta, lavanda u otro color usan el diseño de tono más cercano con sus tonos; en claro, los toques amarillos
+  pasan a verde. Vidrio como el Glass de Figma (Refracción, Profundidad, Dispersión, Luz, Desenfoque; `E_GLASS` ajustado
+  píxel a píxel).
+- **Caracteres** (`buildGlyphs`): una esfera 3D de caracteres en mono (θ λ σ μ π Δ ε φ γ y 0 / 1) por sus paralelos,
+  del color de la partícula, que gira con Movimiento; los de adelante más grandes y brillantes, hacia el borde más
+  angostos, la mitad de atrás oculta. Su núcleo es un disco del color que crece hasta ser el punto plano.
+- Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) y la transición por tiempo (Duración).
+- **Performance:** con movimiento, los prismas E de cada cuadro se dibujan juntos en una sola hoja
+  (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven; el cuadro se redibuja solo cuando cambian.
+- Zoom hasta que la partícula mida ~450 px. Sin profundidad de campo (se probó y se sacó).
 
 ## Descartado
 
 - **Transition** (transiciones de una foto a sus píxeles, con plantillas de barrido, radial, por luz, etc.): se hizo y
   se borró a pedido porque no funcionó. No volver a ofrecerlo igual.
+- **Separaciones** (cuatricromía con cuatro tintas de la marca, en trama de semitono): se hizo y se borró a pedido.
 
 ## Presets
 

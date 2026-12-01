@@ -342,7 +342,10 @@ void main() {
       if (c.blur <= 4 && c.r >= .07) placed.push(c);
       comp.push(c);
     }
-    comp.forEach(b => { b.mean = eMean(b); }); eMemo.set(mk, comp); return comp;
+    comp.forEach(b => { b.mean = eMean(b); });
+    // its nucleus: the biggest sharp circle (in the designs, the big one of the particle's own colour)
+    comp.nuc = comp.reduce((best, b, i) => b.blur <= 4 && (best < 0 || b.r > comp[best].r) ? i : best, -1);
+    eMemo.set(mk, comp); return comp;
   }
   const YELLOW_E = '#f5b921';
   // the ball's colour at q (in its own radius, centre 0): Figma's radial gradient (centre 0.1, 0.51; radius 1.77), then
@@ -362,7 +365,7 @@ void main() {
   const FS_E = `precision highp float;
 uniform vec2 uRes, uOff; uniform float uScale; uniform int uN;
 uniform vec4 uB[20]; uniform vec3 uG[60]; uniform vec3 uS[40]; uniform vec2 uSR[20]; uniform vec3 uM[20];
-uniform float uRefr, uDepth, uDisp, uLight, uSplay, uBlur, uAng, uLine, uRP;
+uniform float uRefr, uDepth, uDisp, uLight, uSplay, uBlur, uAng, uLine, uRP, uGl; uniform float uAl[20];
 float erf(float x) { float a = abs(x), t = 1. / (1. + .3275911 * a); return sign(x) * (1. - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * exp(-a * a)); }
 vec4 field(vec2 p, float bw) {
   vec3 col = vec3(0.); float a = 0.; float px = uScale * 2. / uRes.x;
@@ -385,7 +388,7 @@ vec4 field(vec2 p, float bw) {
     c = mix(c, uS[i * 2], .5 * (1. - erf(e / sr.x * .70710678)));
     c = mix(c, uS[i * 2 + 1], .5 * (1. - erf(e / sr.y * .70710678)));
     c = mix(c, uM[i], smoothstep(0., 1., sg / b.z * 1.4));
-    m = clamp(m, 0., 1.);
+    m = clamp(m, 0., 1.) * uAl[i]; // (growing to fill the prism, the nucleus covers and the rest fades)
     col = col * (1. - m) + c * m; a = a * (1. - m) + m;
   }
   return vec4(col, a);
@@ -397,20 +400,20 @@ void main() {
   if (inside <= 0.) { gl_FragColor = vec4(0.); return; }
   // the glass bends what is behind it within depth of its rim, more towards the edge (past a point, what shows near
   // the rim comes from across the middle: mirrored, as through a thick lens), each colour a little differently
-  float x = clamp((r - (1. - uDepth)) / uDepth, 0., 1.), k = uRefr * pow(x, uRP);
+  float x = clamp((r - (1. - uDepth)) / uDepth, 0., 1.), k = uRefr * pow(x, uRP) * uGl; // (uGl: the glass, less of it as the nucleus fills the prism)
   vec2 sR = uv * (1. - k * (1. + .06 * uDisp)), sG = uv * (1. - k), sB = uv * (1. - k * (1. - .06 * uDisp));
   // the background blur, progressive: none from a little above the middle down, the most at the top
-  float bw = uBlur * clamp((-.132 - sG.y) / .868, 0., 1.);
+  float bw = uBlur * uGl * clamp((-.132 - sG.y) / .868, 0., 1.);
   vec4 G = field(sG, bw), R = G, B = G; // (where the glass doesn't bend, one picture for the three colours)
   if (uDisp * k > .001) { R = field(sR, bw); B = field(sB, bw); }
   float a = (R.a + G.a + B.a) / 3.;
   vec3 col = vec3(R.a > 0. ? R.r / R.a : 0., G.a > 0. ? G.g / G.a : 0., B.a > 0. ? B.b / B.a : 0.) * a;
-  col += vec3(.01) * (1. - a); a += .01 * (1. - a); // the glass body (1 % white)
+  col += vec3(.01 * uGl) * (1. - a); a += .01 * uGl * (1. - a); // the glass body (1 % white)
   vec2 L = vec2(cos(uAng), sin(uAng));
   float face = abs(dot(normalize(uv + 1e-5), L)), rim = smoothstep(1. - .16 * uSplay, 1., r);
-  float spec = uLight * rim * face * face * .05; // (Figma's light on these shows as little more than the rim line)
+  float spec = uLight * uGl * rim * face * face * .05; // (Figma's light on these shows as little more than the rim line)
   col += vec3(spec); a = max(a, min(1., spec));
-  float line = smoothstep(1. - uLine - aa, 1. - uLine, r);
+  float line = smoothstep(1. - uLine - aa, 1. - uLine, r) * uGl;
   col = mix(col, vec3(.853), line * .9); a = max(a, line * .9);
   gl_FragColor = vec4(col, a) * inside;
 }`;
@@ -430,7 +433,7 @@ void main() {
       const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       loc = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uC', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uStyle', 'uWarm']) loc[n] = gl.getUniformLocation(prog, n);
-      locE = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uG', 'uS', 'uSR', 'uM', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uRP']) locE[n] = gl.getUniformLocation(progE, n);
+      locE = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uG', 'uS', 'uSR', 'uM', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uRP', 'uGl', 'uAl']) locE[n] = gl.getUniformLocation(progE, n);
       return true;
     } catch (e) { console.warn('Prism: sin WebGL, vidrio aproximado', e); gl = null; glFailed = true; return false; }
   }
@@ -452,15 +455,24 @@ void main() {
     const out = canvas(S); out.getContext('2d').drawImage(glCv, 0, glCv.height - S, S, S, 0, 0, S, S); return out;
   }
   // E: the circles of a design (eDesign) drawn by FS_E; balls: their places now ([x, y] each, moved or not)
-  function buildE(des, balls, S) {
-    const R = S / 2 - 3 * S / SIZE, L = locE, n = des.length;
+  // g (0–1): how far the nucleus has grown. At 1 it fills the prism with the particle's own colour, flat, and the rest
+  // (the other circles, the glass) is gone: the drawing is then the particle's flat dot; zooming in, g goes down to 0
+  // and the nucleus draws back into its place in the composition, the others and the glass coming in round it.
+  // (Every circle keeps its layer: the nucleus covers by growing, the ones over it fade.)
+  function buildE(des, balls, S, g = 0, m = '#000000') {
+    const R = S / 2 - 3 * S / SIZE, L = locE, n = des.length, flat = rgb01(m), e = g * g * (3 - 2 * g);
     begin(progE, L, S);
-    const B = new Float32Array(80), G = new Float32Array(180), Sh = new Float32Array(120), SR = new Float32Array(40), M = new Float32Array(60);
+    const B = new Float32Array(80), G = new Float32Array(180), Sh = new Float32Array(120), SR = new Float32Array(40), M = new Float32Array(60), A = new Float32Array(20);
+    const mix3 = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
     des.forEach((b, i) => {
-      B.set([balls[i][0], balls[i][1], b.r, b.blur / 2 * E_GLASS.bs / E_PX], i * 4);
-      b.g.forEach((c, k) => G.set(rgb01(c), i * 9 + k * 3)); b.s.forEach((c, k) => Sh.set(rgb01(c), i * 6 + k * 3));
-      SR.set([b.sr[0] / 2 / E_PX, b.sr[1] / 2 / E_PX], i * 2); M.set(b.mean, i * 3);
+      const nuc = i === des.nuc, k = nuc ? e : 0;
+      const x = balls[i][0] * (1 - k), y = balls[i][1] * (1 - k), r = b.r + (1.08 - b.r) * k;
+      B.set([x, y, r, b.blur * (1 - k) / 2 * E_GLASS.bs / E_PX], i * 4);
+      b.g.forEach((c, j) => G.set(mix3(rgb01(c), flat, k), i * 9 + j * 3)); b.s.forEach((c, j) => Sh.set(mix3(rgb01(c), flat, k), i * 6 + j * 3));
+      SR.set([b.sr[0] / 2 / E_PX, b.sr[1] / 2 / E_PX], i * 2); M.set(mix3(b.mean, flat, k), i * 3);
+      A[i] = nuc ? 1 : 1 - e;
     });
+    gl.uniform1fv(L.uAl, A); gl.uniform1f(L.uGl, 1 - e);
     gl.uniform2f(L.uRes, S, S); gl.uniform1f(L.uScale, (S / 2) / R); gl.uniform1i(L.uN, n);
     gl.uniform4fv(L.uB, B); gl.uniform3fv(L.uG, G); gl.uniform3fv(L.uS, Sh); gl.uniform2fv(L.uSR, SR); gl.uniform3fv(L.uM, M);
     gl.uniform1f(L.uRefr, GLASS.refraction * E_GLASS.k); gl.uniform1f(L.uRP, E_GLASS.p); gl.uniform1f(L.uDepth, GLASS.depth); gl.uniform1f(L.uDisp, GLASS.dispersion);
@@ -517,9 +529,44 @@ void main() {
     o.strokeStyle = 'rgba(218,218,218,.85)'; o.lineWidth = 1.2 * u; o.beginPath(); o.arc(c, c, R, 0, Math.PI * 2); o.stroke();
     return out;
   }
-  function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1) {
+  // Caracteres: a sphere of characters (Greek letters and 0 / 1, monospaced) laid along its parallels, turning; the
+  // ones in front brighter and bigger, the ones towards the rim narrowed as the sphere turns them away, the back half
+  // hidden. Its nucleus is a disc of the colour, under them: g 1 fills the sphere (the flat dot), and zooming in it
+  // shrinks away, the characters coming in round it.
+  const GLYPHS = ['θ', 'λ', 'σ', 'μ', 'π', 'Δ', 'ε', 'φ', 'γ', '0', '1', '0', '1', '0', '1'];
+  function buildGlyphs(m, variant, t, move, S, g, seed) {
+    const out = canvas(S), x = out.getContext('2d'), R = S / 2 - 3 * S / SIZE, c = S / 2, rr = rng(variant * 733 + seed * 977 + 11);
+    const tilt = .22 + rr() * .3, spin = rr() * 6.283 + t * .45 * (move > 0 ? .35 + move : 0), ct = Math.cos(tilt), st = Math.sin(tilt);
+    const rows = 15, items = [], e = g * g * (3 - 2 * g);
+    for (let i = 0; i < rows; i++) {
+      const lat = -Math.PI / 2 + (i + .5) / rows * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat), n = Math.max(3, Math.round(cl * 30));
+      for (let j = 0; j < n; j++) {
+        const th = spin + (j + (i % 2) * .5) / n * 6.283, X = cl * Math.cos(th), Y = sl, Z = cl * Math.sin(th);
+        const Y2 = Y * ct - Z * st, Z2 = Y * st + Z * ct; if (Z2 < -.12) continue;
+        let h = Math.imul(i * 374761393 + j * 668265263 + seed * 1442695041 + variant * 974634, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); h = (h ^ h >>> 16) >>> 0;
+        items.push([X, Y2, Z2, GLYPHS[h % GLYPHS.length]]);
+      }
+    }
+    items.sort((a, b) => a[2] - b[2]);
+    x.fillStyle = m; x.textAlign = 'center'; x.textBaseline = 'middle';
+    if (e < 1) {
+      let font = '';
+      for (const [X, Y, Z, ch] of items) {
+        const px = Math.max(1, Math.round(R * .15 * (.45 + .55 * Math.max(0, Z)))), f = `500 ${px}px "JetBrains Mono", ui-monospace, monospace`;
+        if (f !== font) { x.font = f; font = f; }
+        x.globalAlpha = (.3 + .7 * Math.min(1, Math.max(0, (Z + .12) / 1.12))) * (1 - e);
+        x.setTransform(Math.max(.25, Math.sqrt(Math.max(0, 1 - X * X))), 0, 0, 1, c + X * R * .93, c + Y * R * .93);
+        x.fillText(ch, 0, 0);
+      }
+      x.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    if (e > 0) { x.globalAlpha = 1; x.beginPath(); x.arc(c, c, R * e, 0, Math.PI * 2); x.fill(); }
+    return out;
+  }
+  function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1, g = 0) {
+    if (style === 'g') return buildGlyphs(cols[0], variant, t, move, S, g, seed);
     const balls = layout(cols[0], variant, t, move, turb, style, seed);
-    if (style === 'e' && glInit()) return buildE(eDesign(cols[0], cols[1] === 'y', variant, seed), balls, S);
+    if (style === 'e' && glInit()) return buildE(eDesign(cols[0], cols[1] === 'y', variant, seed), balls, S, g, cols[0]);
     if (cell) return buildGL(cols, balls, S, style); // (into the atlas: nothing to hand back)
     return buildGL(cols, balls, S, style) || build2D(cols, balls, S);
   }
@@ -529,6 +576,7 @@ void main() {
   function colsOf(m, others, variant, style, palette) {
     if (style === 'c') { const dark = (palette || []).some(x => x.toLowerCase() === YELLOW); return [BLUE, VIOLET, LILA, dark ? YELLOW : GREEN]; }
     if (style === 'd') return [m, m, m, m];
+    if (style === 'g') return [m];
     // E: the colour, and whether its design's yellow touches may show (not on the light background, unless it is yellow)
     if (style === 'e') return [m, m === YELLOW || (palette || []).some(x => x.toLowerCase() === YELLOW) ? 'y' : 'n'];
     const a = accentOf(m, others, variant, style); return [m, a, m, m];
@@ -538,53 +586,58 @@ void main() {
   window.PrismSprite = {
     // how many different drawings of a colour (E, built anew each: more of them)
     get VARIANTS() { return this.style === 'e' ? 16 : 6; },
+    // the nucleus's growth in steps (a drawing per step): fine enough that zooming through it reads as continuous
+    G_STEPS: 24,
     eGlass: E_GLASS, // (E's glass bend, fitted to Figma: see E_GLASS)
     shade,
     // which particle: 'a' the prism (glass with sharp bubbles), 'b' the soft glowing orb (Partículas B, Figma 5969:2815)
     style: 'a',
     seed: 1, // (C / D: each seed builds other atoms)
     // how much bigger than the particle a drawing is (B's glow reaches out of its sphere)
-    extent() { return this.style === 'b' ? 1 / B_SPHERE : 1; },
+    // (E, Caracteres: the sphere as big as the particle's flat dot, so the change from one to the other doesn't jump)
+    extent() { return this.style === 'b' ? 1 / B_SPHERE : this.style === 'e' || this.style === 'g' ? 1 / (1 - 6 / SIZE) : 1; },
     // the glass's settings (as the Figma Glass effect: refraction, depth, dispersion, light, and its blur); a change
     // draws every prism again
     setGlass(o) { Object.assign(GLASS, o); const sg = JSON.stringify(GLASS); if (sg !== glassSig) { glassSig = sg; cache.clear(); live = new Map(); liveKey = ''; } },
     // the prism of a colour (accent: another colour of the palette for the small bubbles), one of VARIANTS layouts
     // anim (optional): { t: seconds, move: 0–1, speed, turb } — the bubbles drifting; without it, the still prism
     // px: how big it is drawn (device pixels), so a big prism is drawn finely enough (256, 512 or 1024 across)
-    get(main, palette, variant = 0, anim = null, px = 0) {
+    // g (E, Caracteres): how far the nucleus has grown, 1 the flat dot (see buildE)
+    get(main, palette, variant = 0, anim = null, px = 0, g = 0) {
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
-      const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' ? this.seed : 0;
-      if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
-      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res;
-      let s = cache.get(k); if (!s) { if (cache.size > 160) cache.clear(); s = build(cols, variant, 0, 0, 1, res, st, sd); cache.set(k, s); }
+      const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
+      if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px, g)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
+      const gq = Math.round(g * this.G_STEPS) / this.G_STEPS;
+      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq;
+      let s = cache.get(k); if (!s) { if (cache.size > 200) cache.clear(); s = build(cols, variant, 0, 0, 1, res, st, sd, gq); cache.set(k, s); }
       return s;
     },
     // What to draw for a prism now: [[sprite, 1, sx, sy, size]] (sx…: its square in an atlas, if it is in one).
     // Moving: the prism drawn again for this moment (30 steps a second, the prisms in use only), never a blend of two
     // drawings (a blend of two semi-transparent glasses is dimmer than either: the prisms pulsed with it).
-    frames(main, palette, variant = 0, anim = null, px = 0) {
-      if (!anim || !(anim.move > 0)) return [[this.get(main, palette, variant, null, px), 1]];
-      const q = this._live(main, palette, variant, anim, px);
-      let s = live.get(q.k); if (!s) { s = [build(q.cols, variant, q.tq, anim.move, anim.turb, q.res, q.st, q.sd), 1]; live.set(q.k, s); }
+    frames(main, palette, variant = 0, anim = null, px = 0, g = 0) {
+      if (!anim || !(anim.move > 0)) return [[this.get(main, palette, variant, null, px, g), 1]];
+      const q = this._live(main, palette, variant, anim, px, g);
+      let s = live.get(q.k); if (!s) { s = [build(q.cols, variant, q.tq, anim.move, anim.turb, q.res, q.st, q.sd, q.gq), 1]; live.set(q.k, s); }
       return [s];
     },
     // the moment's step (30 a second) and the key of a moving prism's drawing; a new step forgets the last one's drawings
-    _live(main, palette, variant, anim, px) {
+    _live(main, palette, variant, anim, px, g = 0) {
       // (as big as it shows, no bigger: the drawing is made again every step)
       const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1];
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
-      const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' ? this.seed : 0;
-      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join();
+      const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
+      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = Math.round(g * this.G_STEPS) / this.G_STEPS;
       if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
-      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res, res, cols, st, sd, tq };
+      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq, res, cols, st, sd, tq, gq };
     },
     // Before drawing the moving prisms of a frame: all the drawings it needs, made at once on one atlas (one sheet on
     // the graphics card, copied out once), instead of each on a canvas of its own, copied out one by one.
-    // reqs: [[main, variant, px], …]
+    // reqs: [[main, variant, px, g], …]  (Caracteres is drawn on a 2D canvas, each on its own: no sheet)
     prepare(palette, anim, reqs) {
-      if (!anim || !(anim.move > 0) || !glInit()) return;
+      if (!anim || !(anim.move > 0) || this.style === 'g' || !glInit()) return;
       const want = new Map();
-      for (const [main, variant, px] of reqs) { const q = this._live(main, palette, variant, anim, px); if (!live.has(q.k) && !want.has(q.k)) want.set(q.k, [q, variant]); }
+      for (const [main, variant, px, g] of reqs) { const q = this._live(main, palette, variant, anim, px, g); if (!live.has(q.k) && !want.has(q.k)) want.set(q.k, [q, variant]); }
       if (want.size < 2) return;
       // shelves, the biggest first, on a sheet up to ATLAS across; what doesn't fit is drawn alone (frames)
       const list = [...want.values()].sort((a, b) => b[0].res - a[0].res), put = [];
@@ -597,7 +650,7 @@ void main() {
       const h = y + shelf; if (put.length < 2) return;
       if (glCv.width < w || glCv.height < h) { glCv.width = Math.max(glCv.width, w); glCv.height = Math.max(glCv.height, h); }
       gl.viewport(0, 0, glCv.width, glCv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      for (const [[q, variant], px0, py0] of put) { cell = [px0, glCv.height - py0 - q.res]; build(q.cols, variant, q.tq, anim.move, anim.turb, q.res, q.st, q.sd); }
+      for (const [[q, variant], px0, py0] of put) { cell = [px0, glCv.height - py0 - q.res]; build(q.cols, variant, q.tq, anim.move, anim.turb, q.res, q.st, q.sd, q.gq); }
       cell = null;
       // the sheet copied out once (a canvas of its own for each sheet of this moment: an earlier one is still in use)
       const sheet = atlases[atlasUsed] || (atlases[atlasUsed] = canvas(2)); atlasUsed++;
