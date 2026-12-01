@@ -81,11 +81,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - Lo que se saca de la interfaz pero el código sigue leyendo va envuelto en `.gone` (queda en su valor fijo).
 - **Escala** (slider) hasta ×12.
 - **La cámara es independiente:** cambiar un parámetro nunca reencuadra ni hace zoom out; solo otro modelo se reencuadra.
-- **Puntos estables al hacer zoom** (sin flicker): en Líneas, las columnas y los niveles se cuentan sobre el modelo, no
-  sobre la pantalla, y vienen en mitades: entre una y otra, una de cada dos líneas y columnas crece o se achica con el
-  zoom (`contour`, peso `w`); cada punto se elige y se colorea por su lugar en el modelo (`hashMN`), no al azar. Así,
-  de un zoom al siguiente el 88–99 % de los puntos queda en su lugar y con su color (antes, ~8 %). Sin Líneas (puntos
-  por densidad) todavía se re-sortean.
+- **Zoom con la rueda sin flicker:** mientras gira, los puntos que hay se escalan como una imagen (no se vuelven a
+  sortear en cada paso); al detenerse (200 ms) entra el set nuevo con un fundido punto por punto (`zoomFrom`, `dissolving`).
 - **Imagen:** se carga de frente (0°), no rota salvo con la herramienta **Rotación** (barra izquierda); Relieve y Cortar
   saltos en 0 por defecto; las líneas siguen la profundidad de la foto aunque Relieve sea 0.
 - Barra izquierda (tipo Adobe): **Profundidad** (Lejos / Cerca achica o agranda los puntos) y Rotación (solo Imagen).
@@ -149,6 +146,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 
 - **Transition** (transiciones de una foto a sus píxeles, con plantillas de barrido, radial, por luz, etc.): se hizo y
   se borró a pedido porque no funcionó. No volver a ofrecerlo igual.
+- **Puntos estables al hacer zoom** (en Líneas, la grilla anclada al modelo, en mitades, con cada punto elegido por su
+  lugar): se probó y se volvió al comportamiento de antes, a pedido: llenaba de puntos muy chicos que no daban definición.
 - **Separaciones** (cuatricromía con cuatro tintas de la marca, en trama de semitono): se hizo y se borró a pedido.
 - En Transiciones: juntar Orden y Cuadrado en un tramo "Grilla" (los puntos llegando ya cuadrados): se probó y se volvió
   a los cuatro tramos, a pedido ("no funciona bien"). Los bordes de PNG y Comer bordes sí quedaron.
