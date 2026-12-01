@@ -226,7 +226,7 @@ const EASES = [['inout', 'Suave'], ['linear', 'Lineal'], ['in', 'Entrada suave']
 const DEFAULTS = { trans: 'bits', edge: .5, cols: 90, sizeMin: .12, sizeMax: .95, contrast: 1.2, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
   dur: 7, dir: 'fwd', res: '2k', origin: [.5, .5],
   phAll: { bits: { order: { a: 0, b: 2.2, ease: 'inout' }, square: { a: 2, b: 3.4, ease: 'inout' }, color: { a: 3.2, b: 5.2, ease: 'inout' }, image: { a: 5, b: 7, ease: 'inout' } },
-    conc: { gather: { a: 0, b: 2.4, ease: 'inout' }, spread: { a: 2, b: 4.8, ease: 'out' }, image: { a: 4.6, b: 7, ease: 'inout' } } } };
+    conc: { gather: { a: 0, b: 2.4, ease: 'inout' }, spread: { a: 2.2, b: 4.8, ease: 'inout' }, image: { a: 4.6, b: 7, ease: 'inout' } } } };
 // each stretch's look (Brillo, Contraste, Saturación, Umbral): how the picture looks once it is over
 const LOOK0 = { bright: 0, contrast: 0, sat: 0, thresh: 0 };
 for (const set in DEFAULTS.phAll) for (const k in DEFAULTS.phAll[set]) DEFAULTS.phAll[set][k].look = { ...LOOK0 };
@@ -350,9 +350,8 @@ function adj(rgb, L) {
 }
 const toneOf = rgb => { const lum = (rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722) / 255; return Math.pow(S.dark ? lum : 1 - lum, S.contrast); };
 // Concéntrico: every one of Pixel's dots gathers at the pointer's place (Reunir, each a moment after another:
-// Escalonado); out of that point the squares go to their cells, the near ones first (a ring growing outwards),
-// growing from nothing to their size and taking the picture's colour as they go, while the gathered dots fade (Celdas);
-// then the picture (Imagen)
+// Escalonado); from that point outwards the cells appear where they are, by opacity, as a ring that grows (a reveal:
+// nothing moves), while the gathered dots fade (Celdas); then the picture (Imagen)
 function paintConc(ctx, W, H, T) {
   const bgHex = S.dark ? BLACK : WHITE, bg = hexRgb(bgHex);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = bgHex; ctx.fillRect(0, 0, W, H);
@@ -373,16 +372,15 @@ function paintConc(ctx, W, H, T) {
         if (sz < .3) continue; fill(q.pal); ctx.beginPath(); ctx.arc(x, y, sz / 2, 0, Math.PI * 2); ctx.fill();
       }
     }
-    // the cells, out of the point: each sets off when the ring reaches its distance
-    if (uLin > 0) {
-      ctx.globalAlpha = base;
-      const lag = Math.min(.85, S.stagger + .3);
+    // the cells, revealed where they are, from the point outwards: a ring of opacity growing from the pointer's place
+    // (soft over Frente suave), every cell already its size and the picture's colour, nothing moving
+    if (uS > 0) {
+      const soft = Math.max(.02, S.soft), R = uS * (1 + soft);
       for (const cell of list) {
         if (cell.empty) continue;
         const cx = (cell.i + .5) * cw, cy = (cell.j + .5) * ch, dn = Math.hypot(cx - ox, cy - oy) / far;
-        const k = EASE[sp.ease](clamp((uLin - dn * lag) / (1 - lag))); if (k <= 0) continue;
-        const sz = full * k, x = ox + (cx - ox) * k, y = oy + (cy - oy) * k;
-        fill(cell.pal.map((v, n) => v + (cell.rgbL[n] - v) * k)); ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+        let k = clamp((R - dn) / soft); if (k <= 0) continue; k = k * k * (3 - 2 * k);
+        ctx.globalAlpha = base * k; fill(cell.rgbL); ctx.fillRect(cx - full / 2, cy - full / 2, full, full);
       }
     }
   }
@@ -656,7 +654,7 @@ function sync(re) {
   document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[seg.dataset.key])));
   $('#dur').value = S.dur; $('#dir').value = S.dir; $('#res').value = S.res; $('#trans').value = S.trans;
   // (what only Mapa de bits uses)
-  for (const id of ['soft', 'sizeMin', 'sizeMax', 'contrast']) { const h = $('#sl-' + id), off = S.trans !== 'bits'; if (h.hidden !== off) h.hidden = off; }
+  for (const id of ['sizeMin', 'sizeMax', 'contrast']) { const h = $('#sl-' + id), off = S.trans !== 'bits'; if (h.hidden !== off) h.hidden = off; }
   frame.style.background = S.dark ? BLACK : WHITE; syncTheme();
   if (re) analyse();
   schedule();

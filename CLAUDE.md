@@ -40,9 +40,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   botón con el ícono en la barra abre el menú Suave, Lineal, Entrada suave, Salida suave, Constante). **Clic en un tramo
   lo elige**: en el panel, su aspecto (Brillo, Contraste, Saturación, Umbral) — cómo se ve la imagen al terminar ese tramo;
   el aspecto pasa de un tramo al siguiente con la curva de cada uno (`lookAt`); **Concéntrico** (segunda transición, 3 tramos):
-  **Reunir** (todos los puntos de Pixel van al lugar del mouse, escalonados), **Celdas** (de ese punto salen los cuadrados
-  hacia sus celdas, los más cercanos primero, creciendo y tomando el color de la imagen; los puntos reunidos se
-  desvanecen) e **Imagen**. Cada transición guarda sus tramos (`SETS`, `S.phAll`); **Ctrl / ⌘ Z** deshace y Ctrl Shift Z / Ctrl Y rehace. Exporta MP4 2K / Full HD. (No es la
+  **Reunir** (todos los puntos de Pixel van al lugar del mouse, escalonados), **Celdas** (un reveal: desde ese punto hacia
+  afuera, las celdas aparecen en su lugar por opacidad, ya con el color de la imagen, en un anillo que crece; nada se
+  mueve; Frente suave; los puntos reunidos se desvanecen) e **Imagen**. Cada transición guarda sus tramos (`SETS`, `S.phAll`); **Ctrl / ⌘ Z** deshace y Ctrl Shift Z / Ctrl Y rehace. Exporta MP4 2K / Full HD. (No es la
   "Transition" descartada: esta la pidieron así.)
 - `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Transiciones; sumar una herramienta: `EXPLORATIONS`;
   sin Home), paletas, toggle claro / oscuro, panel DialKit, presets compartidos entre mitades, etc. `photo-preset/`
