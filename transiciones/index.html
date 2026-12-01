@@ -180,6 +180,7 @@ main { padding-bottom: 0; grid-template-rows: 1fr auto; place-items: stretch; }
       <section>
         <h2>Puntos</h2>
         <div id="sl-cols"></div>
+        <div id="sl-edge"></div>
         <div id="sl-sizeMin"></div>
         <div id="sl-sizeMax"></div>
         <div id="sl-contrast"></div>
@@ -216,7 +217,7 @@ const WHITE = '#FAFAFA', BLACK = '#111111', YELLOW = '#F5B921';
 const PALETTE = ['#7B52D4', '#B386FF', '#84BFFF', '#F5B921', '#6BCDAE', '#E3DCFD'];
 const PHASES = [['order', 'Orden'], ['square', 'Cuadrado'], ['color', 'Color'], ['image', 'Imagen']];
 const EASES = [['inout', 'Suave'], ['linear', 'Lineal'], ['in', 'Entrada suave'], ['out', 'Salida suave'], ['hold', 'Constante']];
-const DEFAULTS = { trans: 'bits', cols: 90, sizeMin: .12, sizeMax: .95, contrast: 1.2, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
+const DEFAULTS = { trans: 'bits', edge: .5, cols: 90, sizeMin: .12, sizeMax: .95, contrast: 1.2, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
   dur: 7, dir: 'fwd', res: '2k', origin: [.5, .5],
   ph: { order: { a: 0, b: 2.2, ease: 'inout' }, square: { a: 2, b: 3.4, ease: 'inout' }, color: { a: 3.2, b: 5.2, ease: 'inout' }, image: { a: 5, b: 7, ease: 'inout' } } };
 // each stretch's look (Brillo, Contraste, Saturación, Umbral): how the picture looks once it is over
@@ -268,28 +269,51 @@ async function pixelDots(file) {
 }
 function analyse() {
   if (!img || !dots) return;
-  const cols = Math.round(S.cols), rows = Math.max(1, Math.round(cols * img.h / img.w));
+  const cols = Math.round(S.cols), rows = Math.max(1, Math.round(cols * img.h / img.w)), N = cols * rows;
   const c = document.createElement('canvas'); c.width = cols; c.height = rows;
   const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img.el, 0, 0, cols, rows);
-  const d = x.getImageData(0, 0, cols, rows).data, r = rng(S.seed * 7919 + 13), pal = PALETTE.filter(p => S.dark || p !== YELLOW);
+  const d = x.getImageData(0, 0, cols, rows).data, r = rng(S.seed * 7919 + 13), pal = PALETTE.filter(p => S.dark || p !== YELLOW), bg = hexRgb(S.dark ? BLACK : WHITE);
+  // The picture's transparency (a PNG without background): each cell's colour is the picture laid on the background
+  // (so a cell at the edge, part picture part nothing, goes towards #FAFAFA on the light, #111111 on the dark: never a
+  // white or black from the transparent pixels), and the shape is where the picture covers, blurred over two cells and
+  // cut at Comer bordes: higher eats more of its edge (empty cells: the background, no dot, no square, no colour)
+  const A = new Float32Array(N); for (let q = 0; q < N; q++) A[q] = d[q * 4 + 3] / 255;
+  const blur = (src, horiz) => { const out = new Float32Array(N); for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { let sum = 0; for (let k = -2; k <= 2; k++) { const ii = horiz ? Math.min(cols - 1, Math.max(0, i + k)) : i, jj = horiz ? j : Math.min(rows - 1, Math.max(0, j + k)); sum += src[jj * cols + ii]; } out[j * cols + i] = sum / 5; } return out; };
+  const B = blur(blur(A, true), false), opaque = A.every(v => v > .99);
   const list = [];
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const k = (j * cols + i) * 4, rgb = [d[k], d[k + 1], d[k + 2]], lum = (rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722) / 255;
-    list.push({ i, j, rgb, tone: Math.pow(S.dark ? lum : 1 - lum, S.contrast), rep: -1, pal: hexRgb(pal[Math.floor(r() * pal.length)]) });
+    const q = j * cols + i, a = A[q], rgb = [0, 1, 2].map(n => d[q * 4 + n] * a + bg[n] * (1 - a)), lum = (rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722) / 255;
+    list.push({ i, j, rgb, tone: Math.pow(S.dark ? lum : 1 - lum, S.contrast), rep: -1, pal: hexRgb(pal[Math.floor(r() * pal.length)]), empty: !opaque && B[q] < S.edge, mask: opaque ? 1 : clamp((B[q] - S.edge) / .08 + .5) });
   }
-  // which cell each of Pixel's dots goes to: sorted top to bottom into as many bands as the grid has rows, each band
-  // left to right across its row (several dots to a cell where Pixel has more dots than the grid cells): the dots
-  // spread over the grid like a sheet stretched evenly, every one keeping its neighbours
+  // which cell each of Pixel's dots goes to: the shape's cells row by row, top to bottom; the dots sorted top to bottom
+  // into bands as big as each row's share of them, each band left to right across its row's cells (several dots to a
+  // cell where Pixel has more dots than the grid cells): they spread over the shape like a sheet stretched evenly,
+  // every one keeping its neighbours
   const n = dots.length, byV = dots.map((q, m) => m).sort((a, b) => dots[a][1] - dots[b][1]), pts = new Array(n);
-  for (let j = 0; j < rows; j++) {
-    const band = byV.slice(Math.round(j * n / rows), Math.round((j + 1) * n / rows)).sort((a, b) => dots[a][0] - dots[b][0]);
-    band.forEach((m, q) => {
-      const i = Math.min(cols - 1, Math.floor(q * cols / band.length)), ci = j * cols + i, [u, v, sz, hex] = dots[m];
+  const rowCells = []; let total = 0;
+  for (let j = 0; j < rows; j++) { const rc = []; for (let i = 0; i < cols; i++) if (!list[j * cols + i].empty) rc.push(j * cols + i); rowCells.push(rc); total += rc.length; }
+  let taken = 0, seen = 0;
+  for (let j = 0; j < rows && total; j++) {
+    const rc = rowCells[j]; if (!rc.length) continue;
+    seen += rc.length; const upto = Math.round(seen / total * n);
+    const band = byV.slice(taken, upto).sort((a, b) => dots[a][0] - dots[b][0]); taken = upto;
+    band.forEach((m, k) => {
+      const ci = rc[Math.min(rc.length - 1, Math.floor(k * rc.length / band.length))], [u, v, sz, hex] = dots[m];
       pts[m] = { u, v, sz, pal: hexRgb(hex), ci, delay: r() }; list[ci].rep = m; // (the last one to a cell stands for it, once they are all there)
     });
   }
   for (const cell of list) if (cell.rep >= 0) cell.pal = pts[cell.rep].pal;
-  cells = { cols, rows, list, pts };
+  cells = { cols, rows, list, pts: pts.filter(Boolean), maskKey: Math.random() };
+}
+// the shape's mask at the picture's size (Comer bordes), for the original picture too
+let maskC = null;
+function shapeMask(W, H) {
+  const key = cells.maskKey + '|' + W + '|' + H; if (maskC?.key === key) return maskC.c;
+  const { cols, rows, list } = cells, m = document.createElement('canvas'); m.width = cols; m.height = rows;
+  const x = m.getContext('2d'), id = x.createImageData(cols, rows);
+  list.forEach((cell, q) => { id.data[q * 4 + 3] = Math.round(cell.mask * 255); }); x.putImageData(id, 0, 0);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(m, 0, 0, W, H);
+  maskC = { key, c }; return c;
 }
 
 // ---------- a moment of the transition ----------
@@ -369,13 +393,23 @@ function paint(ctx, W, H, T) {
     } else {
       // all in their cells: one each (cells no dot came to grow from nothing, as the colour reaches them)
       for (const cell of list) {
+        if (cell.empty) continue; // (outside the shape: the background)
         const e = wave(cell), base = cell.rep >= 0 ? cellSize(cell) : 0;
         shape((cell.i + .5) * cw, (cell.j + .5) * ch, base * (1 - e) + full * e, e <= 0 ? cell.pal : cell.pal.map((v, n) => v + (cell.rgbL[n] - v) * e));
       }
     }
   }
   // Imagen: the cells give way to the original picture
-  if (pI > 0) { ctx.globalAlpha = pI; ctx.drawImage(imageWith(LK, W, H), 0, 0, W, H); }
+  if (pI > 0) {
+    // the original picture, within the shape (Comer bordes), on the background
+    ctx.globalAlpha = pI;
+    if (cells.list.every(c => c.mask >= 1)) ctx.drawImage(imageWith(LK, W, H), 0, 0, W, H);
+    else {
+      const L = document.createElement('canvas'); L.width = W; L.height = H; const lx = L.getContext('2d');
+      lx.drawImage(imageWith(LK, W, H), 0, 0, W, H); lx.globalCompositeOperation = 'destination-in'; lx.drawImage(shapeMask(W, H), 0, 0);
+      ctx.drawImage(L, 0, 0);
+    }
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -506,6 +540,7 @@ $('#res').addEventListener('change', e => { S.res = e.target.value; });
 const pct = v => Math.round(v * 100) + '%';
 const SLIDERS = {
   cols: { label: 'Resolución (columnas)', min: 20, max: 240, step: 1, fmt: v => Math.round(v) + '', re: true },
+  edge: { label: 'Comer bordes', min: .02, max: .98, step: .01, fmt: pct, re: true },
   sizeMin: { label: 'Tamaño mínimo en la grilla', min: 0, max: 1, step: .01, fmt: pct, re: true },
   sizeMax: { label: 'Tamaño máximo en la grilla', min: .05, max: 1.6, step: .01, fmt: pct, re: true },
   contrast: { label: 'Contraste', min: .3, max: 3, step: .01, fmt: v => v.toFixed(2), re: true },

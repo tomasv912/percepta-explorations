@@ -32,7 +32,11 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   mismo fondo, y entrega sus píxeles (posición, tamaño, color; `pixelDots`). Tramos de la timeline: **Orden** (cada punto
   va a una celda de la grilla: bandas por altura, de izquierda a derecha; nada se cruza), **Cuadrado**, **Color** (desde
   donde pasaste el mouse, los cuadrados crecen a píxel y toman el color de la imagen; Frente suave) e **Imagen** (las
-  celdas se van por opacidad mientras entra la imagen original, una al revés de la otra: nunca las dos enteras a la vez). Cada tramo es una barra para mover o estirar, con su curva (como en Pixel: un
+  celdas se van por opacidad mientras entra la imagen original, una al revés de la otra: nunca las dos enteras a la vez).
+  **PNG sin fondo**: el color de cada celda es la imagen sobre el fondo (el borde va a #FAFAFA en claro, #111111 en
+  oscuro: nunca blanco en oscuro), las celdas transparentes quedan de fondo, los puntos van solo a la forma, y **Comer
+  bordes** (umbral sobre la transparencia, suavizada en dos celdas; 50 % la deja como viene) achica la silueta; la imagen
+  original se recorta igual. Cada tramo es una barra para mover o estirar, con su curva (como en Pixel: un
   botón con el ícono en la barra abre el menú Suave, Lineal, Entrada suave, Salida suave, Constante). **Clic en un tramo
   lo elige**: en el panel, su aspecto (Brillo, Contraste, Saturación, Umbral) — cómo se ve la imagen al terminar ese tramo;
   el aspecto pasa de un tramo al siguiente con la curva de cada uno (`lookAt`); **Ctrl / ⌘ Z** deshace y Ctrl Shift Z / Ctrl Y rehace. Exporta MP4 2K / Full HD. (No es la
@@ -131,8 +135,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - **Transition** (transiciones de una foto a sus píxeles, con plantillas de barrido, radial, por luz, etc.): se hizo y
   se borró a pedido porque no funcionó. No volver a ofrecerlo igual.
 - **Separaciones** (cuatricromía con cuatro tintas de la marca, en trama de semitono): se hizo y se borró a pedido.
-- En Transiciones: juntar Orden y Cuadrado en un tramo "Grilla" (los puntos llegando ya cuadrados), bordes de PNG en el
-  color del fondo y "Comer bordes": se probó y se volvió a los cuatro tramos, a pedido ("no funciona bien").
+- En Transiciones: juntar Orden y Cuadrado en un tramo "Grilla" (los puntos llegando ya cuadrados): se probó y se volvió
+  a los cuatro tramos, a pedido ("no funciona bien"). Los bordes de PNG y Comer bordes sí quedaron.
 
 ## Presets
 
