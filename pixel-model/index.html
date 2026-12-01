@@ -242,7 +242,7 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
         <label class="kf-morph" title="Morph de Forma: cuánto los revuelve un ruido fractal a mitad de camino (en px)">Ruido <input id="kf-mnoise" type="number" min="0" max="400" step="5" aria-label="Ruido del morph"></label>
         <span class="sp"></span>
         <label>Cuadros <select id="kf-fps" aria-label="Cuadros por segundo"><option>12</option><option>15</option><option>24</option><option>30</option><option>60</option></select></label>
-        <select id="kf-res" aria-label="Resolución del video" title="Lado largo del video: 4K 3840 px, 2K 2560 px, Full HD 1920 px"><option value="4k">4K</option><option value="2k">2K</option><option value="hd">Full HD</option></select>
+        <select id="kf-res" aria-label="Resolución del video" title="Lado largo del video: 2K 2560 px, Full HD 1920 px"><option value="2k">2K</option><option value="hd">Full HD</option></select>
         <select id="kf-fmt" aria-label="Formato del video" title="MP4, GIF animado (hasta 640 px y 15 fps), o secuencia PNG"><option value="mp4">MP4</option><option value="gif">GIF</option><option value="png">PNG (.zip)</option></select>
         <button class="primary" id="kf-video" title="Exporta la animación de los keyframes como video">Exportar</button>
         <button class="ic" id="kf-clear" title="Borrar todos los keyframes" aria-label="Borrar todos los keyframes"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h9M5.5 4V2.5h3V4M3.8 4l.6 8h5.2l.6-8"/></svg></button>
@@ -293,9 +293,9 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
         <button data-v="8">8</button><button data-v="9">9</button><button data-v="12">12</button><button data-v="15">15</button><button data-v="24">24</button><button data-v="30">30</button><button data-v="60">60</button>
       </div>
       <div class="seg" data-key="vidFmt" aria-label="Formato del video" data-for="hover turn reveal paint">
-        <button data-v="mp4" title="MP4 4K, a calidad máxima">MP4</button><button data-v="gif" title="GIF animado en loop, hasta 640 px y 15 fps">GIF</button><button data-v="png" title="Secuencia de imágenes: cada cuadro como PNG, sin pérdida, en un .zip (pesa mucho más)">Secuencia PNG (.zip)</button>
+        <button data-v="mp4" title="MP4 2K, a calidad máxima">MP4</button><button data-v="gif" title="GIF animado en loop, hasta 640 px y 15 fps">GIF</button><button data-v="png" title="Secuencia de imágenes: cada cuadro como PNG, sin pérdida, en un .zip (pesa mucho más)">Secuencia PNG (.zip)</button>
       </div>
-      <button class="btn primary" id="video" data-for="hover turn reveal paint" title="MP4 4K en loop, recortado al modelo, con el fondo (MP4 no tiene transparencia)">Exportar video</button>
+      <button class="btn primary" id="video" data-for="hover turn reveal paint" title="MP4 2K en loop, recortado al modelo, con el fondo (MP4 no tiene transparencia)">Exportar video</button>
     </div>
   </main>
 
@@ -403,6 +403,10 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
             <div id="sl-gBlur"></div>
           </div>
           <div id="sl-gRows"></div>
+          <div class="row" id="gtrans-row" style="grid-template-columns:56px 1fr" title="Caracteres: cómo la esfera llena de color cubre los caracteres al alejarte. Núcleo: un disco que crece desde el medio. Opacidad: toda la esfera, cada vez más opaca. Desenfoque: crece de 0 a toda la esfera, de transparente y desenfocada a opaca y nítida">
+            <span>Transición</span>
+            <label class="swatch bg-pick"><select id="gTrans" aria-label="Transición"><option value="core">Núcleo</option><option value="fade">Opacidad</option><option value="blur">Desenfoque</option></select></label>
+          </div>
           <div id="sl-pMove"></div>
           <div id="sl-pSpeed"></div>
           <div id="sl-pTurb"></div>
@@ -505,7 +509,7 @@ const DEFAULTS = {
   count: 40000, size: 3, sizeMin: .6, sizeMax: 3, contrast: 1, threshold: 0, edge: .8, jitter: 1, seed: 1,
   anim: 'none', fps: 8, boil: .35, floatAmp: 6, floatSpeed: .4, floatScale: 1, hoverRadius: 140, hoverForce: 1,
   ttDur: 6, ttFps: '24', ttDir: '1', ttFixed: true, turn: false, vidFmt: 'mp4',
-  monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'e', gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'size', pSpread: .5, pFrom: 100, pTo: 260, gRows: 15, pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
+  monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'e', gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'size', pSpread: .5, pFrom: 100, pTo: 260, gRows: 15, gTrans: 'core', pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
   rlDepth: 0, rlCut: 0, pbType: 'auto', mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
   paintRate: 2500, paintDur: 1.4, paintRand: true, revDir: 'up', revSoft: .12, revOrg: .7, revScale: true, revHold: .25, ease: 'inOut', entDir: 'left', entSpread: .5, entStagger: .6, entInf: false, entStay: .6,
 };
@@ -1326,7 +1330,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   ctx.save();
   for (const [c, x, y, z, a] of fades) { ctx.globalAlpha = a; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, z / 2, 0, Math.PI * 2); ctx.fill(); }
   const pal = palNow(S), anim = S.pMove > 0 ? { t: prismT, move: S.pMove, speed: S.pSpeed, turb: S.pTurb } : null;
-  PrismSprite.style = S.pType === 'g' ? 'g' : 'e'; PrismSprite.glyphRows = S.gRows; PrismSprite.frame(); PrismSprite.seed = S.seed; PrismSprite.setGlass({ refraction: S.gRefr, depth: S.gDepth, dispersion: S.gDisp, light: S.gLight, blur: S.gBlur }); const ex = PrismSprite.extent(); // (B's drawing is larger: its glow)
+  PrismSprite.style = S.pType === 'g' ? 'g' : 'e'; PrismSprite.glyphRows = S.gRows; PrismSprite.glyphTrans = S.gTrans; PrismSprite.frame(); PrismSprite.seed = S.seed; PrismSprite.setGlass({ refraction: S.gRefr, depth: S.gDepth, dispersion: S.gDisp, light: S.gLight, blur: S.gBlur }); const ex = PrismSprite.extent(); // (B's drawing is larger: its glow)
   const vOf = p => Math.floor((p.pick ?? .5) * 997) % PrismSprite.VARIANTS;
   // moving: every drawing this frame needs, made at once (one sheet on the graphics card, copied out once)
   if (anim) PrismSprite.prepare(pal, anim, prisms.map(([c, , , z, , p, g]) => [prismColor(c), vOf(p), z * ex * dev, g]));
@@ -1337,6 +1341,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
       if (sx === undefined) ctx.drawImage(img, x - Z / 2, y - Z / 2, Z, Z); else ctx.drawImage(img, sx, sy, sz, sz, x - Z / 2, y - Z / 2, Z, Z);
     }
   }
+  PrismSprite.frameEnd(); // (the frame's budget for new drawings ends with it)
   ctx.restore();
 }
 // Bloom: the pixels glow. They are drawn on a layer of their own, which is shrunk by halves (each a softer copy) and
@@ -1569,7 +1574,7 @@ function sync(fast) {
   $('#relief-controls').hidden = preset !== 'relief' || modelName.includes('.');
   if (!['dot', 'e', 'g'].includes(S.pType)) S.pType = 'e'; // (the particles A–D are gone: a preset of then shows E)
   if ($('#pMode').value !== S.pMode) $('#pMode').value = S.pMode; { const h = S.pMode !== 'stagger'; if ($('#sl-pSpread').hidden !== h) $('#sl-pSpread').hidden = h; }
-  { const off = !prismOn(), ng = S.pType !== 'e'; if ($('#prism-rows').hidden !== off) $('#prism-rows').hidden = off; if ($('#glass-rows').hidden !== ng) $('#glass-rows').hidden = ng; if ($('#sl-pTurb').hidden !== ng) $('#sl-pTurb').hidden = ng; const nr = S.pType !== 'g'; if ($('#sl-gRows').hidden !== nr) $('#sl-gRows').hidden = nr; }
+  { const off = !prismOn(), ng = S.pType !== 'e'; if ($('#prism-rows').hidden !== off) $('#prism-rows').hidden = off; if ($('#glass-rows').hidden !== ng) $('#glass-rows').hidden = ng; if ($('#sl-pTurb').hidden !== ng) $('#sl-pTurb').hidden = ng; const nr = S.pType !== 'g'; if ($('#sl-gRows').hidden !== nr) $('#sl-gRows').hidden = nr; if ($('#gtrans-row').hidden !== nr) $('#gtrans-row').hidden = nr; if ($('#gTrans').value !== S.gTrans) $('#gTrans').value = S.gTrans; }
   { const lk = rotLocked(); for (const id of ['#sl-yaw', '#sl-pitch', '#turn']) if ($(id).hidden !== lk) $(id).hidden = lk; }
   $('#upload').hidden = preset === 'relief' && !modelName.includes('.'); // with Imagen: only Subir imagen
   if (preset && !modelName.includes('.') && presetSeed !== presetSig()) loadPreset();
@@ -2230,16 +2235,18 @@ $('#video').addEventListener('click', async () => {
         const t = viewTris(wrapDeg(S.yaw + +S.ttDir * 360 * i / N));
         for (let j = 0; j < t.length; j += 18) for (let v = 0; v < 9; v += 3) { const x = (t[j + v] - box.x0) * k, y = (t[j + v + 1] - box.y0) * k; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       }
+    } else if (isMotion()) { x0 = y0 = -1e9; x1 = y1 = 1e9; // (Reveal, Entrada: the pixels come from outside the model: the whole frame)
     } else {
-      if (S.anim === 'hover') sim = hoverSim();
-      for (let i = 0; i < N; i++) { const b = bounds(frameAt(i)); if (b) { x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1); } }
+      // the model's pixels at rest, and pad for how far the animation takes them (Flotar, Hover): every frame is worked
+      // out once, when it is filmed (it used to be worked out twice, a first time only to find this crop)
+      const b = bounds(pts); if (b) ({ x0, y0, x1, y1 } = b);
       if (S.anim === 'hover') sim = hoverSim();
     }
     const b0 = crop ? { x0: crop.x, y0: crop.y, x1: crop.x + crop.w, y1: crop.y + crop.h } : { x0: 0, y0: 0, x1: AW, y1: AH };
     const b = { x0: Math.max(b0.x0, x0 - pad), y0: Math.max(b0.y0, y0 - pad), x1: Math.min(b0.x1, x1 + pad), y1: Math.min(b0.y1, y1 + pad) };
-    // 4K: the crop drawn as large as fits 3840 × 2160 (or 2160 × 3840 when it stands up), every pixel redrawn at
+    // 2K: the crop drawn as large as fits 2560 × 1440 (or 1440 × 2560 when it stands up), every pixel redrawn at
     // that size so it stays sharp; even dimensions (H.264).
-    const bw = b.x1 - b.x0, bh = b.y1 - b.y0, [RL, RS] = gif ? [640, 640] : kfFilm ? { '4k': [3840, 2160], '2k': [2560, 1440], hd: [1920, 1080] }[$('#kf-res').value] : [3840, 2160], sc = Math.min(RL / Math.max(bw, bh), RS / Math.min(bw, bh)), W = Math.round((b.x1 - b.x0) * sc / 2) * 2, H = Math.round((b.y1 - b.y0) * sc / 2) * 2;
+    const bw = b.x1 - b.x0, bh = b.y1 - b.y0, [RL, RS] = gif ? [640, 640] : kfFilm ? ({ '2k': [2560, 1440], hd: [1920, 1080] }[$('#kf-res').value] || [2560, 1440]) : [2560, 1440], sc = Math.min(RL / Math.max(bw, bh), RS / Math.min(bw, bh)), W = Math.round((b.x1 - b.x0) * sc / 2) * 2, H = Math.round((b.y1 - b.y0) * sc / 2) * 2;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const ctx = c.getContext('2d');
     const paint = async i => {
@@ -2916,6 +2923,7 @@ PerceptaShared.init({ S, names: { one: 'ink', pal: 'pal', mono: 'mono', orig: 'o
 PerceptaHandoff.on('model-file', f => openFile(f));
 loadPreset();
 $('#pMode').addEventListener('change', e => { S.pMode = e.target.value; sync(); });
+$('#gTrans').addEventListener('change', e => { S.gTrans = e.target.value; sync(); });
 window.PERCEPTA_SLIDERS = SLIDERS; // for the panel (DialKit): the sliders with uneven stops
 sync();
 </script>

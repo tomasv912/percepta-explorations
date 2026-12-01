@@ -573,7 +573,7 @@ void main() {
   // stamped, scaled, where it goes; and a turning sphere is drawn again on the same canvas (gPool), not a new one.
   const GLYPHS = ['θ', 'λ', 'σ', 'μ', 'π', 'Δ', 'ε', 'φ', 'γ', '0', '1', '0', '1', '0', '1'], UNIQUE = [...new Set(GLYPHS)];
   const GLYPH_FONT = '"ABC Areal Mono", "JetBrains Mono", ui-monospace, monospace';
-  let glyphRows = 15;
+  let glyphRows = 15, glyphTrans = 'core';
   const glyphLayouts = new Map(), glyphSheets = new Map(), gPool = new Map();
   function glyphLayout(rows, seed, variant) {
     const k = rows + '|' + seed + '|' + variant; let L = glyphLayouts.get(k); if (L) return L;
@@ -602,6 +602,7 @@ void main() {
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, S, S);
     const tilt = .22 + rr() * .3, spin = rr() * 6.283 + t * .45 * (move > 0 ? .35 + move : 0), ct = Math.cos(tilt), st = Math.sin(tilt);
     const e = g * g * (3 - 2 * g), rows = glyphRows, L = glyphLayout(rows, seed, variant), big = R * 2.3 / rows;
+    const fadeG = glyphTrans === 'core' ? 1 - e : 1; // (only the growing disc makes the characters fade; the others cover them)
     if (e < 1) {
       const G = glyphSheet(m, big), cw = G.cellW, items = [];
       for (let q = 0; q < L.length; q += 4) {
@@ -612,11 +613,28 @@ void main() {
       items.sort((a, b) => a[0] - b[0]);
       for (const [Z, X, Y, gi] of items) {
         const k = (.45 + .55 * Math.max(0, Z)) * big / G.P, w = cw * k, sx = Math.max(.25, Math.sqrt(Math.max(0, 1 - X * X)));
-        x.globalAlpha = (.3 + .7 * Math.min(1, Math.max(0, (Z + .12) / 1.12))) * (1 - e);
+        x.globalAlpha = (.3 + .7 * Math.min(1, Math.max(0, (Z + .12) / 1.12))) * fadeG;
         x.drawImage(G.c, gi * cw, 0, cw, cw, c + X * R * .93 - w * sx / 2, c + Y * R * .93 - w / 2, w * sx, w);
       }
     }
-    if (e > 0) { x.globalAlpha = 1; x.fillStyle = m; x.beginPath(); x.arc(c, c, R * e, 0, Math.PI * 2); x.fill(); }
+    // the full sphere of the colour coming over the characters, as the particle goes back to its flat dot (e 1):
+    //  'core'  a disc in the middle growing to the whole sphere (and the characters fading)
+    //  'fade'  the whole sphere at once, more and more opaque (the characters stay under it)
+    //  'blur'  growing from nothing to the whole sphere, from transparent and out of focus to opaque and sharp
+    if (e > 0) {
+      x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = m;
+      if (glyphTrans === 'fade') { x.globalAlpha = e; x.beginPath(); x.arc(c, c, R, 0, Math.PI * 2); x.fill(); }
+      else if (glyphTrans === 'blur') {
+        const r = R * e, soft = (1 - e) * R * .45; x.globalAlpha = e;
+        if (soft < .5) { x.beginPath(); x.arc(c, c, r, 0, Math.PI * 2); x.fill(); }
+        else {
+          // out of focus: the disc's edge spread over soft on each side (its blur), never past the sphere
+          const n = parseInt(m.slice(1), 16), rgb = `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`, r0 = Math.max(0, r - soft), r1 = Math.min(R, r + soft);
+          const gr = x.createRadialGradient(c, c, r0, c, c, r1); gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+          x.fillStyle = gr; x.beginPath(); x.arc(c, c, r1, 0, Math.PI * 2); x.fill();
+        }
+      } else { x.globalAlpha = 1; x.beginPath(); x.arc(c, c, R * e, 0, Math.PI * 2); x.fill(); }
+    }
     return out;
   }
   // once the font is in, the characters are drawn again with it (onFont: the page draws again)
@@ -646,9 +664,11 @@ void main() {
     get VARIANTS() { return this.style === 'e' ? 16 : 6; },
     // a frame starts (the page calls it before drawing the prisms): pending tells, after, whether some drawings were
     // left for the next frame
-    frame() { this._t0 = performance.now(); this.pending = false; }, _t0: 0, pending: false,
+    frame() { this._t0 = performance.now(); this.pending = false; }, frameEnd() { this._t0 = 0; }, _t0: 0, pending: false,
     // Caracteres: how many parallels (lines of characters) a sphere has
     get glyphRows() { return glyphRows; }, set glyphRows(v) { glyphRows = Math.max(3, Math.min(60, Math.round(v) || 15)); },
+    // Caracteres: how the full sphere comes over the characters ('core', 'fade', 'blur'; see buildGlyphs)
+    get glyphTrans() { return glyphTrans; }, set glyphTrans(v) { glyphTrans = ['core', 'fade', 'blur'].includes(v) ? v : 'core'; },
     // the nucleus's growth in steps (a drawing per step): fine enough that zooming through it reads as continuous
     G_STEPS: 24,
     eGlass: E_GLASS, // (E's glass bend, fitted to Figma: see E_GLASS)
@@ -671,12 +691,12 @@ void main() {
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px, g)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
       const gq = Math.round(g * this.G_STEPS) / this.G_STEPS;
-      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, kb = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|', tail = st === 'g' ? '|' + glyphRows : '', k = kb + gq + tail;
+      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, kb = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|', tail = st === 'g' ? '|' + glyphRows + glyphTrans : '', k = kb + gq + tail;
       let s = cache.get(k);
       if (!s) {
         // (a frame makes new drawings for BUDGET ms at most; past it, the nearest step already drawn stands in, and
         // the page draws again to go on: zooming through the change keeps its pace instead of stopping for them all)
-        if (performance.now() - this._t0 > BUDGET) {
+        if (this._t0 && performance.now() - this._t0 > BUDGET) {
           for (let d = 1; d <= this.G_STEPS && !s; d++) for (const sg of [-1, 1]) { const q2 = Math.round((gq + sg * d / this.G_STEPS) * this.G_STEPS) / this.G_STEPS; if (q2 < 0 || q2 > 1) continue; const f = cache.get(kb + q2 + tail); if (f) { s = f; break; } }
           if (s) { this.pending = true; return s; }
         }
@@ -707,7 +727,7 @@ void main() {
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = Math.round(g * this.G_STEPS) / this.G_STEPS;
       if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
-      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows : ''), res, cols, st, sd, tq, gq };
+      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows + glyphTrans : ''), res, cols, st, sd, tq, gq };
     },
     // Before drawing the moving prisms of a frame: all the drawings it needs, made at once on one atlas (one sheet on
     // the graphics card, copied out once), instead of each on a canvas of its own, copied out one by one.

@@ -73,7 +73,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - **Morph** (Forma): los píxeles se reutilizan (pares por transporte óptimo); Giro (180° por defecto, sigue la curva
   del tramo y nada más), Dispersión y Ruido. Para mantener una forma quieta: dos keyframes iguales con curva Constante.
 - Se pega a los keyframes puestos; con Shift, a las marcas de la regla. Selección por caja para mover o borrar varios.
-- Videos 4K / 2K / Full HD, MP4 / GIF / PNG; la exportación sigue la timeline.
+- Videos 2K / Full HD (**sin 4K**, se sacó a pedido), MP4 / GIF / PNG; la exportación sigue la timeline. Cada cuadro
+  se calcula una sola vez (el recorte de las animaciones en loop sale de los píxeles en reposo más su margen, no de un
+  recorrido previo de todos los cuadros); las animaciones en loop salen en 2K.
 - **Previsualización** (al lado de Duración, como en After Effects): Alta, Mitad, Un tercio, Un cuarto. Baja la
   resolución del viewport mientras la timeline está abierta (píxeles cuadrados) y también la del mapa de profundidad
   interno del modelo (`zRes`, lo que más pesa por cuadro); en baja, los puntos se dibujan cuadrados. No cambia la
@@ -100,7 +102,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   JetBrains Mono). Cada carácter sigue a un punto de la esfera (no es una textura proyectada); la posición de cada uno se
   calcula una vez, cada carácter se dibuja una vez en una hoja y se estampa, y el lienzo se reutiliza al girar;
   del color de la partícula, que gira con Movimiento; los de adelante más grandes y brillantes, hacia el borde más
-  angostos, la mitad de atrás oculta. Su núcleo es un disco del color que crece hasta ser el punto plano.
+  angostos, la mitad de atrás oculta. **Transición** (solo Caracteres): **Núcleo** (un disco del color crece desde el
+  medio hasta ser el punto plano), **Opacidad** (toda la esfera se llena de color por opacidad) o **Desenfoque** (la
+  esfera de color crece de 0 a 100 %, de transparente y desenfocada a opaca y nítida).
 - Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) y la transición por tiempo (Duración).
 - **Performance:** con movimiento, los prismas de Círculos de cada cuadro se dibujan juntos en una sola hoja
   (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven (con 2 px vacíos entre uno y otro: sin eso, un resto de la hoja
