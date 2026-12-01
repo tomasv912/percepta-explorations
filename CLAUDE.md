@@ -131,6 +131,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - **Transition** (transiciones de una foto a sus píxeles, con plantillas de barrido, radial, por luz, etc.): se hizo y
   se borró a pedido porque no funcionó. No volver a ofrecerlo igual.
 - **Separaciones** (cuatricromía con cuatro tintas de la marca, en trama de semitono): se hizo y se borró a pedido.
+- En Transiciones: juntar Orden y Cuadrado en un tramo "Grilla" (los puntos llegando ya cuadrados), bordes de PNG en el
+  color del fondo y "Comer bordes": se probó y se volvió a los cuatro tramos, a pedido ("no funciona bien").
 
 ## Presets
 
