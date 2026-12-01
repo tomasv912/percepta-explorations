@@ -79,6 +79,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   diales. Para sumar un parámetro: agregá el control nativo (slider en `SLIDERS`, `.seg`, `<select>`, botón) y aparece.
   Rótulos largos: acortalos en el mapa `SHORT` de `toolbar.js`. Solo el dial que se mueve llega a la herramienta.
 - Lo que se saca de la interfaz pero el código sigue leyendo va envuelto en `.gone` (queda en su valor fijo).
+- **Escala** (slider) hasta ×12.
 - **La cámara es independiente:** cambiar un parámetro nunca reencuadra ni hace zoom out; solo otro modelo se reencuadra.
 - **Zoom con la rueda sin flicker:** mientras gira, los puntos que hay se escalan como una imagen (no se vuelven a
   sortear en cada paso); al detenerse (200 ms) entra el set nuevo con un fundido punto por punto (`zoomFrom`, `dissolving`).
@@ -124,7 +125,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   calcula una vez, cada carácter se dibuja una vez en una hoja y se estampa, y el lienzo se reutiliza al girar;
   del color de la partícula, que gira con Movimiento; todos igual de brillantes (sin fundido por profundidad), los de
   adelante más grandes, hacia el borde más angostos; se ven un poco más allá del borde (los anillos dan algo de la vuelta,
-  `BACK`), no toda la mitad de atrás. **Transición** (solo Caracteres): **Núcleo** (un disco del color crece desde el
+  `BACK`), no toda la mitad de atrás; los que dan la vuelta entran y salen con un fundido corto (sin flicker). **Transición** (solo Caracteres): **Núcleo** (un disco del color crece desde el
   medio hasta ser el punto plano), **Opacidad** (toda la esfera se llena de color por opacidad) o **Desenfoque** (por
   defecto: la esfera de color crece de 0 a 100 %, de transparente y desenfocada a opaca y nítida, con ease in / out).
   La esfera de caracteres se dibuja una vez y la de color se pinta encima en cada cuadro (`glyphOverlay`), sin escalones.

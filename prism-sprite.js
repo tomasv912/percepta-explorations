@@ -616,7 +616,10 @@ void main() {
       items.sort((a, b) => a[0] - b[0]);
       for (const [Z, X, Y, gi] of items) {
         const k = (.45 + .55 * Math.max(0, Z)) * big / G.P, w = cw * k, sx = Math.max(.25, Math.sqrt(Math.max(0, 1 - X * X)));
-        x.globalAlpha = fadeG; // (no fading with depth: every character as bright as the next)
+        // as bright as the next, all of them, but the ones coming round the back (or going) fade in over the last stretch
+        // before the cut instead of popping in: no flicker of small characters at the edge
+        const u = Math.min(1, Math.max(0, (Z - BACK) / .3));
+        x.globalAlpha = fadeG * u * u * (3 - 2 * u);
         x.drawImage(G.c, gi * cw, 0, cw, cw, c + X * R * .93 - w * sx / 2, c + Y * R * .93 - w / 2, w * sx, w);
       }
     }
