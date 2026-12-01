@@ -26,8 +26,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - `pixel-image/index.html` — oculto: lee las fotos y calcula su profundidad (Depth Anything V2 en el navegador, WebGPU
   si hay; la profundidad se guarda en IndexedDB; la de la imagen por defecto viene en `default-depth.png`).
 - `prism/` — solo redirige a Pixel: **Prism ya no es una herramienta aparte**, es la **Partícula** de Pixel (ver Prism).
-- `toolbar.js` — compartido: barra de arriba (Percepta · Pixel), paletas, panel DialKit, presets
-  compartidos entre mitades, etc. Para sumar una exploración a la barra: `EXPLORATIONS` en `toolbar.js`.
+- `toolbar.js` — compartido: paletas, toggle claro / oscuro, panel DialKit, presets compartidos entre mitades, etc.
+  **Sin barra de arriba ni Home**: Pixel es la única herramienta (se sacaron a pedido). `photo-preset/` sigue, sin
+  enlaces: se abre por su dirección.
 - `stipple3d.js` (render 3D a puntos), `prism-sprite.js`, `video-source.js`, `gif-media.js`, `vendor/` (DialKit,
   mp4-muxer, omggif), `presets.json` + `scripts/dev.mjs` (presets compartidos).
 

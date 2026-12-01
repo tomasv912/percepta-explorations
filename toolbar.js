@@ -1,58 +1,14 @@
-// Shared top bar. Each exploration lives in its own folder with an index.html;
-// add it to the list below and it shows up on every page (and on Home, as D1); general tools (GENERAL) are on
-// Home only. The Percepta mark links to Home.
+// Shared by the tools: palettes, the light / dark toggle, the DialKit panel, shared presets. (There was a top bar and
+// a Home listing the explorations; with Pixel the one tool left, both are gone.)
 (() => {
-  // Pixel is one tool with two ways of working, chosen by what goes in: an image (or Olas, Refracción, Flor) at the
-  // pixel-image/, a 3D model at pixel-model/, both held by the page at the root. All the same tab.
-  const EXPLORATIONS = [
-    // (Prism is in Pixel now: its Partícula; prism/ only sends old links there)
-    { name: 'Pixel', path: '', also: ['pixel-model/', 'pixel-image/', 'prism/'] },
-  ];
-  // Tools that belong to no direction: only on Home, not in the bar.
-  const GENERAL = [{ name: 'Photo Preset', path: 'photo-preset/' }];
-
   const script = document.currentScript;
   const root = new URL('./', script.src);
-  const isFile = location.protocol === 'file:';
-  const norm = p => p.replace(/index\.html$/, '').replace(/\/?$/, '/');
-  const here = norm(location.pathname);
-
+  const here = location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/'); // (the page: each remembers its folded sections)
   const style = document.createElement('style');
-  style.textContent = `
-.toolbar { flex: none; display: flex; align-items: center; gap: 16px; height: 44px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); min-width: 0; }
-.toolbar .tb-brand { font-weight: 600; font-size: 13px; color: var(--text); white-space: nowrap; text-decoration: none; }
-.toolbar .tb-brand:hover { opacity: .7; }
-.toolbar a.tb-brand { padding: 0; height: auto; background: none; box-shadow: none; font: 600 13px var(--font); color: var(--text); }
-.toolbar .tb-tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.toolbar .tb-tabs::-webkit-scrollbar { display: none; }
-.toolbar a { flex: none; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 8px; color: var(--text-2); text-decoration: none; font: 500 12px var(--font); white-space: nowrap; }
-.toolbar a:hover { background: var(--fill); color: var(--text); }
-.toolbar a[aria-current="page"] { background: var(--fill); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
-.toolbar a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.toolbar .tb-crumb { flex: none; display: inline-flex; align-items: center; height: 28px; padding: 0 4px; color: var(--text-3); font: 500 12px var(--font); white-space: nowrap; }
-`;
   document.head.appendChild(style);
-
-  const nav = document.createElement('nav');
-  nav.className = 'toolbar';
-  nav.setAttribute('aria-label', 'Exploraciones');
-  const link = path => new URL(path, root).href + (isFile ? 'index.html' : '');
-  const isHere = path => norm(new URL(path, root).pathname) === here;
-  // A group (an entry with children) is the current tab on its own page and on each of its children's pages,
-  // where the child's name follows as a breadcrumb.
-  let crumb = '';
-  const links = EXPLORATIONS.map(e => {
-    const child = (e.children || []).find(c => isHere(c.path));
-    if (child) crumb = `<span class="tb-crumb">/ ${child.name}</span>`;
-    const current = isHere(e.path) || child || (e.also || []).some(isHere) ? ' aria-current="page"' : '';
-    return `<a href="${link(e.path)}"${current}>${e.name}</a>`;
-  }).join('');
-  nav.innerHTML = `<a class="tb-brand" href="${link('home/')}"${isHere('home/') ? ' aria-current="page"' : ''}>Percepta</a><div class="tb-tabs">${links}${crumb}</div>`;
-  // Inside Pixel (one half of it, in its frame) the page holding both has the bar
+  // Inside Pixel (one half of it, in its frame) the page holding both is the one shown
   window.PERCEPTA_EMBED = window !== window.top && !!window.parent.PixelShell;
-  // the bar on top of a page of its own (not inside Pixel or Prism's frames, nor a hidden helper frame)
-  if (window === window.top) script.replaceWith(nav); else script.remove();
-  window.PERCEPTA_EXPLORATIONS = EXPLORATIONS; window.PERCEPTA_GENERAL = GENERAL;
+  script.remove();
 
   // The palette every tool with colour uses (more can be listed to offer a choice). White and black stay as they are (#FAFAFA, #111111): they are the two
   // backgrounds, and the ink; a palette only swaps the colours. palettePicker(host, get, set) fills host with one
