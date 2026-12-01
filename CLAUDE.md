@@ -137,8 +137,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   La esfera de caracteres se dibuja una vez y la de color se pinta encima en cada cuadro (`glyphOverlay`), sin escalones.
 - **Imágenes** (`buildPhotoE`): el mismo prisma de vidrio que los Orbs (mismo `FS_E2`, mismos ajustes de Vidrio), con una
   de las 7 fotos de `particles/` (foto-1…7.jpg) adentro en vez de los círculos; la variante elige la foto. La transición
-  (**Transición**, solo Imágenes, `S.iTrans`): **Bordes** (por defecto: un trazo del color en el borde que engrosa hacia
-  adentro hasta llenarla, con el borde de adentro desenfocado) o **Centro** (el Desenfoque de Caracteres: un disco que
+  (**Transición**, solo Imágenes, `S.iTrans`): **Bordes** (por defecto: un trazo del color que engrosa hacia adentro hasta
+  llenarla, 100 % opaco desde la mitad; su borde de adentro ondula, distinto en cada partícula, `uWb`, porque un anillo
+  perfecto en una lente redonda sigue siendo un anillo y no se notaba la refracción; nace a ~0,65 del radio, lo más
+  afuera que el vidrio muestra; el vidrio queda casi entero hasta que se cierra) o **Centro** (el Desenfoque de Caracteres: un disco que
   crece desde el medio, desenfocado, con la curva suave). Las dos van **detrás del
   vidrio**: el shader del vidrio (`pic` en `FS_E2`, `uBl`) lo pone sobre la foto, así que la lente lo curva, lo espeja
   cerca del borde y le separa los colores, mientras el vidrio se desvanece. La foto sube a la placa una vez por tamaño
