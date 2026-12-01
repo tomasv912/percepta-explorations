@@ -137,9 +137,11 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   La esfera de caracteres se dibuja una vez y la de color se pinta encima en cada cuadro (`glyphOverlay`), sin escalones.
 - **Imágenes** (`buildPhotoE`): el mismo prisma de vidrio que los Orbs (mismo `FS_E2`, mismos ajustes de Vidrio), con una
   de las 7 fotos de `particles/` (foto-1…7.jpg) adentro en vez de los círculos; la variante elige la foto. La transición
-  es el **Desenfoque de Caracteres**, dibujado igual: la foto en su vidrio se dibuja una vez y la esfera de color, que
-  crece desenfocada con la curva suave, se pinta encima en cada cuadro (`glyphOverlay`). Con los pasos de los Orbs
-  (`G_STEPS`, un dibujo WebGL por paso) se veía trabada. No gira.
+  es el Desenfoque de Caracteres (un disco del color que crece desenfocado, con la curva suave) pero **detrás del
+  vidrio**: el shader del vidrio (`pic` en `FS_E2`, `uBl`) lo pone sobre la foto, así que la lente lo curva, lo espeja
+  cerca del borde y le separa los colores, mientras el vidrio se desvanece. La foto sube a la placa una vez por tamaño
+  (`photoTex`); las partículas en transición se dibujan en cada cuadro, todas juntas en una hoja (`preparePhotos`), con
+  512 pasos (sin saltos: con los 24 pasos cacheados de los Orbs se veía trabada). No gira.
 - Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) y la transición por tiempo (Duración).
 - **Performance:** con movimiento, los prismas de Orbs de cada cuadro se dibujan juntos en una sola hoja
   (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven (con 2 px vacíos entre uno y otro: sin eso, un resto de la hoja

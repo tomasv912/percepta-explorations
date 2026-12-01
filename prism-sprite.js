@@ -43,6 +43,7 @@
   }
   const SIZE = 256, cache = new Map();
   let liveKey = '', live = new Map(); // moving prisms: their drawings by time step
+  let pLive = new Map(); const pSheets = []; // Imágenes part way through its change: this frame's drawings, on sheets of their own
   const BUDGET = 12; // ms of new drawings a frame (see get)
   const LIVE_RES = [96, 128, 160, 192, 256, 320, 384, 448, 512, 640, 768];
   const ATLAS = 2048, atlases = []; let atlasUsed = 0; // (the sheets the moving prisms of a moment are drawn on)
@@ -408,7 +409,19 @@ void main() {
 }`;
   // the glass over them
   const FS_E2 = FS_E_HEAD + `
-vec4 pic(vec2 s) { return texture2D(uTex, vec2(s.x, -s.y) / uScale * .5 + .5); }
+uniform vec4 uBl; uniform vec3 uBC;
+// what the glass sees: the picture, and (Imágenes, part way to its flat dot) the blurred disc of the particle's colour
+// over it, behind the glass too, so the glass bends it as it bends the photo. uBl: its radius, how soft its edge, how
+// opaque, and whether there is one (radius 1 = the rim)
+vec4 pic(vec2 s) {
+  vec4 c = texture2D(uTex, vec2(s.x, -s.y) / uScale * .5 + .5);
+  if (uBl.w > 0.) {
+    float d = length(s), r0 = max(0., uBl.x - uBl.y), r1 = min(1.02, uBl.x + uBl.y);
+    float a = r1 - r0 < 1e-3 ? step(d, uBl.x) : 1. - smoothstep(0., 1., clamp((d - r0) / (r1 - r0), 0., 1.));
+    a *= uBl.z; c = vec4(uBC * a, a) + c * (1. - a);
+  }
+  return c;
+}
 void main() {
   vec2 uv = ((gl_FragCoord.xy - uOff) / uRes) * 2. - 1.; uv.y = -uv.y; uv *= uScale;
   float r = length(uv), aa = 2. * uScale / uRes.x;
@@ -449,7 +462,7 @@ void main() {
       loc = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uC', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uStyle', 'uWarm']) loc[n] = gl.getUniformLocation(prog, n);
       locE = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uG', 'uS', 'uSR', 'uM', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uRP', 'uGl', 'uAl']) locE[n] = gl.getUniformLocation(progE, n);
       locE1 = {}; for (const n of ['uRes', 'uScale', 'uN', 'uB', 'uG', 'uS', 'uSR', 'uM', 'uBlur', 'uGl', 'uAl']) locE1[n] = gl.getUniformLocation(progE1, n);
-      locE.uTex = gl.getUniformLocation(progE, 'uTex');
+      locE.uTex = gl.getUniformLocation(progE, 'uTex'); locE.uBl = gl.getUniformLocation(progE, 'uBl'); locE.uBC = gl.getUniformLocation(progE, 'uBC');
       return true;
     } catch (e) { console.warn('Prism: sin WebGL, vidrio aproximado', e); gl = null; glFailed = true; return false; }
   }
@@ -505,7 +518,7 @@ void main() {
     // pass 2: the glass, reading that picture, into the drawing (or its cell of the sheet)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     begin(progE, locE, S); const L2 = locE;
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, eFbo.t); gl.uniform1i(L2.uTex, 0); gl.uniform1f(L2.uGl, 1 - e);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, eFbo.t); gl.uniform1i(L2.uTex, 0); gl.uniform1f(L2.uGl, 1 - e); gl.uniform4f(L2.uBl, 0, 0, 0, 0);
     gl.uniform2f(L2.uRes, S, S); gl.uniform1f(L2.uScale, (S / 2) / R);
     gl.uniform1f(L2.uRefr, GLASS.refraction * E_GLASS.k); gl.uniform1f(L2.uRP, E_GLASS.p); gl.uniform1f(L2.uDepth, GLASS.depth); gl.uniform1f(L2.uDisp, GLASS.dispersion);
     gl.uniform1f(L2.uLight, GLASS.light); gl.uniform1f(L2.uSplay, GLASS.splay); gl.uniform1f(L2.uAng, GLASS.lightAngle);
@@ -646,34 +659,39 @@ void main() {
   // once the font is in, the characters are drawn again with it (onFont: the page draws again)
   if (document.fonts) document.fonts.load(`48px ${GLYPH_FONT}`).then(() => { glyphSheets.clear(); for (const k of [...cache.keys()]) if (k.startsWith('g|')) cache.delete(k); window.PrismSprite?.onFont?.(); }).catch(() => {});
   // Imágenes: each particle a photo (particles/: the brand's pictures), cut to the particle's circle, filling it (the
-  // middle of the picture, as much as fits); inside the orbs' glass (buildPhotoE), drawn once; the change to the flat dot is Caracteres's Desenfoque, painted
-  // over it every frame (glyphOverlay), so it runs as smooth as the zoom. Which photo: by the
+  // middle of the picture, as much as fits); inside the orbs' glass (buildPhotoE); the change to the flat dot behind the glass (see buildPhotoE). Which photo: by the
   // particle's variant. Until they are in, the particle stays its flat colour.
   const PHOTOS = [], photosReady = [];
   function loadPhotos(base) {
     if (PHOTOS.length) return;
     for (let i = 1; i <= 7; i++) { const im = new Image(); im.src = base + 'foto-' + i + '.jpg'; PHOTOS.push(im); photosReady.push(im.decode().then(() => true, () => false)); }
-    Promise.all(photosReady).then(() => { for (const k of [...cache.keys()]) if (k.startsWith('i|')) cache.delete(k); window.PrismSprite?.onFont?.(); });
+    Promise.all(photosReady).then(() => { for (const k of [...cache.keys()]) if (k.startsWith('i|')) cache.delete(k); pLive = new Map(); window.PrismSprite?.onFont?.(); });
   }
-  // Imágenes, as the orbs: the photo cut to the circle where the orbs' circles are (the first pass, drawn here on a 2D
-  // canvas and taken as the texture), and the same glass over it (FS_E2). The change too: a nucleus of the particle's
-  // colour grows from the middle to fill the prism (g 1: the flat dot), while the photo and the glass fade.
-  let pTex = null;
-  function buildPhotoE(m, variant, S, g) {
-    const e = g * g * (3 - 2 * g), R = S / 2 - 3 * S / SIZE, c = S / 2, src = canvas(S), x = src.getContext('2d');
-    x.save(); x.beginPath(); x.arc(c, c, R, 0, Math.PI * 2); x.clip();
-    x.globalAlpha = 1 - e; x.drawImage(buildPhoto(m, variant, S), 0, 0); x.globalAlpha = 1;
-    if (e > 0) { x.fillStyle = m; x.beginPath(); x.arc(c, c, R * 1.08 * e, 0, Math.PI * 2); x.fill(); }
-    x.restore();
-    if (!pTex) { pTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, pTex); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); }
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pTex);
-    // (the texture as the first pass leaves it: bottom row first, colours premultiplied)
+  // Imágenes, as the orbs: the photo cut to the circle where the orbs' circles are (the picture the glass reads,
+  // uploaded once for each photo and size, pTex), and the same glass over it (FS_E2). The change to the flat dot is
+  // Caracteres's Desenfoque, but behind the glass: a disc of the particle's colour grows from the middle, blurred and
+  // clearing as it lands (the same curve), and the glass bends it, mirrors it near the rim and splits its colours,
+  // while the glass itself fades. g 1: the flat dot.
+  const pTexs = new Map();
+  function photoTex(m, variant, S) {
+    const k = variant + '|' + S + '|' + (PHOTOS[variant % Math.max(1, PHOTOS.length)]?.naturalWidth ? 'p' : m);
+    let t = pTexs.get(k); if (t) return t;
+    if (pTexs.size > 80) { for (const v of pTexs.values()) gl.deleteTexture(v); pTexs.clear(); }
+    t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+    // (as the first pass of the orbs leaves its picture: bottom row first, colours premultiplied)
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, buildPhoto(m, variant, S));
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    pTexs.set(k, t); return t;
+  }
+  function buildPhotoE(m, variant, S, g) {
+    const e = g * g * (3 - 2 * g), R = S / 2 - 3 * S / SIZE, tex = photoTex(m, variant, S);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     begin(progE, locE, S); const L2 = locE;
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pTex); gl.uniform1i(L2.uTex, 0); gl.uniform1f(L2.uGl, 1 - e);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(L2.uTex, 0); gl.uniform1f(L2.uGl, 1 - e);
+    // the disc as Caracteres's Desenfoque draws it: radius e, its edge soft by (1 - e)^1.5 · 0.55, as opaque as e
+    gl.uniform4f(L2.uBl, e, Math.pow(1 - e, 1.5) * .55, e, g > 0 ? 1 : 0); gl.uniform3fv(L2.uBC, new Float32Array(rgb01(m)));
     gl.uniform2f(L2.uRes, S, S); gl.uniform1f(L2.uScale, (S / 2) / R);
     gl.uniform1f(L2.uRefr, GLASS.refraction * E_GLASS.k); gl.uniform1f(L2.uRP, E_GLASS.p); gl.uniform1f(L2.uDepth, GLASS.depth); gl.uniform1f(L2.uDisp, GLASS.dispersion);
     gl.uniform1f(L2.uLight, GLASS.light); gl.uniform1f(L2.uSplay, GLASS.splay); gl.uniform1f(L2.uAng, GLASS.lightAngle);
@@ -725,8 +743,7 @@ void main() {
     // glyphAlpha(g), and the sphere of colour is painted over it here, on the page, every frame: no steps, so the change
     // runs as smooth as the zoom. r: the sphere's radius on the page; the same three ways as in buildGlyphs.
     glyphAlpha(g) { const e = g * g * (3 - 2 * g); return this._trans() === 'core' ? 1 - e : 1; },
-    // (Imágenes changes as Caracteres's Desenfoque: drawn the same way, its photo once and the colour over it every frame)
-    _trans() { return this.style === 'i' ? 'blur' : glyphTrans; },
+    _trans() { return glyphTrans; },
     glyphOverlay(ctx, m, g, x, y, r) {
       if (!(g > 0)) return;
       const glyphTrans = this._trans();
@@ -792,6 +809,11 @@ void main() {
     // Moving: the prism drawn again for this moment (30 steps a second, the prisms in use only), never a blend of two
     // drawings (a blend of two semi-transparent glasses is dimmer than either: the prisms pulsed with it).
     frames(main, palette, variant = 0, anim = null, px = 0, g = 0) {
+      if (this.style === 'i' && g > 0 && glInit()) { // part way through the change: drawn for this frame (preparePhotos)
+        const q = this._photo(main, variant, px, g); let s = pLive.get(q.k);
+        if (!s) { s = [buildPhotoE(q.m, variant, q.res, q.gq), 1]; pLive.set(q.k, s); }
+        return [s];
+      }
       if (!anim || !(anim.move > 0) || this.style === 'i') return [[this.get(main, palette, variant, null, px, g), 1]]; // (a photo doesn't move)
       const q = this._live(main, palette, variant, anim, px, g);
       let s = live.get(q.k);
@@ -816,6 +838,41 @@ void main() {
     // Before drawing the moving prisms of a frame: all the drawings it needs, made at once on one atlas (one sheet on
     // the graphics card, copied out once), instead of each on a canvas of its own, copied out one by one.
     // reqs: [[main, variant, px, g], …]  (Caracteres is drawn on a 2D canvas, each on its own: no sheet)
+    // Imágenes in its change: the drawing's size (as big as it shows) and its step (fine: 512 across the change, so it
+    // reads as continuous), and its key
+    _photo(main, variant, px, g) {
+      const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1], m = main.toLowerCase(), gq = Math.round(g * 512) / 512;
+      return { k: m + '|' + variant + '|' + res + '|' + gq, m, res, gq };
+    },
+    // Before drawing a frame of Imágenes: the drawings of the prisms part way through their change, made at once on
+    // sheets (each its own square, 2 px apart), copied out once a sheet. Every frame anew: they change with the zoom.
+    preparePhotos(reqs) {
+      pLive = new Map();
+      if (this.style !== 'i' || !glInit()) return;
+      const want = new Map();
+      for (const [main, variant, px, g] of reqs) { if (!(g > 0)) continue; const q = this._photo(main, variant, px, g); if (!want.has(q.k)) want.set(q.k, [q, variant]); }
+      if (!want.size) return;
+      const GAP = 2, list = [...want.values()].sort((a, b) => b[0].res - a[0].res);
+      let used = 0;
+      while (list.length) {
+        const put = []; let x = 0, y = 0, shelf = 0, w = 0;
+        for (let i = 0; i < list.length;) {
+          const r = list[i][0].res; if (x + r > ATLAS) { x = 0; y += shelf + GAP; shelf = 0; }
+          if (y + r > ATLAS) break;
+          put.push([list[i], x, y]); x += r + GAP; shelf = Math.max(shelf, r); w = Math.max(w, x); list.splice(i, 1);
+        }
+        if (!put.length) break;
+        const h = y + shelf;
+        if (glCv.width < w || glCv.height < h) { glCv.width = Math.max(glCv.width, w); glCv.height = Math.max(glCv.height, h); }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, glCv.width, glCv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        for (const [[q, variant], px0, py0] of put) { cell = [px0, glCv.height - py0 - q.res]; buildPhotoE(q.m, variant, q.res, q.gq); }
+        cell = null;
+        const sheet = pSheets[used] || (pSheets[used] = canvas(2)); used++;
+        if (sheet.width < w || sheet.height < h) { sheet.width = Math.max(sheet.width, w); sheet.height = Math.max(sheet.height, h); }
+        const sx = sheet.getContext('2d'); sx.clearRect(0, 0, sheet.width, sheet.height); sx.drawImage(glCv, 0, 0, w, h, 0, 0, w, h);
+        for (const [[q], px0, py0] of put) pLive.set(q.k, [sheet, 1, px0, py0, q.res]);
+      }
+    },
     prepare(palette, anim, reqs) {
       if (!anim || !(anim.move > 0) || this.style === 'g' || this.style === 'i' || !glInit()) return;
       const want = new Map();
