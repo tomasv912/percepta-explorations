@@ -386,7 +386,7 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
 
       <section id="prism-sec">
         <h2>Partícula</h2>
-        <div class="seg" data-key="pType" aria-label="Partícula" title="Cómo se ve cada píxel de cerca. Plano: siempre un punto de color. Círculos: un prisma con círculos (los diseños de Figma, en una composición nueva cada vez). Caracteres: una esfera de letras griegas y 0 / 1 que gira. Imágenes: cada píxel, de cerca, es una foto"><button data-v="dot">Plano</button><button data-v="e">Círculos</button><button data-v="g">Caracteres</button><button data-v="i">Imágenes</button></div>
+        <div class="seg" data-key="pType" aria-label="Partícula" title="Cómo se ve cada píxel de cerca. Plano: siempre un punto de color. Orbs: un prisma de vidrio con círculos (los diseños de Figma, en una composición nueva cada vez). Caracteres: una esfera de letras griegas y 0 / 1 que gira. Imágenes: el mismo prisma de vidrio, con una foto adentro"><button data-v="dot">Plano</button><button data-v="e">Orbs</button><button data-v="g">Caracteres</button><button data-v="i">Imágenes</button></div>
         <div id="prism-rows">
           <div class="row" style="grid-template-columns:56px 1fr" title="Cuándo cambia cada una: según su propio tamaño (las más grandes primero), todas a la vez según el zoom, o todas a la vez pero cada una un poco antes o después">
             <span>Cambio</span>
@@ -1282,7 +1282,7 @@ function dofK(p) {
   return DOF_FAR + (1 - DOF_FAR) * t;
 }
 const sizeOf = p => S.size * lens() * dofK(p);
-// Partícula (E · Círculos, Caracteres; Plano: never): a particle big enough on screen becomes a prism (prism-sprite.js).
+// Partícula (E · Orbs, Caracteres, Imágenes; Plano: never): a particle big enough on screen becomes a prism (prism-sprite.js).
 // The change follows the zoom, continuously: at Prisma desde (in screen pixels: twice as many device pixels on a 2×
 // screen) the prism's nucleus fills it with the particle's colour, so it is still the flat dot; zooming in to Prisma
 // completo the nucleus draws back to its place and the rest of the prism comes in round it. Zooming out, the other way.
@@ -1352,7 +1352,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   if (anim) PrismSprite.prepare(pal, anim, prisms.map(([c, , , z, , p, g]) => [prismColor(c), vOf(p), z * ex * dev, g]));
   for (const [c, x, y, z, a, p, g] of prisms) {
     const Z = z * ex;
-    const glyph = PrismSprite.style === 'g' || PrismSprite.style === 'i'; // (Caracteres, Imágenes: the colour's sphere over them)
+    const glyph = PrismSprite.style === 'g'; // (Caracteres: the colour's sphere over them)
     for (const [img, iw, sx, sy, sz] of PrismSprite.frames(prismColor(c), pal, vOf(p), anim, Z * dev, g)) {
       ctx.globalAlpha = a * iw * (glyph ? PrismSprite.glyphAlpha(g) : 1);
       if (sx === undefined) ctx.drawImage(img, x - Z / 2, y - Z / 2, Z, Z); else ctx.drawImage(img, sx, sy, sz, sz, x - Z / 2, y - Z / 2, Z, Z);
@@ -1593,7 +1593,7 @@ function sync(fast) {
   $('#relief-controls').hidden = preset !== 'relief' || modelName.includes('.');
   if (!['dot', 'e', 'g', 'i'].includes(S.pType)) S.pType = 'e'; // (the particles A–D are gone: a preset of then shows E)
   if ($('#pMode').value !== S.pMode) $('#pMode').value = S.pMode; { const h = S.pMode !== 'stagger'; if ($('#sl-pSpread').hidden !== h) $('#sl-pSpread').hidden = h; }
-  { const off = !prismOn(), ng = S.pType !== 'e'; if ($('#prism-rows').hidden !== off) $('#prism-rows').hidden = off; if ($('#glass-rows').hidden !== ng) $('#glass-rows').hidden = ng; if ($('#sl-pTurb').hidden !== ng) $('#sl-pTurb').hidden = ng; const nr = S.pType !== 'g', nt = S.pType !== 'g' && S.pType !== 'i'; if ($('#sl-gRows').hidden !== nr) $('#sl-gRows').hidden = nr; if ($('#sl-gSize').hidden !== nr) $('#sl-gSize').hidden = nr; if ($('#gtrans-row').hidden !== nt) $('#gtrans-row').hidden = nt; for (const id of ['#sl-pMove', '#sl-pSpeed']) { const h = S.pType === 'i'; if ($(id).hidden !== h) $(id).hidden = h; } /* (a photo doesn't move) */ if ($('#gTrans').value !== S.gTrans) $('#gTrans').value = S.gTrans; }
+  { const off = !prismOn(), ng = S.pType !== 'e', nglass = ng && S.pType !== 'i'; if ($('#prism-rows').hidden !== off) $('#prism-rows').hidden = off; if ($('#glass-rows').hidden !== nglass) $('#glass-rows').hidden = nglass; /* (Imágenes: the orbs' glass, a photo inside) */ if ($('#sl-pTurb').hidden !== ng) $('#sl-pTurb').hidden = ng; const nr = S.pType !== 'g', nt = S.pType !== 'g'; if ($('#sl-gRows').hidden !== nr) $('#sl-gRows').hidden = nr; if ($('#sl-gSize').hidden !== nr) $('#sl-gSize').hidden = nr; if ($('#gtrans-row').hidden !== nt) $('#gtrans-row').hidden = nt; for (const id of ['#sl-pMove', '#sl-pSpeed']) { const h = S.pType === 'i'; if ($(id).hidden !== h) $(id).hidden = h; } /* (a photo doesn't move) */ if ($('#gTrans').value !== S.gTrans) $('#gTrans').value = S.gTrans; }
   { const lk = rotLocked(); for (const id of ['#sl-yaw', '#sl-pitch', '#turn']) if ($(id).hidden !== lk) $(id).hidden = lk; }
   $('#upload').hidden = preset === 'relief' && !modelName.includes('.'); // with Imagen: only Subir imagen
   if (preset && !modelName.includes('.') && presetSeed !== presetSig()) loadPreset();

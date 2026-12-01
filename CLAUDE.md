@@ -109,12 +109,12 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color),
-  **Círculos** (por defecto; antes "E") y **Caracteres**. Cada píxel es un punto de color hasta **Prisma desde** (100 px en pantalla).
+  **Orbs** (por defecto; antes "Círculos" y antes "E"), **Caracteres** e **Imágenes**. Cada píxel es un punto de color hasta **Prisma desde** (100 px en pantalla).
 - **Transición por zoom, continua** (sin tiempo): en Prisma desde, el **núcleo** de la partícula la llena con su color
   (se ve igual que el punto plano); acercándote hasta **Prisma completo** (260 px), el núcleo vuelve a su lugar y el
   resto aparece alrededor. Alejándote, al revés. **Cambio**: **todas a la vez** (por la más grande; por defecto), por tamaño (cada
   una) o escalonado. `prismGrow` en `pixel-model`; `g` (1 = punto plano … 0 = prisma entero) en `prism-sprite.js`.
-- **Círculos** (`E_FIGMA`, `eDesign` en `prism-sprite.js`): los círculos de los diseños de Figma (sección 6011:1236, fila de
+- **Orbs** (`E_FIGMA`, `eDesign` en `prism-sprite.js`): los círculos de los diseños de Figma (sección 6011:1236, fila de
   abajo: 6001:763 verde, 6001:625 celeste, 6001:675 amarillo, 6001:650 lila; girados 180° en Figma), cada uno con su
   degradé, desenfoque, sombras interiores y orden de capas, **procedural** (ubicados de nuevo por variante y Semilla: chicos
   en anillo, medianos sueltos, grandes nítidos cerca del centro; 16 variantes por color). Su **núcleo** es el círculo
@@ -132,13 +132,15 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   medio hasta ser el punto plano), **Opacidad** (toda la esfera se llena de color por opacidad) o **Desenfoque** (por
   defecto: la esfera de color crece de 0 a 100 %, de transparente y desenfocada a opaca y nítida, con ease in / out).
   La esfera de caracteres se dibuja una vez y la de color se pinta encima en cada cuadro (`glyphOverlay`), sin escalones.
-- **Imágenes** (`buildPhoto`): cada partícula es una de las 7 fotos de `particles/` (foto-1…7.jpg), recortada en círculo;
-  la variante (Semilla) elige la foto. Usa las mismas transiciones que Caracteres (Núcleo, Opacidad, Desenfoque); no gira.
+- **Imágenes** (`buildPhotoE`): el mismo prisma de vidrio que los Orbs (mismo `FS_E2`, mismos ajustes de Vidrio), con una
+  de las 7 fotos de `particles/` (foto-1…7.jpg) adentro en vez de los círculos; la variante elige la foto. La transición,
+  como la de los Orbs: un núcleo del color de la partícula crece desde el medio hasta ser el punto plano mientras la foto
+  y el vidrio se desvanecen (y al revés al acercarte). No gira.
 - Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) y la transición por tiempo (Duración).
-- **Performance:** con movimiento, los prismas de Círculos de cada cuadro se dibujan juntos en una sola hoja
+- **Performance:** con movimiento, los prismas de Orbs de cada cuadro se dibujan juntos en una sola hoja
   (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven (con 2 px vacíos entre uno y otro: sin eso, un resto de la hoja
   dibujaba una línea de 1 px abajo); el cuadro se redibuja solo cuando cambian.
-  Círculos se dibuja en **dos pasadas** (los círculos una vez a una textura, `FS_E1`; el vidrio la lee, `FS_E2`), y con
+  Orbs se dibuja en **dos pasadas** (los círculos una vez a una textura, `FS_E1`; el vidrio la lee, `FS_E2`), y con
   movimiento los círculos a 0,65 del tamaño. Sin movimiento, cada cuadro hace dibujos nuevos por 12 ms como máximo
   (`BUDGET`): el resto usa el paso de la transición más cercano ya dibujado y se completa en el cuadro siguiente.
 - Zoom hasta que la partícula mida ~450 px. Sin profundidad de campo (se probó y se sacó).

@@ -646,13 +646,38 @@ void main() {
   // once the font is in, the characters are drawn again with it (onFont: the page draws again)
   if (document.fonts) document.fonts.load(`48px ${GLYPH_FONT}`).then(() => { glyphSheets.clear(); for (const k of [...cache.keys()]) if (k.startsWith('g|')) cache.delete(k); window.PrismSprite?.onFont?.(); }).catch(() => {});
   // Imágenes: each particle a photo (particles/: the brand's pictures), cut to the particle's circle, filling it (the
-  // middle of the picture, as much as fits); the same change as Caracteres over it (glyphOverlay). Which photo: by the
+  // middle of the picture, as much as fits); inside the orbs' glass (buildPhotoE), changing as they do. Which photo: by the
   // particle's variant. Until they are in, the particle stays its flat colour.
   const PHOTOS = [], photosReady = [];
   function loadPhotos(base) {
     if (PHOTOS.length) return;
     for (let i = 1; i <= 7; i++) { const im = new Image(); im.src = base + 'foto-' + i + '.jpg'; PHOTOS.push(im); photosReady.push(im.decode().then(() => true, () => false)); }
     Promise.all(photosReady).then(() => { for (const k of [...cache.keys()]) if (k.startsWith('i|')) cache.delete(k); window.PrismSprite?.onFont?.(); });
+  }
+  // Imágenes, as the orbs: the photo cut to the circle where the orbs' circles are (the first pass, drawn here on a 2D
+  // canvas and taken as the texture), and the same glass over it (FS_E2). The change too: a nucleus of the particle's
+  // colour grows from the middle to fill the prism (g 1: the flat dot), while the photo and the glass fade.
+  let pTex = null;
+  function buildPhotoE(m, variant, S, g) {
+    const e = g * g * (3 - 2 * g), R = S / 2 - 3 * S / SIZE, c = S / 2, src = canvas(S), x = src.getContext('2d');
+    x.save(); x.beginPath(); x.arc(c, c, R, 0, Math.PI * 2); x.clip();
+    x.globalAlpha = 1 - e; x.drawImage(buildPhoto(m, variant, S), 0, 0); x.globalAlpha = 1;
+    if (e > 0) { x.fillStyle = m; x.beginPath(); x.arc(c, c, R * 1.08 * e, 0, Math.PI * 2); x.fill(); }
+    x.restore();
+    if (!pTex) { pTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, pTex); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); }
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pTex);
+    // (the texture as the first pass leaves it: bottom row first, colours premultiplied)
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    begin(progE, locE, S); const L2 = locE;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pTex); gl.uniform1i(L2.uTex, 0); gl.uniform1f(L2.uGl, 1 - e);
+    gl.uniform2f(L2.uRes, S, S); gl.uniform1f(L2.uScale, (S / 2) / R);
+    gl.uniform1f(L2.uRefr, GLASS.refraction * E_GLASS.k); gl.uniform1f(L2.uRP, E_GLASS.p); gl.uniform1f(L2.uDepth, GLASS.depth); gl.uniform1f(L2.uDisp, GLASS.dispersion);
+    gl.uniform1f(L2.uLight, GLASS.light); gl.uniform1f(L2.uSplay, GLASS.splay); gl.uniform1f(L2.uAng, GLASS.lightAngle);
+    gl.uniform1f(L2.uLine, Math.max(.004, 1.1 / R));
+    return finish(S);
   }
   function buildPhoto(m, variant, S) {
     const out = canvas(S), x = out.getContext('2d'), R = S / 2 - 3 * S / SIZE, c = S / 2, im = PHOTOS[variant % Math.max(1, PHOTOS.length)];
@@ -664,7 +689,7 @@ void main() {
     return out;
   }
   function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1, g = 0, pool = null) {
-    if (style === 'i') return buildPhoto(cols[0], variant, S);
+    if (style === 'i') return glInit() ? buildPhotoE(cols[0], variant, S, g) : buildPhoto(cols[0], variant, S);
     if (style === 'g') return buildGlyphs(cols[0], variant, t, move, S, g, seed, pool);
     const balls = layout(cols[0], variant, t, move, turb, style, seed);
     if (style === 'e' && glInit()) return buildE(eDesign(cols[0], cols[1] === 'y', variant, seed), balls, S, g, cols[0]);
@@ -745,7 +770,7 @@ void main() {
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px, g)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
-      const gq = st === 'g' || st === 'i' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS; // (Caracteres: the change is drawn over it, glyphOverlay)
+      const gq = st === 'g' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS; // (Caracteres: the change is drawn over it, glyphOverlay)
       const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, kb = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|', tail = st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : '', k = kb + gq + tail;
       let s = cache.get(k);
       if (!s) {
@@ -780,7 +805,7 @@ void main() {
       const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1];
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
-      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = st === 'g' || st === 'i' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS;
+      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = st === 'g' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS;
       if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
       return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : ''), res, cols, st, sd, tq, gq };
     },
