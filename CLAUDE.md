@@ -136,7 +136,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   defecto: la esfera de color crece de 0 a 100 %, de transparente y desenfocada a opaca y nítida, con ease in / out).
   La esfera de caracteres se dibuja una vez y la de color se pinta encima en cada cuadro (`glyphOverlay`), sin escalones.
 - **Imágenes** (`buildPhotoE`): el mismo prisma de vidrio que los Orbs (mismo `FS_E2`, mismos ajustes de Vidrio), con una
-  de las 7 fotos de `particles/` (foto-1…7.jpg) adentro en vez de los círculos; la variante elige la foto. La transición
+  de las 7 fotos de `particles/` (foto-1…7.jpg) adentro en vez de los círculos; la variante elige la foto.
   La transición: el **color de la partícula sube desde abajo**, plano y 100 % opaco (sin desenfoque ni fundido), hasta
   cubrir la foto; va **detrás del vidrio** (`pic` en `FS_E2`, `uBl`), así que la lente curva su borde recto (un anillo o
   un disco centrado no mostraban la refracción: una lente redonda los deja iguales). Arranca a ~0,72 bajo el centro (lo
