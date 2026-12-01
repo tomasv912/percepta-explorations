@@ -409,24 +409,14 @@ void main() {
 }`;
   // the glass over them
   const FS_E2 = FS_E_HEAD + `
-uniform vec4 uBl, uWb; uniform vec3 uBC;
-// what the glass sees: the picture, and (Imágenes, part way to its flat dot) the blurred disc of the particle's colour
-// over it, behind the glass too, so the glass bends it as it bends the photo. uBl: its radius, how soft its edge, how
-// opaque, and whether there is one (radius 1 = the rim)
+uniform vec4 uBl; uniform vec3 uBC;
+// what the glass sees: the picture, and (Imágenes, part way to its flat dot) the particle's colour rising over it from
+// below, flat and opaque, its top edge straight (uBl.x: its height, 1 the bottom of the rim, -1 the top; uBl.w: whether
+// there is one). It lies behind the glass, so the glass bends it with the photo: a straight edge in a round lens shows
+// the bending (a ring centred in it stays a ring)
 vec4 pic(vec2 s) {
   vec4 c = texture2D(uTex, vec2(s.x, -s.y) / uScale * .5 + .5);
-  if (uBl.w > 0.) {
-    float d = length(s), r0 = max(0., uBl.x - uBl.y), r1 = min(1.02, uBl.x + uBl.y);
-    float a = r1 - r0 < 1e-3 ? step(d, uBl.x) : 1. - smoothstep(0., 1., clamp((d - r0) / (r1 - r0), 0., 1.));
-    // (Bordes, uBl.w 2: a stroke along the rim, thickening inwards; uBl.x is then the radius of its inner edge)
-    // (its inner edge waves round the circle, uWb: phases and depth, each particle its own: a perfect ring centred in a
-    // round lens is only ever a ring again, so the glass's bending didn't show)
-    if (uBl.w > 1.5) {
-      float th = atan(s.y, s.x), ri = uBl.x + uWb.w * (sin(3. * th + uWb.x) * .5 + sin(5. * th + uWb.y) * .3 + sin(2. * th + uWb.z) * .2);
-      float q0 = ri - uBl.y, q1 = ri + uBl.y; a = q1 - q0 < 1e-3 ? step(ri, d) : smoothstep(0., 1., clamp((d - q0) / (q1 - q0), 0., 1.));
-    }
-    a *= uBl.z; c = vec4(uBC * a, a) + c * (1. - a);
-  }
+  if (uBl.w > 0.) { float aa = uScale / uRes.x, a = smoothstep(uBl.x - aa, uBl.x + aa, s.y); c = vec4(uBC * a, a) + c * (1. - a); }
   return c;
 }
 void main() {
@@ -469,7 +459,7 @@ void main() {
       loc = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uC', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uStyle', 'uWarm']) loc[n] = gl.getUniformLocation(prog, n);
       locE = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uG', 'uS', 'uSR', 'uM', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uRP', 'uGl', 'uAl']) locE[n] = gl.getUniformLocation(progE, n);
       locE1 = {}; for (const n of ['uRes', 'uScale', 'uN', 'uB', 'uG', 'uS', 'uSR', 'uM', 'uBlur', 'uGl', 'uAl']) locE1[n] = gl.getUniformLocation(progE1, n);
-      locE.uTex = gl.getUniformLocation(progE, 'uTex'); locE.uBl = gl.getUniformLocation(progE, 'uBl'); locE.uBC = gl.getUniformLocation(progE, 'uBC'); locE.uWb = gl.getUniformLocation(progE, 'uWb');
+      locE.uTex = gl.getUniformLocation(progE, 'uTex'); locE.uBl = gl.getUniformLocation(progE, 'uBl'); locE.uBC = gl.getUniformLocation(progE, 'uBC');
       return true;
     } catch (e) { console.warn('Prism: sin WebGL, vidrio aproximado', e); gl = null; glFailed = true; return false; }
   }
@@ -596,7 +586,7 @@ void main() {
   // how far round the back the characters go: a little past the rim (the back half not all hidden: the rings wrap a
   // little round the edge), never the whole of it
   const BACK = -.4;
-  let glyphRows = 15, glyphTrans = 'core', glyphSize = 1, photoTrans = 'edge'; // (glyphSize: the characters' size; smaller, more of them on each line; photoTrans: Imágenes, 'edge' or 'core')
+  let glyphRows = 15, glyphTrans = 'core', glyphSize = 1; // (glyphSize: the characters' size; smaller, more of them on each line)
   const glyphLayouts = new Map(), glyphSheets = new Map(), gPool = new Map();
   function glyphLayout(rows, seed, variant) {
     const k = rows + '|' + glyphSize + '|' + seed + '|' + variant; let L = glyphLayouts.get(k); if (L) return L;
@@ -696,22 +686,12 @@ void main() {
     const e = g * g * (3 - 2 * g), R = S / 2 - 3 * S / SIZE, tex = photoTex(m, variant, S);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     begin(progE, locE, S); const L2 = locE;
-    // Bordes: the glass stays nearly whole until the stroke closes (so it bends it all the way), then goes
-    const edge = photoTrans === 'edge';
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(L2.uTex, 0); gl.uniform1f(L2.uGl, edge ? 1 - e ** 4 : 1 - e);
-    // Centro: the disc as Caracteres's Desenfoque draws it: radius e, its edge soft by (1 - e)^1.5 · 0.55, as opaque as
-    // e. Bordes: a stroke from the rim inwards, its inner edge at 1 - e (a little past the rim at the start, past the
-    // middle at the end, so it starts as nothing and closes into the full disc), as soft and as opaque
-    const soft = Math.pow(1 - e, 1.5) * .55;
-    // Bordes: fully opaque from halfway (before it reaches the middle); its inner edge waves, less as it closes. It is
-    // born at about 0.65 of the radius, not at the rim: near the rim the glass shows what lies further in (0.65 is
-    // as far out as it shows), so a stroke along the rim itself stayed hidden for the first third of the change
-    if (edge) {
-      const ph = variant * 2.399963 + 1;
-      gl.uniform4f(L2.uWb, ph, ph * 1.7 + 2, ph * 2.3 + 4, .09 * (1 - e) + .02);
-      gl.uniform4f(L2.uBl, (1 - e) * (.6 + soft) - soft * .5 - .12 * e, soft * .5, Math.min(1, e * 2.2), g > 0 ? 2 : 0); // (- .12 e: the last hole in the middle closes a little before the end, not as a dot)
-    }
-    else gl.uniform4f(L2.uBl, e, soft, e, g > 0 ? 1 : 0);
+    // the glass stays nearly whole until the colour has risen over it all (so it bends it all the way), then goes
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(L2.uTex, 0); gl.uniform1f(L2.uGl, 1 - e ** 4);
+    // the colour's top edge, on the stretch's curve: from about 0.72 below the middle (as low as the glass shows: near
+    // its rim it shows what lies further in) to past the top of the rim (all of it covered once the glass has gone)
+    // (-0.74 by 90 %: past what the glass shows while it is there; the last stretch, as it goes, to past the top)
+    gl.uniform4f(L2.uBl, .72 - 1.5 * e - .26 * e ** 8, 0, 1, g > 0 ? 1 : 0);
     gl.uniform3fv(L2.uBC, new Float32Array(rgb01(m)));
     gl.uniform2f(L2.uRes, S, S); gl.uniform1f(L2.uScale, (S / 2) / R);
     gl.uniform1f(L2.uRefr, GLASS.refraction * E_GLASS.k); gl.uniform1f(L2.uRP, E_GLASS.p); gl.uniform1f(L2.uDepth, GLASS.depth); gl.uniform1f(L2.uDisp, GLASS.dispersion);
@@ -790,7 +770,6 @@ void main() {
       ctx.restore();
     },
     // Caracteres: how the full sphere comes over the characters ('core', 'fade', 'blur'; see buildGlyphs)
-    get photoTrans() { return photoTrans; }, set photoTrans(v) { const t = v === 'core' ? 'core' : 'edge'; if (t !== photoTrans) { photoTrans = t; pLive = new Map(); } },
     get glyphTrans() { return glyphTrans; }, set glyphTrans(v) { glyphTrans = ['core', 'fade', 'blur'].includes(v) ? v : 'core'; },
     // the nucleus's growth in steps (a drawing per step): fine enough that zooming through it reads as continuous
     G_STEPS: 24,
@@ -864,7 +843,7 @@ void main() {
     // reads as continuous), and its key
     _photo(main, variant, px, g) {
       const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1], m = main.toLowerCase(), gq = Math.round(g * 512) / 512;
-      return { k: m + '|' + variant + '|' + res + '|' + gq + '|' + photoTrans, m, res, gq };
+      return { k: m + '|' + variant + '|' + res + '|' + gq, m, res, gq };
     },
     // Before drawing a frame of Imágenes: the drawings of the prisms part way through their change, made at once on
     // sheets (each its own square, 2 px apart), copied out once a sheet. Every frame anew: they change with the zoom.

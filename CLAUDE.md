@@ -137,13 +137,11 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   La esfera de caracteres se dibuja una vez y la de color se pinta encima en cada cuadro (`glyphOverlay`), sin escalones.
 - **Imágenes** (`buildPhotoE`): el mismo prisma de vidrio que los Orbs (mismo `FS_E2`, mismos ajustes de Vidrio), con una
   de las 7 fotos de `particles/` (foto-1…7.jpg) adentro en vez de los círculos; la variante elige la foto. La transición
-  (**Transición**, solo Imágenes, `S.iTrans`): **Bordes** (por defecto: un trazo del color que engrosa hacia adentro hasta
-  llenarla, 100 % opaco desde la mitad; su borde de adentro ondula, distinto en cada partícula, `uWb`, porque un anillo
-  perfecto en una lente redonda sigue siendo un anillo y no se notaba la refracción; nace a ~0,65 del radio, lo más
-  afuera que el vidrio muestra; el vidrio queda casi entero hasta que se cierra) o **Centro** (el Desenfoque de Caracteres: un disco que
-  crece desde el medio, desenfocado, con la curva suave). Las dos van **detrás del
-  vidrio**: el shader del vidrio (`pic` en `FS_E2`, `uBl`) lo pone sobre la foto, así que la lente lo curva, lo espeja
-  cerca del borde y le separa los colores, mientras el vidrio se desvanece. La foto sube a la placa una vez por tamaño
+  La transición: el **color de la partícula sube desde abajo**, plano y 100 % opaco (sin desenfoque ni fundido), hasta
+  cubrir la foto; va **detrás del vidrio** (`pic` en `FS_E2`, `uBl`), así que la lente curva su borde recto (un anillo o
+  un disco centrado no mostraban la refracción: una lente redonda los deja iguales). Arranca a ~0,72 bajo el centro (lo
+  más abajo que el vidrio muestra: cerca del borde muestra lo de más adentro) y el vidrio se va recién al final
+  (`1 − e⁴`). Se probaron y se dejaron: el disco desenfocado desde el centro y el trazo desde los bordes. La foto sube a la placa una vez por tamaño
   (`photoTex`); las partículas en transición se dibujan en cada cuadro, todas juntas en una hoja (`preparePhotos`), con
   512 pasos (sin saltos: con los 24 pasos cacheados de los Orbs se veía trabada). No gira.
 - Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) y la transición por tiempo (Duración).
