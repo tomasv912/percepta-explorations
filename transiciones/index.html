@@ -175,7 +175,7 @@ main { padding-bottom: 0; grid-template-rows: 1fr auto; place-items: stretch; }
         </button>
         <input type="file" id="file" accept="image/*" hidden>
         <p class="hint">También podés arrastrarla o pegarla. Pasá el mouse por la imagen: el color entra desde ahí.</p>
-        <div class="row" style="grid-template-columns:56px 1fr"><span>Transición</span><label class="swatch"><select id="trans" aria-label="Transición" style="border:0;background:none;font:inherit;color:inherit;width:100%"><option value="bits">Mapa de bits</option></select></label></div>
+        <div class="row" style="grid-template-columns:56px 1fr"><span>Transición</span><label class="swatch"><select id="trans" aria-label="Transición" style="border:0;background:none;font:inherit;color:inherit;width:100%"><option value="bits">Mapa de bits</option><option value="conc">Concéntrico</option></select></label></div>
       </section>
       <section>
         <h2>Puntos</h2>
@@ -215,15 +215,23 @@ main { padding-bottom: 0; grid-template-rows: 1fr auto; place-items: stretch; }
 const $ = s => document.querySelector(s);
 const WHITE = '#FAFAFA', BLACK = '#111111', YELLOW = '#F5B921';
 const PALETTE = ['#7B52D4', '#B386FF', '#84BFFF', '#F5B921', '#6BCDAE', '#E3DCFD'];
-const PHASES = [['order', 'Orden'], ['square', 'Cuadrado'], ['color', 'Color'], ['image', 'Imagen']];
+// each transition, its stretches (and the timeline shows those of the one chosen)
+//  Mapa de bits  Orden, Cuadrado, Color, Imagen
+//  Concéntrico   Reunir (every dot to where the pointer is, all in the same place), Celdas (out of that point the
+//                squares go to their cells, taking the picture's colour on the way), Imagen
+const SETS = { bits: [['order', 'Orden'], ['square', 'Cuadrado'], ['color', 'Color'], ['image', 'Imagen']],
+  conc: [['gather', 'Reunir'], ['spread', 'Celdas'], ['image', 'Imagen']] };
+let PHASES = SETS.bits;
 const EASES = [['inout', 'Suave'], ['linear', 'Lineal'], ['in', 'Entrada suave'], ['out', 'Salida suave'], ['hold', 'Constante']];
 const DEFAULTS = { trans: 'bits', edge: .5, cols: 90, sizeMin: .12, sizeMax: .95, contrast: 1.2, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
   dur: 7, dir: 'fwd', res: '2k', origin: [.5, .5],
-  ph: { order: { a: 0, b: 2.2, ease: 'inout' }, square: { a: 2, b: 3.4, ease: 'inout' }, color: { a: 3.2, b: 5.2, ease: 'inout' }, image: { a: 5, b: 7, ease: 'inout' } } };
+  phAll: { bits: { order: { a: 0, b: 2.2, ease: 'inout' }, square: { a: 2, b: 3.4, ease: 'inout' }, color: { a: 3.2, b: 5.2, ease: 'inout' }, image: { a: 5, b: 7, ease: 'inout' } },
+    conc: { gather: { a: 0, b: 2.4, ease: 'inout' }, spread: { a: 2, b: 4.8, ease: 'out' }, image: { a: 4.6, b: 7, ease: 'inout' } } } };
 // each stretch's look (Brillo, Contraste, Saturación, Umbral): how the picture looks once it is over
 const LOOK0 = { bright: 0, contrast: 0, sat: 0, thresh: 0 };
-for (const k in DEFAULTS.ph) DEFAULTS.ph[k].look = { ...LOOK0 };
+for (const set in DEFAULTS.phAll) for (const k in DEFAULTS.phAll[set]) DEFAULTS.phAll[set][k].look = { ...LOOK0 };
 const S = structuredClone(DEFAULTS);
+S.ph = S.phAll[S.trans]; // (the stretches of the transition chosen)
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const EASE = { inout: t => t * t * (3 - 2 * t), linear: t => t, in: t => t * t * t, out: t => 1 - (1 - t) ** 3, hold: t => t >= 1 ? 1 : 0 };
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -341,6 +349,50 @@ function adj(rgb, L) {
   return g.map(v => clamp(l + (v - l) * (1 + L.sat), 0, 255));
 }
 const toneOf = rgb => { const lum = (rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722) / 255; return Math.pow(S.dark ? lum : 1 - lum, S.contrast); };
+// Concéntrico: every one of Pixel's dots gathers at the pointer's place (Reunir, each a moment after another:
+// Escalonado); out of that point the squares go to their cells, the near ones first (a ring growing outwards),
+// growing from nothing to their size and taking the picture's colour as they go, while the gathered dots fade (Celdas);
+// then the picture (Imagen)
+function paintConc(ctx, W, H, T) {
+  const bgHex = S.dark ? BLACK : WHITE, bg = hexRgb(bgHex);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = bgHex; ctx.fillRect(0, 0, W, H);
+  if (!cells) return;
+  const t = S.dir === 'rev' ? S.dur - T : T, { cols, rows, list, pts } = cells, cw = W / cols, ch = H / rows, cs = Math.min(cw, ch);
+  const pI = prog('image', t), LK = lookAt(t), [ox, oy] = [S.origin[0] * W, S.origin[1] * H], full = cs * (1 - S.gap);
+  for (const cell of list) { const a = adj(cell.rgb, LK); cell.rgbL = LK.thresh > 0 && toneOf(a) < LK.thresh ? bg : a; }
+  const far = Math.max(Math.hypot(ox, oy), Math.hypot(W - ox, oy), Math.hypot(ox, H - oy), Math.hypot(W - ox, H - oy)) || 1;
+  const sp = S.ph.spread, uLin = clamp((t - sp.a) / Math.max(1e-3, sp.b - sp.a)), uS = EASE[sp.ease](uLin);
+  const fill = c => { ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; };
+  const base = 1 - pI;
+  if (pI < 1) {
+    // the dots, gathering (and fading as the cells come out of them)
+    if (uS < 1) {
+      ctx.globalAlpha = base * (1 - uS);
+      for (const q of pts) {
+        const pg = prog('gather', t, q.delay), x = q.u * W + (ox - q.u * W) * pg, y = q.v * H + (oy - q.v * H) * pg, sz = q.sz * W + (cs * .5 - q.sz * W) * pg;
+        if (sz < .3) continue; fill(q.pal); ctx.beginPath(); ctx.arc(x, y, sz / 2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // the cells, out of the point: each sets off when the ring reaches its distance
+    if (uLin > 0) {
+      ctx.globalAlpha = base;
+      const lag = Math.min(.85, S.stagger + .3);
+      for (const cell of list) {
+        if (cell.empty) continue;
+        const cx = (cell.i + .5) * cw, cy = (cell.j + .5) * ch, dn = Math.hypot(cx - ox, cy - oy) / far;
+        const k = EASE[sp.ease](clamp((uLin - dn * lag) / (1 - lag))); if (k <= 0) continue;
+        const sz = full * k, x = ox + (cx - ox) * k, y = oy + (cy - oy) * k;
+        fill(cell.pal.map((v, n) => v + (cell.rgbL[n] - v) * k)); ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+      }
+    }
+  }
+  if (pI > 0) {
+    ctx.globalAlpha = pI;
+    if (cells.list.every(c => c.mask >= 1)) ctx.drawImage(imageWith(LK, W, H), 0, 0, W, H);
+    else { const L = document.createElement('canvas'); L.width = W; L.height = H; const lx = L.getContext('2d'); lx.drawImage(imageWith(LK, W, H), 0, 0, W, H); lx.globalCompositeOperation = 'destination-in'; lx.drawImage(shapeMask(W, H), 0, 0); ctx.drawImage(L, 0, 0); }
+  }
+  ctx.globalAlpha = 1;
+}
 // the original picture through the look (worked out again only when the look or the size changes)
 let lookImg = null;
 function imageWith(L, W, H) {
@@ -361,6 +413,7 @@ function imageWith(L, W, H) {
   lookImg = { key, c }; return c;
 }
 function paint(ctx, W, H, T) {
+  if (S.trans === 'conc') return paintConc(ctx, W, H, T);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = S.dark ? BLACK : WHITE; ctx.fillRect(0, 0, W, H);
   if (!cells) return;
   const t = S.dir === 'rev' ? S.dur - T : T, { cols, rows, list, pts } = cells, cw = W / cols, ch = H / rows, cs = Math.min(cw, ch);
@@ -450,8 +503,12 @@ const easeIcon = (k, s = 14) => {
   const d = k === 'hold' ? `M2,${s - 2}H${s - 2}V2` : 'M' + pts.join('L');
   return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 };
+let ruler = null;
+function buildGrid() {
 grid.innerHTML = `<div></div><div class="ruler" id="ruler"></div>` + PHASES.map(([k, n]) => `<div class="tl-row"><div><span>${n}</span></div><div class="lane" data-lane="${k}"><div class="bar" data-bar="${k}" title="Clic: elegir el tramo (sus ajustes, en el panel). Arrastrá para moverlo; de los bordes, para estirarlo"><svg class="curve" viewBox="0 0 100 20" preserveAspectRatio="none"><path fill="none" stroke="var(--surface)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><button class="tl-ease" data-ease="${k}" aria-label="Curva de ${n}"></button></div><div class="ph"></div></div></div>`).join('');
-const ruler = $('#ruler'); ruler.insertAdjacentHTML('beforeend', '<div class="ph"></div>');
+ruler = $('#ruler'); ruler.insertAdjacentHTML('beforeend', '<div class="ph"></div>');
+}
+buildGrid();
 const laneW = () => ruler.getBoundingClientRect().width;
 const tAt = (e, el) => { const r = el.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width) * S.dur; };
 const snap = t => Math.round(t / .05) * .05;
@@ -476,11 +533,11 @@ function tlTime() {
 }
 // Ctrl / ⌘ Z undoes the timeline's last change (a stretch moved or stretched, a curve, the duration); with Shift (or
 // Ctrl Y) does it again
-const undoS = [], redoS = [], snapT = () => JSON.stringify({ ph: S.ph, dur: S.dur });
+const undoS = [], redoS = [], snapT = () => JSON.stringify({ trans: S.trans, ph: S.ph, dur: S.dur });
 function remember() { undoS.push(snapT()); if (undoS.length > 200) undoS.shift(); redoS.length = 0; }
 function restore(from, to) {
   if (!from.length) return toast(from === undoS ? 'Nada para deshacer' : 'Nada para rehacer');
-  to.push(snapT()); const o = JSON.parse(from.pop()); S.ph = o.ph; S.dur = o.dur; T = Math.min(T, S.dur); $('#dur').value = S.dur; tlDraw(); syncStrip(); schedule();
+  to.push(snapT()); const o = JSON.parse(from.pop()); if (o.trans && o.trans !== S.trans) setTrans(o.trans); S.ph = S.phAll[S.trans] = o.ph; S.dur = o.dur; T = Math.min(T, S.dur); $('#dur').value = S.dur; tlDraw(); syncStrip(); schedule();
 }
 addEventListener('keydown', e => {
   if (!(e.metaKey || e.ctrlKey) || e.target.closest('input[type=number], input[type=text], textarea')) return;
@@ -566,6 +623,12 @@ for (const [id, d] of Object.entries(STRIP)) {
   input.addEventListener('input', () => set(+input.value));
   input.addEventListener('dblclick', () => set(0));
 }
+// another transition: its stretches on the timeline
+function setTrans(v) {
+  if (!SETS[v]) return; S.trans = v; S.ph = S.phAll[v]; PHASES = SETS[v]; sel = null; menuClose();
+  buildGrid(); tlDraw(); syncStrip(); sync();
+}
+$('#trans').addEventListener('change', e => setTrans(e.target.value));
 function syncStrip() {
   const sec = $('#strip-sec'); sec.hidden = !sel; if (!sel) return;
   $('#strip-title').textContent = 'Tramo: ' + PHASES.find(p => p[0] === sel)[1];
@@ -591,7 +654,9 @@ function sync(re) {
     $('#out-' + key).textContent = d.fmt(S[key]);
   }
   document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[seg.dataset.key])));
-  $('#dur').value = S.dur; $('#dir').value = S.dir; $('#res').value = S.res;
+  $('#dur').value = S.dur; $('#dir').value = S.dir; $('#res').value = S.res; $('#trans').value = S.trans;
+  // (what only Mapa de bits uses)
+  for (const id of ['soft', 'sizeMin', 'sizeMax', 'contrast']) { const h = $('#sl-' + id), off = S.trans !== 'bits'; if (h.hidden !== off) h.hidden = off; }
   frame.style.background = S.dark ? BLACK : WHITE; syncTheme();
   if (re) analyse();
   schedule();
@@ -642,7 +707,7 @@ $('#export').addEventListener('click', async () => {
       await new Promise(r => setTimeout(r, 0));
     }
     await enc.flush(); muxer.finalize();
-    const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}-mapa-de-bits.mp4`;
+    const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}-${S.trans === "conc" ? "concentrico" : "mapa-de-bits"}.mp4`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast(a.download + ' descargado');
   } catch (e) { console.error(e); toast('No se pudo exportar el video.'); }
   finally { btn.disabled = false; btn.textContent = label; }
