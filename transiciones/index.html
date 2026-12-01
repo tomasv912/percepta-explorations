@@ -503,7 +503,7 @@ const easeIcon = (k, s = 14) => {
 };
 let ruler = null;
 function buildGrid() {
-grid.innerHTML = `<div></div><div class="ruler" id="ruler"></div>` + PHASES.map(([k, n]) => `<div class="tl-row"><div><span>${n}</span></div><div class="lane" data-lane="${k}"><div class="bar" data-bar="${k}" title="Clic: elegir el tramo (sus ajustes, en el panel). Arrastrá para moverlo; de los bordes, para estirarlo"><svg class="curve" viewBox="0 0 100 20" preserveAspectRatio="none"><path fill="none" stroke="var(--surface)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><button class="tl-ease" data-ease="${k}" aria-label="Curva de ${n}"></button></div><div class="ph"></div></div></div>`).join('');
+grid.innerHTML = `<div></div><div class="ruler" id="ruler"></div>` + PHASES.map(([k, n]) => `<div class="tl-row"><div><span>${n}</span></div><div class="lane" data-lane="${k}"><div class="bar" data-bar="${k}" title="Clic: elegir el tramo (sus ajustes, en el panel); Shift + clic: elegir varios. Arrastrá para moverlo; de los bordes, para estirarlo (con varios elegidos, todos juntos)"><svg class="curve" viewBox="0 0 100 20" preserveAspectRatio="none"><path fill="none" stroke="var(--surface)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><button class="tl-ease" data-ease="${k}" aria-label="Curva de ${n}"></button></div><div class="ph"></div></div></div>`).join('');
 ruler = $('#ruler'); ruler.insertAdjacentHTML('beforeend', '<div class="ph"></div>');
 }
 buildGrid();
@@ -521,7 +521,7 @@ function tlDraw() {
     let d = ''; for (let i = 0; i <= 40; i++) { const u = i / 40; d += (i ? 'L' : 'M') + (u * 100).toFixed(1) + ' ' + (18 - EASE[p.ease](u) * 16).toFixed(1); }
     bar.querySelector('path').setAttribute('d', d);
     const eb = grid.querySelector(`[data-ease="${k}"]`); eb.innerHTML = easeIcon(p.ease); eb.title = 'Curva: ' + EASES.find(e => e[0] === p.ease)[1];
-    bar.classList.toggle('sel', sel === k);
+    bar.classList.toggle('sel', multi.has(k));
   }
   tlTime();
 }
@@ -553,33 +553,44 @@ function curveMenu(k, btn) {
   document.body.appendChild(m);
   const r = btn.getBoundingClientRect(), mr = m.getBoundingClientRect();
   m.style.left = Math.min(innerWidth - mr.width - 8, Math.max(8, r.left - 80)) + 'px'; m.style.top = Math.max(8, r.top - mr.height - 6) + 'px';
-  m.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; menuClose(); remember(); S.ph[k].ease = b.dataset.v; tlDraw(); schedule(); });
+  m.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; menuClose(); remember(); for (const n of multi.has(k) ? multi : [k]) S.ph[n].ease = b.dataset.v; tlDraw(); schedule(); }); // (the curve of all the chosen ones)
   m.querySelector('[aria-checked="true"]')?.focus();
 }
 addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) menuClose(); }, true);
 addEventListener('keydown', e => { if (e.key === 'Escape') menuClose(); });
 // a stretch chosen: its settings in the panel
-let sel = null;
-function select(k) { sel = k; tlDraw(); syncStrip(); }
+// sel: the stretch whose look the panel shows; multi: all those chosen (Shift + clic adds or takes one away): moved or
+// stretched together, and a look set in the panel goes to all of them
+let sel = null; const multi = new Set();
+function select(k, add = false) {
+  if (add) { if (multi.has(k) && multi.size > 1) { multi.delete(k); if (sel === k) sel = [...multi][0]; } else { multi.add(k); sel = k; } }
+  else { multi.clear(); multi.add(k); sel = k; }
+  tlDraw(); syncStrip();
+}
 // drag: a bar's middle moves it, its ends stretch it; anywhere else on a lane or the ruler moves the playhead
 let drag = null;
 grid.addEventListener('pointerdown', e => {
-  const eb = e.target.closest('.tl-ease'); if (eb) { e.preventDefault(); e.stopPropagation(); select(eb.dataset.ease); curveMenu(eb.dataset.ease, eb); return; }
+  const eb = e.target.closest('.tl-ease'); if (eb) { e.preventDefault(); e.stopPropagation(); if (!multi.has(eb.dataset.ease)) select(eb.dataset.ease); curveMenu(eb.dataset.ease, eb); return; }
   const bar = e.target.closest('.bar'), lane = e.target.closest('.lane, .ruler');
   if (!lane) return;
   e.preventDefault(); grid.setPointerCapture(e.pointerId); play(false);
   if (bar) {
     const k = bar.dataset.bar, r = bar.getBoundingClientRect(), edge = e.clientX - r.left < 8 ? 'a' : r.right - e.clientX < 8 ? 'b' : 'move';
-    remember(); drag = { k, edge, t: tAt(e, lane), a: S.ph[k].a, b: S.ph[k].b, lane }; if (sel !== k) select(k);
+    if (e.shiftKey) { select(k, true); return; } // (Shift: choose more than one)
+    if (!multi.has(k)) select(k); else if (sel !== k) { sel = k; syncStrip(); }
+    remember(); drag = { k, edge, t: tAt(e, lane), lane, from: Object.fromEntries([...multi].map(n => [n, { a: S.ph[n].a, b: S.ph[n].b }])) };
   } else { drag = { scrub: true, lane }; T = tAt(e, lane); schedule(); }
 });
 grid.addEventListener('pointermove', e => {
   if (!drag) return;
   if (drag.scrub) { T = tAt(e, drag.lane); schedule(); return; }
-  const p = S.ph[drag.k], dt = tAt(e, drag.lane) - drag.t;
-  if (drag.edge === 'move') { const L = drag.b - drag.a; p.a = clamp(snap(drag.a + dt), 0, S.dur - L); p.b = p.a + L; }
-  else if (drag.edge === 'a') p.a = clamp(snap(drag.a + dt), 0, p.b - .05);
-  else p.b = clamp(snap(drag.b + dt), p.a + .05, S.dur);
+  // every chosen stretch by the same amount (held back as much as the one that would go past its limit first): moving,
+  // all together; from an edge, the same edge of each, so all grow or shrink alike
+  const F = Object.entries(drag.from);
+  let dt = snap(tAt(e, drag.lane) - drag.t);
+  if (drag.edge === 'move') { for (const [, f] of F) dt = clamp(dt, -f.a, S.dur - f.b); for (const [n, f] of F) { S.ph[n].a = f.a + dt; S.ph[n].b = f.b + dt; } }
+  else if (drag.edge === 'a') { for (const [, f] of F) dt = clamp(dt, -f.a, f.b - f.a - .05); for (const [n, f] of F) S.ph[n].a = f.a + dt; }
+  else { for (const [, f] of F) dt = clamp(dt, f.a - f.b + .05, S.dur - f.b); for (const [n, f] of F) S.ph[n].b = f.b + dt; }
   tlDraw(); schedule();
 });
 grid.addEventListener('pointerup', () => { drag = null; });
@@ -617,19 +628,19 @@ for (const [id, d] of Object.entries(STRIP)) {
   host.innerHTML = `<label for="in-${id}">${d.label}</label><output id="out-${id}"></output><input type="range" id="in-${id}" min="${d.min}" max="${d.max}" step="${d.step}" title="Doble clic para restablecer">`;
   const input = host.querySelector('input');
   // (a run of moves is one step to undo)
-  const set = v => { if (!sel) return; if (performance.now() - stripAt > 700) remember(); stripAt = performance.now(); S.ph[sel].look[d.k] = v; syncStrip(); schedule(); };
+  const set = v => { if (!sel) return; if (performance.now() - stripAt > 700) remember(); stripAt = performance.now(); for (const n of multi) S.ph[n].look[d.k] = v; syncStrip(); schedule(); };
   input.addEventListener('input', () => set(+input.value));
   input.addEventListener('dblclick', () => set(0));
 }
 // another transition: its stretches on the timeline
 function setTrans(v) {
-  if (!SETS[v]) return; S.trans = v; S.ph = S.phAll[v]; PHASES = SETS[v]; sel = null; menuClose();
+  if (!SETS[v]) return; S.trans = v; S.ph = S.phAll[v]; PHASES = SETS[v]; sel = null; multi.clear(); menuClose();
   buildGrid(); tlDraw(); syncStrip(); sync();
 }
 $('#trans').addEventListener('change', e => setTrans(e.target.value));
 function syncStrip() {
   const sec = $('#strip-sec'); sec.hidden = !sel; if (!sel) return;
-  $('#strip-title').textContent = 'Tramo: ' + PHASES.find(p => p[0] === sel)[1];
+  $('#strip-title').textContent = multi.size > 2 ? `${multi.size} tramos` : (multi.size > 1 ? 'Tramos: ' : 'Tramo: ') + PHASES.filter(p => multi.has(p[0])).map(p => p[1]).join(', ');
   for (const [id, d] of Object.entries(STRIP)) {
     const v = S.ph[sel].look[d.k], input = $('#in-' + id);
     if (+input.value !== v) input.value = v; input.style.setProperty('--p', ((v - d.min) / (d.max - d.min) * 100) + '%'); $('#out-' + id).textContent = d.fmt(v);
