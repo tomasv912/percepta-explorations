@@ -43,6 +43,7 @@
   }
   const SIZE = 256, cache = new Map();
   let liveKey = '', live = new Map(); // moving prisms: their drawings by time step
+  const BUDGET = 12; // ms of new drawings a frame (see get)
   const LIVE_RES = [96, 128, 160, 192, 256, 320, 384, 448, 512, 640, 768];
   const ATLAS = 2048, atlases = []; let atlasUsed = 0; // (the sheets the moving prisms of a moment are drawn on)
   // The bubbles drift on a turbulent noise when moving (move: how far, 0–1 of a bubble's room; speed; turb: how
@@ -362,7 +363,11 @@ void main() {
     }
     return acc.map(v => v / n);
   }
-  const FS_E = `precision highp float;
+  // Drawn in two passes, as it is drawn often (30 times a second while moving): first the circles as they lie, once per
+  // pixel (FS_E1, into a texture), then the glass over them (FS_E2), which only reads that picture, three times (the
+  // dispersion). Done in one pass, the twenty circles were worked out three times for every pixel.
+  const FS_E_HEAD = `precision highp float;
+uniform sampler2D uTex;
 uniform vec2 uRes, uOff; uniform float uScale; uniform int uN;
 uniform vec4 uB[20]; uniform vec3 uG[60]; uniform vec3 uS[40]; uniform vec2 uSR[20]; uniform vec3 uM[20];
 uniform float uRefr, uDepth, uDisp, uLight, uSplay, uBlur, uAng, uLine, uRP, uGl; uniform float uAl[20];
@@ -393,6 +398,17 @@ vec4 field(vec2 p, float bw) {
   }
   return vec4(col, a);
 }
+`;
+  // the circles, as they lie (the background blur, progressive: none from a little above the middle down, the most at the top)
+  const FS_E1 = FS_E_HEAD + `
+void main() {
+  vec2 uv = (gl_FragCoord.xy / uRes) * 2. - 1.; uv.y = -uv.y; uv *= uScale;
+  if (length(uv) > 1.03) { gl_FragColor = vec4(0.); return; }
+  gl_FragColor = field(uv, uBlur * uGl * clamp((-.132 - uv.y) / .868, 0., 1.));
+}`;
+  // the glass over them
+  const FS_E2 = FS_E_HEAD + `
+vec4 pic(vec2 s) { return texture2D(uTex, vec2(s.x, -s.y) / uScale * .5 + .5); }
 void main() {
   vec2 uv = ((gl_FragCoord.xy - uOff) / uRes) * 2. - 1.; uv.y = -uv.y; uv *= uScale;
   float r = length(uv), aa = 2. * uScale / uRes.x;
@@ -402,10 +418,8 @@ void main() {
   // the rim comes from across the middle: mirrored, as through a thick lens), each colour a little differently
   float x = clamp((r - (1. - uDepth)) / uDepth, 0., 1.), k = uRefr * pow(x, uRP) * uGl; // (uGl: the glass, less of it as the nucleus fills the prism)
   vec2 sR = uv * (1. - k * (1. + .06 * uDisp)), sG = uv * (1. - k), sB = uv * (1. - k * (1. - .06 * uDisp));
-  // the background blur, progressive: none from a little above the middle down, the most at the top
-  float bw = uBlur * uGl * clamp((-.132 - sG.y) / .868, 0., 1.);
-  vec4 G = field(sG, bw), R = G, B = G; // (where the glass doesn't bend, one picture for the three colours)
-  if (uDisp * k > .001) { R = field(sR, bw); B = field(sB, bw); }
+  vec4 G = pic(sG), R = G, B = G; // (where the glass doesn't bend, one picture for the three colours)
+  if (uDisp * k > .001) { R = pic(sR); B = pic(sB); }
   float a = (R.a + G.a + B.a) / 3.;
   vec3 col = vec3(R.a > 0. ? R.r / R.a : 0., G.a > 0. ? G.g / G.a : 0., B.a > 0. ? B.b / B.a : 0.) * a;
   col += vec3(.01 * uGl) * (1. - a); a += .01 * uGl * (1. - a); // the glass body (1 % white)
@@ -417,7 +431,7 @@ void main() {
   col = mix(col, vec3(.853), line * .9); a = max(a, line * .9);
   gl_FragColor = vec4(col, a) * inside;
 }`;
-  let gl = null, glCv = null, prog = null, loc = null, progE = null, locE = null, glFailed = false;
+  let gl = null, glCv = null, prog = null, loc = null, progE = null, locE = null, progE1 = null, locE1 = null, glFailed = false, eFbo = null;
   function glInit() {
     if (gl || glFailed) return !!gl;
     try {
@@ -427,13 +441,15 @@ void main() {
       const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
       prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      progE = gl.createProgram(); gl.attachShader(progE, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(progE, sh(gl.FRAGMENT_SHADER, FS_E)); gl.bindAttribLocation(progE, 0, 'p'); gl.bindAttribLocation(prog, 0, 'p'); gl.linkProgram(prog); gl.linkProgram(progE);
-      if (!gl.getProgramParameter(progE, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(progE));
+      const mk = fs => { const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); return pr; };
+      gl.bindAttribLocation(prog, 0, 'p'); gl.linkProgram(prog); progE = mk(FS_E2); progE1 = mk(FS_E1);
       gl.useProgram(prog);
       const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       loc = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uC', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uStyle', 'uWarm']) loc[n] = gl.getUniformLocation(prog, n);
       locE = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uG', 'uS', 'uSR', 'uM', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uRP', 'uGl', 'uAl']) locE[n] = gl.getUniformLocation(progE, n);
+      locE1 = {}; for (const n of ['uRes', 'uScale', 'uN', 'uB', 'uG', 'uS', 'uSR', 'uM', 'uBlur', 'uGl', 'uAl']) locE1[n] = gl.getUniformLocation(progE1, n);
+      locE.uTex = gl.getUniformLocation(progE, 'uTex');
       return true;
     } catch (e) { console.warn('Prism: sin WebGL, vidrio aproximado', e); gl = null; glFailed = true; return false; }
   }
@@ -460,8 +476,18 @@ void main() {
   // and the nucleus draws back into its place in the composition, the others and the glass coming in round it.
   // (Every circle keeps its layer: the nucleus covers by growing, the ones over it fade.)
   function buildE(des, balls, S, g = 0, m = '#000000') {
-    const R = S / 2 - 3 * S / SIZE, L = locE, n = des.length, flat = rgb01(m), e = g * g * (3 - 2 * g);
-    begin(progE, L, S);
+    const R = S / 2 - 3 * S / SIZE, n = des.length, flat = rgb01(m), e = g * g * (3 - 2 * g);
+    // pass 1: the circles into a texture of the drawing's size
+    const S1 = Math.max(32, Math.round(S * eQ)); // (the circles' picture: smaller while moving, eQ)
+    if (!eFbo || eFbo.S !== S1) {
+      if (eFbo) { gl.deleteTexture(eFbo.t); gl.deleteFramebuffer(eFbo.f); }
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S1, S1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+      const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      eFbo = { t, f, S: S1 };
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, eFbo.f); gl.viewport(0, 0, S1, S1); gl.useProgram(progE1); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    const L = locE1;
     const B = new Float32Array(80), G = new Float32Array(180), Sh = new Float32Array(120), SR = new Float32Array(40), M = new Float32Array(60), A = new Float32Array(20);
     const mix3 = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
     des.forEach((b, i) => {
@@ -473,16 +499,25 @@ void main() {
       A[i] = nuc ? 1 : 1 - e;
     });
     gl.uniform1fv(L.uAl, A); gl.uniform1f(L.uGl, 1 - e);
-    gl.uniform2f(L.uRes, S, S); gl.uniform1f(L.uScale, (S / 2) / R); gl.uniform1i(L.uN, n);
-    gl.uniform4fv(L.uB, B); gl.uniform3fv(L.uG, G); gl.uniform3fv(L.uS, Sh); gl.uniform2fv(L.uSR, SR); gl.uniform3fv(L.uM, M);
-    gl.uniform1f(L.uRefr, GLASS.refraction * E_GLASS.k); gl.uniform1f(L.uRP, E_GLASS.p); gl.uniform1f(L.uDepth, GLASS.depth); gl.uniform1f(L.uDisp, GLASS.dispersion);
-    gl.uniform1f(L.uLight, GLASS.light); gl.uniform1f(L.uSplay, GLASS.splay); gl.uniform1f(L.uBlur, GLASS.blur / 4); gl.uniform1f(L.uAng, GLASS.lightAngle);
-    gl.uniform1f(L.uLine, Math.max(.004, 1.1 / R));
+    gl.uniform2f(L.uRes, S1, S1); gl.uniform1f(L.uScale, (S / 2) / R); gl.uniform1i(L.uN, n);
+    gl.uniform4fv(L.uB, B); gl.uniform3fv(L.uG, G); gl.uniform3fv(L.uS, Sh); gl.uniform2fv(L.uSR, SR); gl.uniform3fv(L.uM, M); gl.uniform1f(L.uBlur, GLASS.blur / 4);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // pass 2: the glass, reading that picture, into the drawing (or its cell of the sheet)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    begin(progE, locE, S); const L2 = locE;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, eFbo.t); gl.uniform1i(L2.uTex, 0); gl.uniform1f(L2.uGl, 1 - e);
+    gl.uniform2f(L2.uRes, S, S); gl.uniform1f(L2.uScale, (S / 2) / R);
+    gl.uniform1f(L2.uRefr, GLASS.refraction * E_GLASS.k); gl.uniform1f(L2.uRP, E_GLASS.p); gl.uniform1f(L2.uDepth, GLASS.depth); gl.uniform1f(L2.uDisp, GLASS.dispersion);
+    gl.uniform1f(L2.uLight, GLASS.light); gl.uniform1f(L2.uSplay, GLASS.splay); gl.uniform1f(L2.uAng, GLASS.lightAngle);
+    gl.uniform1f(L2.uLine, Math.max(.004, 1.1 / R));
     return finish(S);
   }
   // how Figma's glass bends near the rim, fitted on the four E designs: the pull towards the middle reaches k (in
   // the sphere's radius, 1 = the middle itself) at the rim, rising as the power p across the depth
   const E_GLASS = { k: .8, p: 4, bs: 1 };
+  // the share of the drawing's size the circles' picture is worked out at: all of it for a still prism, less for the
+  // ones drawn again at every step while they move (the glass softens it anyway)
+  let eQ = 1;
   function buildGL(cols, balls, S, style = 'a') {
     if (!glInit()) return null;
     begin(prog, loc, S);
@@ -609,6 +644,9 @@ void main() {
   window.PrismSprite = {
     // how many different drawings of a colour (E, built anew each: more of them)
     get VARIANTS() { return this.style === 'e' ? 16 : 6; },
+    // a frame starts (the page calls it before drawing the prisms): pending tells, after, whether some drawings were
+    // left for the next frame
+    frame() { this._t0 = performance.now(); this.pending = false; }, _t0: 0, pending: false,
     // Caracteres: how many parallels (lines of characters) a sphere has
     get glyphRows() { return glyphRows; }, set glyphRows(v) { glyphRows = Math.max(3, Math.min(60, Math.round(v) || 15)); },
     // the nucleus's growth in steps (a drawing per step): fine enough that zooming through it reads as continuous
@@ -633,8 +671,17 @@ void main() {
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px, g)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
       const gq = Math.round(g * this.G_STEPS) / this.G_STEPS;
-      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows : '');
-      let s = cache.get(k); if (!s) { if (cache.size > 200) cache.clear(); s = build(cols, variant, 0, 0, 1, res, st, sd, gq); cache.set(k, s); }
+      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, kb = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|', tail = st === 'g' ? '|' + glyphRows : '', k = kb + gq + tail;
+      let s = cache.get(k);
+      if (!s) {
+        // (a frame makes new drawings for BUDGET ms at most; past it, the nearest step already drawn stands in, and
+        // the page draws again to go on: zooming through the change keeps its pace instead of stopping for them all)
+        if (performance.now() - this._t0 > BUDGET) {
+          for (let d = 1; d <= this.G_STEPS && !s; d++) for (const sg of [-1, 1]) { const q2 = Math.round((gq + sg * d / this.G_STEPS) * this.G_STEPS) / this.G_STEPS; if (q2 < 0 || q2 > 1) continue; const f = cache.get(kb + q2 + tail); if (f) { s = f; break; } }
+          if (s) { this.pending = true; return s; }
+        }
+        if (cache.size > 200) cache.clear(); eQ = 1; s = build(cols, variant, 0, 0, 1, res, st, sd, gq); cache.set(k, s);
+      }
       return s;
     },
     // What to draw for a prism now: [[sprite, 1, sx, sy, size]] (sx…: its square in an atlas, if it is in one).
@@ -646,7 +693,7 @@ void main() {
       let s = live.get(q.k);
       if (!s) {
         // (Caracteres: drawn again on the canvas it had the step before)
-        const pk = q.st === 'g' ? q.k : null, img = build(q.cols, variant, q.tq, anim.move, anim.turb, q.res, q.st, q.sd, q.gq, pk && gPool.get(pk));
+        eQ = .65; const pk = q.st === 'g' ? q.k : null, img = build(q.cols, variant, q.tq, anim.move, anim.turb, q.res, q.st, q.sd, q.gq, pk && gPool.get(pk));
         if (pk) { if (gPool.size > 300) gPool.clear(); gPool.set(pk, img); }
         s = [img, 1]; live.set(q.k, s);
       }
@@ -684,6 +731,7 @@ void main() {
       const h = y + shelf; if (put.length < 2) return;
       if (glCv.width < w || glCv.height < h) { glCv.width = Math.max(glCv.width, w); glCv.height = Math.max(glCv.height, h); }
       gl.viewport(0, 0, glCv.width, glCv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      eQ = .65;
       for (const [[q, variant], px0, py0] of put) { cell = [px0, glCv.height - py0 - q.res]; build(q.cols, variant, q.tq, anim.move, anim.turb, q.res, q.st, q.sd, q.gq); }
       cell = null;
       // the sheet copied out once (a canvas of its own for each sheet of this moment: an earlier one is still in use)

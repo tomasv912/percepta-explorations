@@ -1326,7 +1326,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   ctx.save();
   for (const [c, x, y, z, a] of fades) { ctx.globalAlpha = a; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, z / 2, 0, Math.PI * 2); ctx.fill(); }
   const pal = palNow(S), anim = S.pMove > 0 ? { t: prismT, move: S.pMove, speed: S.pSpeed, turb: S.pTurb } : null;
-  PrismSprite.style = S.pType === 'g' ? 'g' : 'e'; PrismSprite.glyphRows = S.gRows; PrismSprite.seed = S.seed; PrismSprite.setGlass({ refraction: S.gRefr, depth: S.gDepth, dispersion: S.gDisp, light: S.gLight, blur: S.gBlur }); const ex = PrismSprite.extent(); // (B's drawing is larger: its glow)
+  PrismSprite.style = S.pType === 'g' ? 'g' : 'e'; PrismSprite.glyphRows = S.gRows; PrismSprite.frame(); PrismSprite.seed = S.seed; PrismSprite.setGlass({ refraction: S.gRefr, depth: S.gDepth, dispersion: S.gDisp, light: S.gLight, blur: S.gBlur }); const ex = PrismSprite.extent(); // (B's drawing is larger: its glow)
   const vOf = p => Math.floor((p.pick ?? .5) * 997) % PrismSprite.VARIANTS;
   // moving: every drawing this frame needs, made at once (one sheet on the graphics card, copied out once)
   if (anim) PrismSprite.prepare(pal, anim, prisms.map(([c, , , z, , p, g]) => [prismColor(c), vOf(p), z * ex * dev, g]));
@@ -1651,6 +1651,7 @@ function render() {
   if (prismOn()) { prismT = prismClock = performance.now() / 1000; prismBusy = false; }
   drawB(ctx, list); viewQ = 1;
   // moving bubbles: the picture is drawn again every frame while prisms show
+  if (prismOn() && PrismSprite.pending && !filming) prismBusy = true; // (some drawings left for the next frame)
   cancelAnimationFrame(prismRaf); if (prismOn() && ((S.pMove > 0 && prismSeen) || prismBusy) && !filming) prismRaf = requestAnimationFrame(prismTick); // (and while some are turning)
   $('#stats').textContent = `${list.length.toLocaleString('es')} píxeles · ${modelName} · arrastrá para girar, con Shift para mover (doble clic: centrar)`;
 }
