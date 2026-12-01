@@ -65,6 +65,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   Rótulos largos: acortalos en el mapa `SHORT` de `toolbar.js`. Solo el dial que se mueve llega a la herramienta.
 - Lo que se saca de la interfaz pero el código sigue leyendo va envuelto en `.gone` (queda en su valor fijo).
 - **La cámara es independiente:** cambiar un parámetro nunca reencuadra ni hace zoom out; solo otro modelo se reencuadra.
+- **Zoom con la rueda sin flicker:** mientras gira, los puntos que hay se escalan como una imagen (no se vuelven a
+  sortear en cada paso); al detenerse (200 ms) entra el set nuevo con un fundido punto por punto (`zoomFrom`, `dissolving`).
 - **Imagen:** se carga de frente (0°), no rota salvo con la herramienta **Rotación** (barra izquierda); Relieve y Cortar
   saltos en 0 por defecto; las líneas siguen la profundidad de la foto aunque Relieve sea 0.
 - Barra izquierda (tipo Adobe): **Profundidad** (Lejos / Cerca achica o agranda los puntos) y Rotación (solo Imagen).
