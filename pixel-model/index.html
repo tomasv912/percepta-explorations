@@ -1025,41 +1025,51 @@ let scene = null;
 // form and stops where the surface turns away or is hidden. Separación is the distance between levels. Along a line
 // the light sets the pixels: closer together where dark (frequency modulation) or, with Modular el tamaño, evenly
 // spaced and smaller the lighter it is, down to nothing.
-// contour(buf, …) → [x, y, z, dark, …] in view units, one point per crossing.
-function contour(buf, cp, spn, fo, gap, pitch) {
-  // Sampled in columns pitch apart across the picture (Tamaño + Espacio entre píxeles): in each, the line crosses
-  // between two rows of the same surface (not across a jump in depth); so along a line the pixels sit evenly, and
-  // they line up in columns.
+// contour(buf, …) → [x, y, z, dark, w, m, n, …] in view units, one point per crossing (RAW of them a point).
+// Stable under zoom: the columns and the levels are counted on the model (from its middle), not on the screen, so a
+// point stays on the same spot of the model whatever the zoom; and they come in halves: pitch and gap are the coarse
+// grid's, and every other column and level (m or n odd) is the fine grid's, there with weight w (0–1). Zooming in, the
+// fine ones grow in between (w 0 → 1) until they are as far apart as the coarse ones were, and then they are the coarse
+// grid; zooming out, the other way. (Counted on the screen, every zoom laid the grid on other spots of the model: all the
+// points jumped, a flicker.) m, n: where the column and the level are on the model: what each point is known by.
+const RAW = 7;
+function contour(buf, cp, spn, fo, gap, pitch, w) {
   const { W, H, k, box, depth, mask, lit, ldep } = buf, out = [], jump = 6 / k;
-  const lev = new Float32Array(W * H);
-  // the lines follow the surface's depth (a picture's: its depth map too, so they follow its form even laid flat)
-  for (let i = 0; i < W * H; i++) if (mask[i]) { const Y = box.y0 + (Math.floor(i / W) + .5) / k, d = depth[i] * spn + (ldep ? ldep[i] : 0); lev[i] = (Y * (1 - fo) + (Y * cp - d) * fo) / gap; }
-  for (let X = box.x0 + pitch / 2; X < box.x1; X += pitch) {
-    const gx = (X - box.x0) * k - .5, i0 = Math.max(0, Math.min(W - 2, Math.floor(gx))), fx = Math.min(1, Math.max(0, gx - i0));
+  const lev = new Float32Array(W * H), half = gap / 2, step = pitch / 2;
+  // the levels on the fine grid (each one a half of the coarse gap)
+  for (let i = 0; i < W * H; i++) if (mask[i]) { const Y = box.y0 + (Math.floor(i / W) + .5) / k, d = depth[i] * spn + (ldep ? ldep[i] : 0); lev[i] = (Y * (1 - fo) + (Y * cp - d) * fo) / half; }
+  for (let m = Math.ceil(box.x0 / step); m * step < box.x1; m++) {
+    const X = m * step, gx = (X - box.x0) * k - .5, i0 = Math.max(0, Math.min(W - 2, Math.floor(gx))), fx = Math.min(1, Math.max(0, gx - i0));
     const ok = y => mask[y * W + i0] && mask[y * W + i0 + 1] && Math.abs(depth[y * W + i0] - depth[y * W + i0 + 1]) <= jump;
     const at = (A, y) => A[y * W + i0] * (1 - fx) + A[y * W + i0 + 1] * fx;
+    const wm = m % 2 ? w : 1;
+    if (wm <= 0) continue;
     for (let y = 0; y < H - 1; y++) {
       if (!ok(y) || !ok(y + 1)) continue;
       const da = at(depth, y), db = at(depth, y + 1); if (Math.abs(db - da) > jump) continue;
       const a = at(lev, y), b = at(lev, y + 1); if (Math.floor(a) === Math.floor(b)) continue;
       for (let L = Math.floor(Math.min(a, b)) + 1; L <= Math.max(a, b); L++) {
+        const wn = L % 2 ? w : 1, ww = Math.min(wm, wn); if (ww <= 0) continue;
         const t = (L - a) / (b - a);
-        out.push(X, box.y0 + (y + t + .5) / k, da + (db - da) * t, 1 - (at(lit, y) + (at(lit, y + 1) - at(lit, y)) * t));
+        // (known by where it is on the model, not by its count on this grid: the count changes at each halving)
+        out.push(X, box.y0 + (y + t + .5) / k, da + (db - da) * t, 1 - (at(lit, y) + (at(lit, y + 1) - at(lit, y)) * t), ww, Math.round(X * 4096), Math.round(L * half * 4096));
       }
     }
   }
   return out;
 }
+// a point's own number (its column and level on the model): what it is picked and coloured by, the same at any zoom
+const hashMN = (m, n, s) => { let h = Math.imul(m * 374761393 + n * 668265263 + s * 1442695041, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 // The level-line points kept and how big: dense where dark (FM), or, with Modular el tamaño, sized by the dark (AM).
 // Each is a circle, and none comes closer to another than Espacio entre píxeles (the darkest are placed first; on a
 // line the pitch already keeps them apart, between lines this check does).
 function linePick(raw, kA, r, at) {
   const out = [], t = S.threshold, dens = clamp(count() / 40000, .03, 1), tone = dark => t ? (dark < t ? 0 : (dark - t) / (1 - t)) : dark;
   const cand = [];
-  for (let i = 0; i < raw.length; i += 4) {
-    const tn = tone(raw[i + 3]);
-    if (S.lineAM) { const sc = Math.pow(tn, .75 * S.contrast / 1.6); if (sc >= .08) cand.push([i, (S.sizeMin + (S.sizeMax - S.sizeMin) * sc) / S.sizeMax, tn]); }
-    else if (r() < Math.min(1, (Math.pow(tn, S.contrast * .55) * 1.7 + .03) * dens)) cand.push([i, undefined, tn]); // FM: dark lines nearly full, light ones broken
+  for (let i = 0; i < raw.length; i += RAW) {
+    const tn = tone(raw[i + 3]), w = raw[i + 4], w2 = w * w * (3 - 2 * w); // (a point of the fine grid: as big as its weight)
+    if (S.lineAM) { const sc = Math.pow(tn, .75 * S.contrast / 1.6); if (sc >= .08) cand.push([i, (S.sizeMin + (S.sizeMax - S.sizeMin) * sc) / S.sizeMax * w2, tn]); }
+    else if (hashMN(raw[i + 5], raw[i + 6], S.seed) < Math.min(1, (Math.pow(tn, S.contrast * .55) * 1.7 + .03) * dens)) cand.push([i, w < 1 ? w2 : undefined, tn]); // FM: dark lines nearly full, light ones broken (picked by each point's own number: the same ones at any zoom)
   }
   cand.sort((a, b) => b[2] - a[2]);
   const gap = S.lineDot, cell = S.size + gap, grid = new Map(), key = (cx, cy) => cx * 100003 + cy;
@@ -1082,7 +1092,7 @@ const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r(
 // Caos: each point off its line by up to amt (view units). With Pasaje (1B too), by how far it is from the Orden handle:
 // all of Caos at the Caos handle, none at Orden (the line clean), easing between them.
 function jitterRaw(raw, amt, r, box, kA) {
-  if (amt > 0) for (let i = 0; i < raw.length; i += 4) {
+  if (amt > 0) for (let i = 0; i < raw.length; i += RAW) {
     const f = S.blend && box ? 1 - PerceptaOrder(((raw[i] - box.x0) * kA + S.panX) / AW, ((raw[i + 1] - box.y0) * kA + S.panY) / AH, S.blendA, S.blendB) : 1;
     const gx = gauss(r), gy = gauss(r); raw[i] += gx * amt * .5 * f; raw[i + 1] += gy * amt * .5 * f;
   }
@@ -1170,8 +1180,11 @@ function stableFrame(yaw = S.yaw, fast, main) {
 }
 function lineStipple(sc, r) {
   const { buf, box } = sc, kA = AW / (box.x1 - box.x0), p = S.pitch * Math.PI / 180;
-  const raw = jitterRaw(contour(buf, Math.cos(p), Math.sin(p), S.lineFollow, S.lineGap / kA, (S.size + S.lineDot) / kA), S.chaos * S.lineGap * 1.6 / kA, r, box, kA);
-  return linePick(raw, kA, r, box).map(([i, s]) => ({ x: (raw[i] - box.x0) * kA + S.panX, y: (raw[i + 1] - box.y0) * kA + S.panY, tone: raw[i + 3], pick: r(), sc: s, rgb: colAt(buf, raw[i], raw[i + 1]) }));
+  // the coarse grid for this zoom (zS: the model's own scale on the artboard): the screen's gap and pitch at the last
+  // halving below it, so they keep their places on the model until the next one; w, how far towards that next one
+  const lz = Math.log2(zS()), f = lz - Math.floor(lz), g2 = 2 ** f;
+  const raw = jitterRaw(contour(buf, Math.cos(p), Math.sin(p), S.lineFollow, S.lineGap / kA * g2, (S.size + S.lineDot) / kA * g2, f), S.chaos * S.lineGap * 1.6 / kA, r, box, kA);
+  return linePick(raw, kA, r, box).map(([i, s]) => ({ x: (raw[i] - box.x0) * kA + S.panX, y: (raw[i + 1] - box.y0) * kA + S.panY, tone: raw[i + 3], pick: hashMN(raw[i + 5], raw[i + 6], S.seed + 7), sc: s, rgb: colAt(buf, raw[i], raw[i + 1]) }));
 }
 function stipple(n, r, sc = scene) {
   if (S.lines) return lineStipple(sc, r);
@@ -1587,8 +1600,7 @@ function sync(fast) {
   const seedEl = $('#seed'); if (seedEl.value !== String(S.seed)) seedEl.value = S.seed;
   if (S.aspect + S.orient !== artKey) { artKey = S.aspect + S.orient; setArtboard(); S.panX = S.panY = 0; if (typeof crop !== 'undefined') { crop = null; cropStack = []; cropUI(); } }
   const k = JSON.stringify([zRes(900), modelName, presetSeed, AW, AH, S.yaw, S.pitch, zS(), S.lightAz, S.lightEl, S.ambient, S.shadow, count(), S.size, S.sizeMin, S.contrast, S.threshold, S.edge, S.jitter, S.seed, S.lines, S.lineGap, S.lineFollow, S.lineAM, S.lineDot, S.chaos, S.square, S.anim === 'stable', S.lines && S.blend && [S.blendA, S.blendB]]);
-  if (zoomHold && pts && k !== key && key && JSON.stringify(JSON.parse(k).map((v, i) => i === 7 ? 0 : v)) === JSON.stringify(JSON.parse(key).map((v, i) => i === 7 ? 0 : v))) { /* zooming: the same pixels, scaled (render) */ }
-  else if (k !== key || (!fast && fastNext)) { const was = pts && zoomFrom(); fastNext = !!fast; pts = build(fast); key = k; ptsPan = [S.panX, S.panY]; ptsZ = zS(); if (was) dissolveFrom(was); }
+  if (k !== key || (!fast && fastNext)) { fastNext = !!fast; pts = build(fast); key = k; ptsPan = [S.panX, S.panY]; }
   // Moved in the frame (Shift + drag): the same pixels, shifted; nothing is re-sampled.
   if (ptsPan[0] !== S.panX || ptsPan[1] !== S.panY) { const dx = S.panX - ptsPan[0], dy = S.panY - ptsPan[1]; for (const p of pts) { p.x += dx; p.y += dy; } ptsPan = [S.panX, S.panY]; }
   if (S.anim !== prevAnim) { prevAnim = S.anim; for (const p of pts) p.dx = p.dy = p.vx = p.vy = 0; lastT = 0; }
@@ -1597,33 +1609,8 @@ function sync(fast) {
   schedule();
 }
 function schedule() { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); }
-// Zooming with the wheel used to sample the model anew at every step (the pixels are spread over the view, so
-// another zoom is another set of them): every step all of them jumped, a flicker. Now, while the wheel turns, the
-// pixels already there are only spread out or drawn together, as a picture scaled (around the model's middle),
-// and once it stops the new set comes in by a dissolve: pixel by pixel, the old ones giving way to the new, never a
-// jump of all at once (and never a crossfade, which would dim the picture half way).
-let zoomHold = false, ptsZ = 0, dissolve = null;
-const DISSOLVE_MS = 320;
-function zoomFrom() {
-  if (!pts || !ptsZ || Math.abs(zS() / ptsZ - 1) < 1e-6) return null;
-  const r = zS() / ptsZ, ox = AW / 2 + S.panX, oy = AH / 2 + S.panY;
-  return pts.map(p => ({ ...p, x: ox + (p.x - ox) * r, y: oy + (p.y - oy) * r, sc: (p.sc ?? 1) * r }));
-}
-const dHash = i => { let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
-function dissolveFrom(old) {
-  if (prismOn() && prismSeen) return; // (the prisms keep their own state per pixel: no mixing of two sets there)
-  dissolve = { old, t0: performance.now() };
-}
-function dissolving() {
-  if (!dissolve || !pts) return null;
-  const t = (performance.now() - dissolve.t0) / DISSOLVE_MS;
-  if (t >= 1) { dissolve = null; return null; }
-  cancelAnimationFrame(dissolve.raf); dissolve.raf = requestAnimationFrame(render);
-  const e = t * t * (3 - 2 * t), out = [];
-  for (let i = 0; i < dissolve.old.length; i++) if (dHash(i) >= e) out.push(dissolve.old[i]);
-  for (let i = 0; i < pts.length; i++) if (dHash(i + 7919) < e) out.push(pts[i]);
-  return out;
-}
+// Zooming with the wheel draws the picture again at every step: the pixels are laid on the model, not on the screen (see
+// contour), so the same ones stay where they are and only every other line and column fades in or out between halvings.
 // The animation bar sits on the picture: centred on it, a little above its bottom edge.
 let barAt = '';
 function placeBar() {
@@ -1655,7 +1642,7 @@ function render() {
   const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, pw, ph);
   const v = viewBox(), z = AW / v.w;
   ctx.setTransform(cv.width / AW * z, 0, 0, cv.height / AH * z, -v.x * cv.width / AW * z, -v.y * cv.height / AH * z);
-  const list = shown || zoomFrom() || dissolving() || pts;
+  const list = shown || pts;
   if (!list) return;
   if (prismOn()) { prismT = prismClock = performance.now() / 1000; prismBusy = false; }
   drawB(ctx, list); viewQ = 1;
@@ -1749,7 +1736,7 @@ frame.addEventListener('dblclick', () => { if (S.panX || S.panY) { S.panX = S.pa
 addEventListener('keydown', e => { if (e.key === 'Shift' && !turn) frame.classList.add('moving'); });
 addEventListener('keyup', e => { if (e.key === 'Shift' && !turn) frame.classList.remove('moving'); });
 frame.addEventListener('pointerup', endTurn); frame.addEventListener('pointercancel', endTurn);
-frame.addEventListener('wheel', e => { e.preventDefault(); S.zoom = clamp(S.zoom * Math.exp(-e.deltaY * .0015), .4, zMax()); zoomHold = true; sync(true); zoomHold = false; clearTimeout(frame.t); frame.t = setTimeout(() => sync(), 200); }, { passive: false });
+frame.addEventListener('wheel', e => { e.preventDefault(); S.zoom = clamp(S.zoom * Math.exp(-e.deltaY * .0015), .4, zMax()); sync(true); clearTimeout(frame.t); frame.t = setTimeout(() => sync(), 200); }, { passive: false });
 
 // ---------- Animation ----------
 // Every animation is a loop of Duración del loop seconds, played on screen and exported as is. A mano: the
