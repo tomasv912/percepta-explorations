@@ -21,7 +21,7 @@ http.createServer(async (req, res) => {
     if (url.pathname === '/api/presets') {
       if (req.method === 'GET') { res.writeHead(200, { 'content-type': TYPES['.json'] }); return res.end(await readFile(PRESETS).catch(() => '{"presets":[]}')); }
       if (req.method === 'PUT') {
-        let body = ''; for await (const c of req) { body += c; if (body.length > 5e6) throw new Error('too big'); }
+        let body = ''; for await (const c of req) { body += c; if (body.length > 60e6) throw new Error('too big'); }
         const presets = clean(JSON.parse(body).presets);
         await writeFile(PRESETS, JSON.stringify({ presets }, null, 2) + '\n');
         res.writeHead(200, { 'content-type': TYPES['.json'] }); return res.end(JSON.stringify({ ok: true, count: presets.length }));

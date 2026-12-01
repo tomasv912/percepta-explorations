@@ -155,3 +155,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 
 - `presets.json` en la raíz: compartidos por todo el repo. Con `npm run dev`, "Guardar preset" escribe ahí (commit para
   compartirlo); sin eso, se guardan en el navegador y se descargan. Un preset es el look, nunca la cámara ni el modelo.
+- **Guardar animación** (en Presets): guarda todo para hacer el mismo video otra vez: todos los parámetros (la cámara
+  también), la timeline (pistas, curvas, Duración, Giro / Dispersión / Ruido, Cuadros, tamaño, formato) y el modelo de la
+  fuente y de cada keyframe de Forma, como **cómo hacerlo** (fuente, sus ajustes y su encuadre, `fit`), no sus triángulos.
+  Las imágenes van adentro (colores y profundidad en PNG, una vez cada una, `imgs`); un archivo 3D va con sus triángulos;
+  un **video no entra**: al abrirla, se pide subirlo de nuevo. En la lista dice "(animación)". `srcNow`, `srcPack`,
+  `srcModel`, `animLoad`. Si no entra en el navegador, se descarga.
