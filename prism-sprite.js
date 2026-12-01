@@ -810,9 +810,10 @@ void main() {
     // Moving: the prism drawn again for this moment (30 steps a second, the prisms in use only), never a blend of two
     // drawings (a blend of two semi-transparent glasses is dimmer than either: the prisms pulsed with it).
     frames(main, palette, variant = 0, anim = null, px = 0, g = 0) {
-      if (this.style === 'i' && g > 0 && glInit()) { // part way through the change: drawn for this frame (preparePhotos)
-        const q = this._photo(main, variant, px, g); let s = pLive.get(q.k);
-        if (!s) { s = [buildPhotoE(q.m, variant, q.res, q.gq), 1]; pLive.set(q.k, s); }
+      // part way through the change (Imágenes; Orbs standing still): drawn for this frame (prepareChange)
+      if (this._changing(anim, g) && glInit()) {
+        const q = this._photo(main, palette, variant, px, g); let s = pLive.get(q.k);
+        if (!s) { s = [this._drawChange(q, variant), 1]; pLive.set(q.k, s); }
         return [s];
       }
       if (!anim || !(anim.move > 0) || this.style === 'i') return [[this.get(main, palette, variant, null, px, g), 1]]; // (a photo doesn't move)
@@ -832,26 +833,32 @@ void main() {
       const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1];
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
-      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = st === 'g' || st === 'i' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS;
+      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = st === 'g' || st === 'i' ? 0 : Math.round(g * 512) / 512; // (drawn anew every step anyway: as fine as the change itself)
       if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
       return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : ''), res, cols, st, sd, tq, gq };
     },
     // Before drawing the moving prisms of a frame: all the drawings it needs, made at once on one atlas (one sheet on
     // the graphics card, copied out once), instead of each on a canvas of its own, copied out one by one.
     // reqs: [[main, variant, px, g], …]  (Caracteres is drawn on a 2D canvas, each on its own: no sheet)
-    // Imágenes in its change: the drawing's size (as big as it shows) and its step (fine: 512 across the change, so it
+    // Drawn for each frame while part way through the change, not from drawings kept by steps: Imágenes always, Orbs
+    // standing still (moving, every step of the movement is drawn anew already: _live). With 24 kept steps, and a
+    // frame's budget for new ones, the change went in jumps: it read as framed against the smooth zoom.
+    _changing(anim, g) { return this.style === 'i' ? g > 0 : this.style === 'e' && g > 0 && g < 1 && !(anim && anim.move > 0); },
+    // a prism in its change: the drawing's size (as big as it shows) and its step (fine: 512 across the change, so it
     // reads as continuous), and its key
-    _photo(main, variant, px, g) {
-      const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1], m = main.toLowerCase(), gq = Math.round(g * 512) / 512;
-      return { k: m + '|' + variant + '|' + res + '|' + gq, m, res, gq };
+    _photo(main, palette, variant, px, g) {
+      const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1], m = main.toLowerCase(), gq = Math.round(g * 512) / 512, st = this.style;
+      const cols = colsOf(m, (palette || []).map(x => x.toLowerCase()).filter(x => x !== m), variant, st, palette), sd = st === 'e' ? this.seed : 0;
+      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq, m, cols, sd, res, gq };
     },
-    // Before drawing a frame of Imágenes: the drawings of the prisms part way through their change, made at once on
-    // sheets (each its own square, 2 px apart), copied out once a sheet. Every frame anew: they change with the zoom.
-    preparePhotos(reqs) {
+    _drawChange(q, variant) { if (this.style === 'i') return buildPhotoE(q.m, variant, q.res, q.gq); eQ = 1; return build(q.cols, variant, 0, 0, 1, q.res, 'e', q.sd, q.gq); },
+    // Before drawing a frame: the drawings of the prisms part way through their change, made at once on sheets (each
+    // its own square, 2 px apart), copied out once a sheet. Every frame anew: they change with the zoom.
+    prepareChange(palette, anim, reqs) {
       pLive = new Map();
-      if (this.style !== 'i' || !glInit()) return;
+      if (!(this.style === 'i' || this.style === 'e') || !glInit()) return;
       const want = new Map();
-      for (const [main, variant, px, g] of reqs) { if (!(g > 0)) continue; const q = this._photo(main, variant, px, g); if (!want.has(q.k)) want.set(q.k, [q, variant]); }
+      for (const [main, variant, px, g] of reqs) { if (!this._changing(anim, g)) continue; const q = this._photo(main, palette, variant, px, g); if (!want.has(q.k)) want.set(q.k, [q, variant]); }
       if (!want.size) return;
       const GAP = 2, list = [...want.values()].sort((a, b) => b[0].res - a[0].res);
       let used = 0;
@@ -866,7 +873,7 @@ void main() {
         const h = y + shelf;
         if (glCv.width < w || glCv.height < h) { glCv.width = Math.max(glCv.width, w); glCv.height = Math.max(glCv.height, h); }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, glCv.width, glCv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-        for (const [[q, variant], px0, py0] of put) { cell = [px0, glCv.height - py0 - q.res]; buildPhotoE(q.m, variant, q.res, q.gq); }
+        for (const [[q, variant], px0, py0] of put) { cell = [px0, glCv.height - py0 - q.res]; this._drawChange(q, variant); }
         cell = null;
         const sheet = pSheets[used] || (pSheets[used] = canvas(2)); used++;
         if (sheet.width < w || sheet.height < h) { sheet.width = Math.max(sheet.width, w); sheet.height = Math.max(sheet.height, h); }

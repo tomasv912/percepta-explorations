@@ -149,8 +149,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven (con 2 px vacíos entre uno y otro: sin eso, un resto de la hoja
   dibujaba una línea de 1 px abajo); el cuadro se redibuja solo cuando cambian.
   Orbs se dibuja en **dos pasadas** (los círculos una vez a una textura, `FS_E1`; el vidrio la lee, `FS_E2`), y con
-  movimiento los círculos a 0,65 del tamaño. Sin movimiento, cada cuadro hace dibujos nuevos por 12 ms como máximo
-  (`BUDGET`): el resto usa el paso de la transición más cercano ya dibujado y se completa en el cuadro siguiente.
+  movimiento los círculos a 0,65 del tamaño. **La transición de los Orbs** (y la de Imágenes) se dibuja en cada cuadro
+  mientras está a mitad de camino, todas las partículas juntas en una hoja (`prepareChange`), con 512 pasos: con los 24
+  pasos guardados y el presupuesto de 12 ms por cuadro (`BUDGET`) se veía frameada. Quietas (punto plano o prisma
+  entero) siguen guardadas.
 - Zoom hasta que la partícula mida ~450 px. Sin profundidad de campo (se probó y se sacó).
 
 ## Descartado

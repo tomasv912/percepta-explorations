@@ -1357,7 +1357,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   const vOf = p => Math.floor((p.pick ?? .5) * 997) % PrismSprite.VARIANTS;
   // moving: every drawing this frame needs, made at once (one sheet on the graphics card, copied out once)
   if (anim) PrismSprite.prepare(pal, anim, prisms.map(([c, , , z, , p, g]) => [prismColor(c), vOf(p), z * ex * dev, g]));
-  PrismSprite.preparePhotos(PrismSprite.style === 'i' ? prisms.map(([c, , , z, , p, g]) => [prismColor(c), vOf(p), z * ex * dev, g]) : []); // (Imágenes changing: this frame's drawings at once)
+  PrismSprite.prepareChange(pal, anim, prisms.map(([c, , , z, , p, g]) => [prismColor(c), vOf(p), z * ex * dev, g])); // (prisms part way through their change: this frame's drawings at once)
   for (const [c, x, y, z, a, p, g] of prisms) {
     const Z = z * ex;
     const glyph = PrismSprite.style === 'g'; // (Caracteres: the colour's sphere over them, every frame: no steps)
