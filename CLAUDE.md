@@ -29,14 +29,17 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - `transiciones/` — **Transiciones**: subís una imagen y pasa de "puntos de color" a su imagen de bits y a la imagen
   original, o al revés (Dirección), para hacer transiciones. Primera: **Mapa de bits**. **Los puntos del comienzo son los
   de Pixel, exactamente**: `pixel-model/` corre en un iframe oculto con la misma imagen (su profundidad incluida) y el
-  mismo fondo, y entrega sus píxeles (posición, tamaño, color; `pixelDots`). Tramos de la timeline: **Orden** (cada punto
-  va a una celda de la grilla: bandas por altura, de izquierda a derecha; nada se cruza), **Cuadrado**, **Color** (desde
-  donde pasaste el mouse, los cuadrados crecen a píxel y toman el color de la imagen; Frente suave) e **Imagen** (las
-  celdas se van por opacidad mientras entra la imagen original, una al revés de la otra: nunca las dos enteras a la vez). Cada tramo es una barra para mover o estirar, con su curva (como en Pixel: un
-  botón con el ícono en la barra abre el menú Suave, Lineal, Entrada suave, Salida suave, Constante). **Clic en un tramo
-  lo elige**: en el panel, su aspecto (Brillo, Contraste, Saturación, Umbral) — cómo se ve la imagen al terminar ese tramo;
-  el aspecto pasa de un tramo al siguiente con la curva de cada uno (`lookAt`); **Ctrl / ⌘ Z** deshace y Ctrl Shift Z / Ctrl Y rehace. Exporta MP4 2K / Full HD. (No es la
-  "Transition" descartada: esta la pidieron así.)
+  mismo fondo, y entrega sus píxeles (posición, tamaño, color; `pixelDots`). Tres tramos: **Grilla** (cada punto va a
+  una celda de la forma — bandas por altura, de izquierda a derecha; nada se cruza — y en el camino se vuelve el cuadrado
+  de su celda: al llegar ya es la celda, con el color del punto de arriba; sin saltos), **Color** (desde donde pasaste el
+  mouse, los cuadrados toman el color de la imagen; Frente suave; solo cambia el color) e **Imagen** (las celdas se van
+  por opacidad mientras entra la imagen original, una al revés de la otra). **PNG sin fondo**: el color de cada celda es
+  la imagen sobre el fondo (el borde va a #FAFAFA en claro, #111111 en oscuro; nunca blanco en oscuro), las celdas vacías
+  son fondo, y **Comer bordes** (umbral sobre la transparencia, suavizada en dos celdas) achica la silueta; la imagen
+  original se recorta igual. Cada tramo: una barra para mover o estirar, su curva (como en Pixel: botón en la barra con
+  el menú Suave, Lineal, Entrada suave, Salida suave, Constante) y, al elegirlo con un clic, su aspecto en el panel
+  (Brillo, Contraste, Saturación, Umbral; el aspecto pasa de un tramo al siguiente con su curva, `lookAt`). **Ctrl / ⌘
+  Z** deshace y Ctrl Shift Z / Ctrl Y rehace. Exporta MP4 2K / Full HD. (No es la "Transition" descartada.)
 - `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Transiciones; sumar una herramienta: `EXPLORATIONS`;
   sin Home), paletas, toggle claro / oscuro, panel DialKit, presets compartidos entre mitades, etc. `photo-preset/`
   sigue, sin enlaces: se abre por su dirección.
