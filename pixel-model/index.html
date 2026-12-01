@@ -505,6 +505,10 @@ const DEFAULTS = {
 const S = structuredClone(DEFAULTS);
 if (new URLSearchParams(location.search).get('look') === 'prism') { S.bg = '#111111'; document.title = 'Prism'; } // Prism opens on the dark (and its panel is named so)
 const roundNow = () => true; // the pixel is always round
+// A lower Previsualización (the timeline open, not exporting) makes the model's own depth map smaller too: on every
+// frame the model is drawn into it to find what shows and how it is lit, the most of a frame's work, and it was
+// always 900 px whatever the view's quality
+const zRes = r => { try { return KF.open && kfQ > 1 && !filming ? Math.max(160, Math.round(r / kfQ)) : r; } catch (e) { return r; } }; // (KF not there yet while the page starts)
 const apartD = (dx, dy) => S.square ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -990,7 +994,7 @@ function build(fast, yaw) {
   const tris = viewTris(yaw), box = viewBoxNow();
   const az = S.lightAz * Math.PI / 180, el = S.lightEl * Math.PI / 180;
   const light = [Math.cos(el) * Math.cos(az), -Math.sin(el), Math.cos(el) * Math.sin(az) * -1 + .0001];
-  const buf = withAlbedo(Stipple3D.render(tris, box, fast ? 420 : 900, [light[0], light[1], Math.abs(light[2]) + .35], { ambient: S.ambient, shadowDim: 1 - S.shadow }));
+  const buf = withAlbedo(Stipple3D.render(tris, box, zRes(fast ? 420 : 900), [light[0], light[1], Math.abs(light[2]) + .35], { ambient: S.ambient, shadowDim: 1 - S.shadow }));
   const e = Stipple3D.edges(buf, .02 / zS()), r = rng(S.seed);
   // Cantidad is a density: the count for a model that would fill a third of the frame, scaled by the area it
   // actually covers, so a slender model is not crammed darker than a broad one.
@@ -1128,7 +1132,7 @@ function stableFrame(yaw = S.yaw, fast, main) {
   if (!stb.views[0]) stb.views[0] = stbView(0);
   for (let v = 1; v < STB_K; v++) { let d = Math.abs(v * 360 / STB_K - rel) % 360; d = Math.min(d, 360 - d); if (d <= 90 + 360 / STB_K / 2 + 1 && !stb.views[v]) stb.views[v] = stbView(v); }
   const tris = viewTris(yaw), box = viewBoxNow(), k = AW / (box.x1 - box.x0);
-  const zb = Stipple3D.render(tris, box, fast ? 600 : 900, [0, 0, 1], { shadows: false });
+  const zb = Stipple3D.render(tris, box, zRes(fast ? 600 : 900), [0, 0, 1], { shadows: false });
   if (main) scene = { buf: zb, e: Stipple3D.edges(zb, .02 / zS()), box };
   const y = yaw * Math.PI / 180, pp = S.pitch * Math.PI / 180, cy = Math.cos(y), sy = Math.sin(y), cp = Math.cos(pp), sp = Math.sin(pp);
   const { W, H, depth } = zb, bk = zb.k, eps = .03 / zS(), occR = 3 * bk / 390, out = [];
@@ -1312,7 +1316,8 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
       { const X = T.a * cx + T.c * cy + T.e, Y = T.b * cx + T.d * cy + T.f, m = z0 * dev; if (X < -m || Y < -m || X > CW + m || Y > CH + m) continue; } // off the canvas (zoomed in, most are)
       if (PRISM) { const e = sstep(0, 1, S.pMode === 'size' ? prismState(p, z0 * dev >= S.pFrom * (devicePixelRatio || 1) * viewQ) : prismState(p, prismZoomOn, S.pMode === 'stagger' ? prismDelay(p) : 0)); if (e > 0) { prisms.push([c, cx, cy, z0, e, p]); if (e < 1) fades.push([c, cx, cy, z0, 1 - e]); continue; } }
       // Líneas horizontales: circles
-      if (roundNow()) { g.moveTo(cx + z / 2, cy); g.arc(cx, cy, z / 2, 0, Math.PI * 2); continue; }
+      // (a lower Previsualización draws them square: at its size a circle and a square look the same, and cost less)
+      if (roundNow() && viewQ === 1) { g.moveTo(cx + z / 2, cy); g.arc(cx, cy, z / 2, 0, Math.PI * 2); continue; }
       if (line && hh) g.rect(cx - z / 2, cy - z / 2, z, z);
       else g.rect(Math.round((cx - z / 2) * q) / q, Math.round((cy - z / 2) * q) / q, z, z);
     }
@@ -1572,7 +1577,7 @@ function sync(fast) {
   if (!kfColorMid) updateBg(S.bgFlip); syncTheme(); // (a background part way through a Color change is no menu option) window.syncTools?.();
   const seedEl = $('#seed'); if (seedEl.value !== String(S.seed)) seedEl.value = S.seed;
   if (S.aspect + S.orient !== artKey) { artKey = S.aspect + S.orient; setArtboard(); S.panX = S.panY = 0; if (typeof crop !== 'undefined') { crop = null; cropStack = []; cropUI(); } }
-  const k = JSON.stringify([modelName, presetSeed, AW, AH, S.yaw, S.pitch, zS(), S.lightAz, S.lightEl, S.ambient, S.shadow, count(), S.size, S.sizeMin, S.contrast, S.threshold, S.edge, S.jitter, S.seed, S.lines, S.lineGap, S.lineFollow, S.lineAM, S.lineDot, S.chaos, S.square, S.anim === 'stable', S.lines && S.blend && [S.blendA, S.blendB]]);
+  const k = JSON.stringify([zRes(900), modelName, presetSeed, AW, AH, S.yaw, S.pitch, zS(), S.lightAz, S.lightEl, S.ambient, S.shadow, count(), S.size, S.sizeMin, S.contrast, S.threshold, S.edge, S.jitter, S.seed, S.lines, S.lineGap, S.lineFollow, S.lineAM, S.lineDot, S.chaos, S.square, S.anim === 'stable', S.lines && S.blend && [S.blendA, S.blendB]]);
   if (k !== key || (!fast && fastNext)) { fastNext = !!fast; pts = build(fast); key = k; ptsPan = [S.panX, S.panY]; }
   // Moved in the frame (Shift + drag): the same pixels, shifted; nothing is re-sampled.
   if (ptsPan[0] !== S.panX || ptsPan[1] !== S.panY) { const dx = S.panX - ptsPan[0], dy = S.panY - ptsPan[1]; for (const p of pts) { p.x += dx; p.y += dy; } ptsPan = [S.panX, S.panY]; }
@@ -2541,7 +2546,7 @@ function kfOpen(on) {
       kfSeek(videoSource.currentTime);
     } else { kfMediaPending = null; videoSource.start(); }
   } else $('#kf-dur').disabled = false;
-  if (on) kfDraw(); schedule();
+  if (on) kfDraw(); sync(); // (the model again: its depth map follows Previsualización while the timeline is open)
 }
 const kfX = t => t / KF.dur * 100 + '%';
 const kfAt = e => { const r = kfArea.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width) * KF.dur; };
@@ -2692,7 +2697,7 @@ $('#kf-clear').addEventListener('click', () => { if (!kfCount()) return; if (KF.
 // Previsualización: remembered by the browser (a convenience: nothing else depends on it)
 try { kfQ = [1, 2, 3, 4].includes(+localStorage.getItem('percepta-preview-q')) ? +localStorage.getItem('percepta-preview-q') : 1; } catch (e) {}
 $('#kf-q').value = String(kfQ);
-$('#kf-q').addEventListener('change', e => { kfQ = +e.target.value || 1; try { localStorage.setItem('percepta-preview-q', kfQ); } catch (err) {} render(); });
+$('#kf-q').addEventListener('change', e => { kfQ = +e.target.value || 1; try { localStorage.setItem('percepta-preview-q', kfQ); } catch (err) {} if (KF.playing) render(); else if (KF.open) kfSeek(KF.t); else sync(); });
 $('#kf-dur').addEventListener('change', e => { KF.dur = clamp(+e.target.value || 5, .5, 120); e.target.value = KF.dur; KF.t = Math.min(KF.t, KF.dur); kfDraw(); });
 $('#kf-fps').value = '30';
 for (const [id, k, lo, hi] of [['#kf-mrot', 'mRot', -720, 720], ['#kf-mspread', 'mSpread', 0, 300], ['#kf-mnoise', 'mNoise', 0, 400]]) {

@@ -79,8 +79,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - Se pega a los keyframes puestos; con Shift, a las marcas de la regla. Selección por caja para mover o borrar varios.
 - Videos 4K / 2K / Full HD, MP4 / GIF / PNG; la exportación sigue la timeline.
 - **Previsualización** (al lado de Duración, como en After Effects): Alta, Mitad, Un tercio, Un cuarto. Baja la
-  resolución del viewport mientras la timeline está abierta (píxeles cuadrados); no cambia la exportación ni dónde
-  aparecen los prismas. El navegador la recuerda.
+  resolución del viewport mientras la timeline está abierta (píxeles cuadrados) y también la del mapa de profundidad
+  interno del modelo (`zRes`, lo que más pesa por cuadro); en baja, los puntos se dibujan cuadrados. No cambia la
+  exportación ni dónde aparecen los prismas. El navegador la recuerda.
 
 ## Prism
 
