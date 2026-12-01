@@ -362,7 +362,7 @@ function paintConc(ctx, W, H, T) {
   const far = Math.max(Math.hypot(ox, oy), Math.hypot(W - ox, oy), Math.hypot(ox, H - oy), Math.hypot(W - ox, H - oy)) || 1;
   const sp = S.ph.spread, uLin = clamp((t - sp.a) / Math.max(1e-3, sp.b - sp.a)), uS = EASE[sp.ease](uLin);
   const fill = c => { ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; };
-  const base = 1 - pI;
+  const base = 1; // (the picture covers them as it comes: pictureOver)
   if (pI < 1) {
     // the dots, gathering (and fading as the cells come out of them)
     if (uS < 1) {
@@ -384,12 +384,21 @@ function paintConc(ctx, W, H, T) {
       }
     }
   }
-  if (pI > 0) {
-    ctx.globalAlpha = pI;
-    if (cells.list.every(c => c.mask >= 1)) ctx.drawImage(imageWith(LK, W, H), 0, 0, W, H);
-    else { const L = document.createElement('canvas'); L.width = W; L.height = H; const lx = L.getContext('2d'); lx.drawImage(imageWith(LK, W, H), 0, 0, W, H); lx.globalCompositeOperation = 'destination-in'; lx.drawImage(shapeMask(W, H), 0, 0); ctx.drawImage(L, 0, 0); }
-  }
   ctx.globalAlpha = 1;
+  pictureOver(ctx, W, H, LK, pI);
+}
+// Imagen: the cells and the picture cross-fade as two whole frames, each with the background under it: the cells (drawn
+// whole, before) by 1 − p, the picture by p, always adding up to all of it. (Each fading on its own over the
+// background let the background through half way: the picture dimmed and came back.)
+let picLayer = null;
+function pictureOver(ctx, W, H, LK, p) {
+  if (!(p > 0)) return;
+  const L = picLayer && picLayer.width === W && picLayer.height === H ? picLayer : (picLayer = Object.assign(document.createElement('canvas'), { width: W, height: H }));
+  const lx = L.getContext('2d'); lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1;
+  lx.clearRect(0, 0, W, H); lx.drawImage(imageWith(LK, W, H), 0, 0, W, H);
+  if (!cells.list.every(c => c.mask >= 1)) { lx.globalCompositeOperation = 'destination-in'; lx.drawImage(shapeMask(W, H), 0, 0); }
+  lx.globalCompositeOperation = 'destination-over'; lx.fillStyle = S.dark ? BLACK : WHITE; lx.fillRect(0, 0, W, H); lx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = p; ctx.drawImage(L, 0, 0); ctx.globalAlpha = 1;
 }
 // the original picture through the look (worked out again only when the look or the size changes)
 let lookImg = null;
@@ -430,9 +439,7 @@ function paint(ctx, W, H, T) {
     else ctx.fillRect(x - h, y - h, size, size);
   };
   const cellSize = cell => cell.toneL <= 0 ? 0 : cs * (S.sizeMin + (S.sizeMax - S.sizeMin) * cell.toneL);
-  // Imagen: the picture comes in as the cells go out, by opacity, the one the inverse of the other (the cells are never
-  // left whole under the coming picture, nor the picture over the whole cells)
-  ctx.globalAlpha = 1 - pI;
+  // (Imagen: the cells go out as the picture comes in, cross-faded as two whole frames: pictureOver)
   if (pI < 1) {
     if (t < S.ph.order.b) {
       // on their way: every one of Pixel's dots, from where Pixel draws it to its cell, from its size to its cell's
@@ -451,17 +458,7 @@ function paint(ctx, W, H, T) {
     }
   }
   // Imagen: the cells give way to the original picture
-  if (pI > 0) {
-    // the original picture, within the shape (Comer bordes), on the background
-    ctx.globalAlpha = pI;
-    if (cells.list.every(c => c.mask >= 1)) ctx.drawImage(imageWith(LK, W, H), 0, 0, W, H);
-    else {
-      const L = document.createElement('canvas'); L.width = W; L.height = H; const lx = L.getContext('2d');
-      lx.drawImage(imageWith(LK, W, H), 0, 0, W, H); lx.globalCompositeOperation = 'destination-in'; lx.drawImage(shapeMask(W, H), 0, 0);
-      ctx.drawImage(L, 0, 0);
-    }
-  }
-  ctx.globalAlpha = 1;
+  pictureOver(ctx, W, H, LK, pI);
 }
 
 // ---------- view ----------

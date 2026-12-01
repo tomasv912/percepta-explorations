@@ -32,7 +32,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   mismo fondo, y entrega sus píxeles (posición, tamaño, color; `pixelDots`). Tramos de la timeline: **Orden** (cada punto
   va a una celda de la grilla: bandas por altura, de izquierda a derecha; nada se cruza), **Cuadrado**, **Color** (desde
   donde pasaste el mouse, los cuadrados crecen a píxel y toman el color de la imagen; Frente suave) e **Imagen** (las
-  celdas se van por opacidad mientras entra la imagen original, una al revés de la otra: nunca las dos enteras a la vez).
+  celdas se van por opacidad mientras entra la imagen original, una al revés de la otra: nunca las dos enteras a la vez;
+  fundido cruzado de dos cuadros enteros, cada uno con su fondo, `pictureOver`: si cada capa se desvanece sola, el fondo
+  asoma a mitad de camino y la imagen se apaga y se enciende).
   **PNG sin fondo**: el color de cada celda es la imagen sobre el fondo (el borde va a #FAFAFA en claro, #111111 en
   oscuro: nunca blanco en oscuro), las celdas transparentes quedan de fondo, los puntos van solo a la forma, y **Comer
   bordes** (umbral sobre la transparencia, suavizada en dos celdas; 50 % la deja como viene) achica la silueta; la imagen
