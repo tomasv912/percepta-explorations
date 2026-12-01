@@ -32,8 +32,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   mismo fondo, y entrega sus píxeles (posición, tamaño, color; `pixelDots`). Tramos de la timeline: **Orden** (cada punto
   va a una celda de la grilla: bandas por altura, de izquierda a derecha; nada se cruza), **Cuadrado**, **Color** (desde
   donde pasaste el mouse, los cuadrados crecen a píxel y toman el color de la imagen; Frente suave) e **Imagen** (las
-  celdas dan paso a la imagen original). Cada tramo es una barra para mover o estirar, con su curva (Suave, Lineal,
-  Entrada, Salida, Constante); **Ctrl / ⌘ Z** deshace y Ctrl Shift Z / Ctrl Y rehace. Exporta MP4 2K / Full HD. (No es la
+  celdas dan paso a la imagen original). Cada tramo es una barra para mover o estirar, con su curva (como en Pixel: un
+  botón con el ícono en la barra abre el menú Suave, Lineal, Entrada suave, Salida suave, Constante). **Clic en un tramo
+  lo elige**: en el panel, su aspecto (Brillo, Contraste, Saturación, Umbral) — cómo se ve la imagen al terminar ese tramo;
+  el aspecto pasa de un tramo al siguiente con la curva de cada uno (`lookAt`); **Ctrl / ⌘ Z** deshace y Ctrl Shift Z / Ctrl Y rehace. Exporta MP4 2K / Full HD. (No es la
   "Transition" descartada: esta la pidieron así.)
 - `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Transiciones; sumar una herramienta: `EXPLORATIONS`;
   sin Home), paletas, toggle claro / oscuro, panel DialKit, presets compartidos entre mitades, etc. `photo-preset/`

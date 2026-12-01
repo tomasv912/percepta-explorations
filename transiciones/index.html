@@ -116,7 +116,7 @@ main { padding-bottom: 0; grid-template-rows: 1fr auto; place-items: stretch; }
 .tl-head input[type=number] { width: 52px; font: 12px var(--mono); height: 26px; border: 0; border-radius: 6px; background: var(--fill); color: var(--text); padding: 0 6px; box-shadow: inset 0 0 0 1px var(--line); }
 .tl-head select, .tl-row select { height: 26px; border: 0; border-radius: 6px; background: var(--fill); color: var(--text); font: 12px var(--font); padding: 0 6px; box-shadow: inset 0 0 0 1px var(--line); }
 .tl-head .sp { flex: 1; }
-.tl-grid { display: grid; grid-template-columns: 170px 1fr; gap: 4px 10px; align-items: center; }
+.tl-grid { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; align-items: center; }
 .tl-row { display: contents; }
 .tl-row > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--text-2); }
 .lane { position: relative; height: 24px; border-radius: 6px; background: var(--fill); }
@@ -129,6 +129,17 @@ main { padding-bottom: 0; grid-template-rows: 1fr auto; place-items: stretch; }
 .ph { position: absolute; top: 0; bottom: 0; width: 1px; background: #7B52D4; pointer-events: none; }
 .tl-lanes { position: relative; display: contents; }
 .btn.small { height: 26px; }
+.lane .bar.sel { background: #7B52D4; opacity: 1; box-shadow: 0 0 0 2px #E4DEFC; }
+.lane .bar svg.curve { position: absolute; inset: 2px 6px; width: calc(100% - 12px); height: calc(100% - 4px); pointer-events: none; }
+/* the curve of a stretch, as in Pixel's timeline: a button on the bar that opens the menu of curves */
+.tl-ease { position: absolute; top: 50%; left: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; display: grid; place-items: center; padding: 0; border: 1.5px solid #A8A5EC; border-radius: 5px; background: var(--surface); color: var(--text); cursor: pointer; z-index: 1; }
+.tl-ease:hover { background: #E4DEFC; }
+.tl-ease svg, .tl-menu svg { display: block; }
+.tl-menu { position: fixed; z-index: 50; min-width: 190px; padding: 6px; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgb(0 0 0 / .14); font: 13px var(--font); color: var(--text); }
+.tl-menu h4 { margin: 0; padding: 6px 10px 6px; font: 600 11px var(--font); color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+.tl-menu button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tl-menu button:hover, .tl-menu button:focus-visible { background: var(--fill); outline: none; }
+.tl-menu button[aria-checked="true"] { background: #E4DEFC; color: #111111; }
 </style>
 </head>
 <body>
@@ -173,6 +184,14 @@ main { padding-bottom: 0; grid-template-rows: 1fr auto; place-items: stretch; }
         <div id="sl-sizeMax"></div>
         <div id="sl-contrast"></div>
       </section>
+      <section id="strip-sec" hidden>
+        <h2 id="strip-title">Tramo</h2>
+        <p class="hint">Cómo se ve la imagen al terminar este tramo: el aspecto pasa del tramo anterior a este, con su curva.</p>
+        <div id="sl-lBright"></div>
+        <div id="sl-lContrast"></div>
+        <div id="sl-lSat"></div>
+        <div id="sl-lThresh"></div>
+      </section>
       <section>
         <h2>Transición</h2>
         <div id="sl-stagger"></div>
@@ -196,10 +215,13 @@ const $ = s => document.querySelector(s);
 const WHITE = '#FAFAFA', BLACK = '#111111', YELLOW = '#F5B921';
 const PALETTE = ['#7B52D4', '#B386FF', '#84BFFF', '#F5B921', '#6BCDAE', '#E3DCFD'];
 const PHASES = [['order', 'Orden'], ['square', 'Cuadrado'], ['color', 'Color'], ['image', 'Imagen']];
-const EASES = [['inout', 'Suave'], ['linear', 'Lineal'], ['in', 'Entrada'], ['out', 'Salida'], ['hold', 'Constante']];
+const EASES = [['inout', 'Suave'], ['linear', 'Lineal'], ['in', 'Entrada suave'], ['out', 'Salida suave'], ['hold', 'Constante']];
 const DEFAULTS = { trans: 'bits', cols: 90, sizeMin: .12, sizeMax: .95, contrast: 1.2, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
   dur: 7, dir: 'fwd', res: '2k', origin: [.5, .5],
   ph: { order: { a: 0, b: 2.2, ease: 'inout' }, square: { a: 2, b: 3.4, ease: 'inout' }, color: { a: 3.2, b: 5.2, ease: 'inout' }, image: { a: 5, b: 7, ease: 'inout' } } };
+// each stretch's look (Brillo, Contraste, Saturación, Umbral): how the picture looks once it is over
+const LOOK0 = { bright: 0, contrast: 0, sat: 0, thresh: 0 };
+for (const k in DEFAULTS.ph) DEFAULTS.ph[k].look = { ...LOOK0 };
 const S = structuredClone(DEFAULTS);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const EASE = { inout: t => t * t * (3 - 2 * t), linear: t => t, in: t => t * t * t, out: t => 1 - (1 - t) ** 3, hold: t => t >= 1 ? 1 : 0 };
@@ -278,11 +300,49 @@ function prog(name, t, delay = 0) {
   if (delay) u = clamp((u - delay * S.stagger) / (1 - S.stagger));
   return EASE[ease](u);
 }
+// The look at time t: from none, each stretch (in the order they start) takes it towards its own look, along its curve
+function lookAt(t) {
+  const v = { ...LOOK0 };
+  for (const [k] of PHASES.slice().sort((a, b) => S.ph[a[0]].a - S.ph[b[0]].a)) {
+    const p = prog(k, t), L = S.ph[k].look; if (!p) continue;
+    for (const n in v) v[n] += (L[n] - v[n]) * p;
+  }
+  return v;
+}
+const plain = L => !L.bright && !L.contrast && !L.sat && !L.thresh;
+// a colour through the look: brightness, contrast (about the middle), saturation (from its grey)
+function adj(rgb, L) {
+  if (plain(L)) return rgb;
+  const g = rgb.map(v => (v - 128) * (1 + L.contrast) + 128 + L.bright * 255), l = g[0] * .2126 + g[1] * .7152 + g[2] * .0722;
+  return g.map(v => clamp(l + (v - l) * (1 + L.sat), 0, 255));
+}
+const toneOf = rgb => { const lum = (rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722) / 255; return Math.pow(S.dark ? lum : 1 - lum, S.contrast); };
+// the original picture through the look (worked out again only when the look or the size changes)
+let lookImg = null;
+function imageWith(L, W, H) {
+  const key = [W, H, L.bright, L.contrast, L.sat, L.thresh].map(v => typeof v === 'number' ? v.toFixed(3) : v).join();
+  if (lookImg?.key === key) return lookImg.c;
+  const c = lookImg?.c && lookImg.c.width === W && lookImg.c.height === H ? lookImg.c : document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img.el, 0, 0, W, H);
+  if (!plain(L)) {
+    const id = x.getImageData(0, 0, W, H), d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const o = adj([d[i], d[i + 1], d[i + 2]], L);
+      // (Umbral: what is lighter than it, on the light background, goes to the background; darker, on the dark)
+      if (L.thresh > 0 && toneOf(o) < L.thresh) { const b = S.dark ? 17 : 250; o[0] = o[1] = o[2] = b; }
+      d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2];
+    }
+    x.putImageData(id, 0, 0);
+  }
+  lookImg = { key, c }; return c;
+}
 function paint(ctx, W, H, T) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = S.dark ? BLACK : WHITE; ctx.fillRect(0, 0, W, H);
   if (!cells) return;
   const t = S.dir === 'rev' ? S.dur - T : T, { cols, rows, list, pts } = cells, cw = W / cols, ch = H / rows, cs = Math.min(cw, ch);
-  const pSq = prog('square', t), pC = prog('color', t), pI = prog('image', t), [ox, oy] = [S.origin[0] * W, S.origin[1] * H];
+  const pSq = prog('square', t), pC = prog('color', t), pI = prog('image', t), [ox, oy] = [S.origin[0] * W, S.origin[1] * H], LK = lookAt(t);
+  // each cell through the look: its colour, and its size (Umbral: under it, none)
+  for (const cell of list) { cell.rgbL = adj(cell.rgb, LK); const tn = toneOf(cell.rgbL); cell.toneL = LK.thresh > 0 && tn < LK.thresh ? 0 : tn; }
   // the colour's front: a circle from the origin out to the farthest corner, soft over Frente suave
   const far = Math.max(Math.hypot(ox, oy), Math.hypot(W - ox, oy), Math.hypot(ox, H - oy), Math.hypot(W - ox, H - oy)), soft = Math.max(1, S.soft * far), R = pC * (far + soft);
   const full = cs * (1 - S.gap), round = 1 - pSq;
@@ -294,25 +354,25 @@ function paint(ctx, W, H, T) {
     if (round > .002) { ctx.beginPath(); ctx.roundRect(x - h, y - h, size, size, h * round); ctx.fill(); }
     else ctx.fillRect(x - h, y - h, size, size);
   };
-  const cellSize = cell => cs * (S.sizeMin + (S.sizeMax - S.sizeMin) * cell.tone);
+  const cellSize = cell => cell.toneL <= 0 ? 0 : cs * (S.sizeMin + (S.sizeMax - S.sizeMin) * cell.toneL);
   if (pI < 1) {
     if (t < S.ph.order.b) {
       // on their way: every one of Pixel's dots, from where Pixel draws it to its cell, from its size to its cell's
       for (const q of pts) {
         const cell = list[q.ci], po = prog('order', t, q.delay), cx = (cell.i + .5) * cw, cy = (cell.j + .5) * ch, e = wave(cell);
         const x = q.u * W + (cx - q.u * W) * po, y = q.v * H + (cy - q.v * H) * po, sz = q.sz * W + (cellSize(cell) - q.sz * W) * po;
-        shape(x, y, sz * (1 - e) + full * e, e <= 0 ? q.pal : q.pal.map((v, n) => v + (cell.rgb[n] - v) * e));
+        shape(x, y, sz * (1 - e) + full * e, e <= 0 ? q.pal : q.pal.map((v, n) => v + (cell.rgbL[n] - v) * e));
       }
     } else {
       // all in their cells: one each (cells no dot came to grow from nothing, as the colour reaches them)
       for (const cell of list) {
         const e = wave(cell), base = cell.rep >= 0 ? cellSize(cell) : 0;
-        shape((cell.i + .5) * cw, (cell.j + .5) * ch, base * (1 - e) + full * e, e <= 0 ? cell.pal : cell.pal.map((v, n) => v + (cell.rgb[n] - v) * e));
+        shape((cell.i + .5) * cw, (cell.j + .5) * ch, base * (1 - e) + full * e, e <= 0 ? cell.pal : cell.pal.map((v, n) => v + (cell.rgbL[n] - v) * e));
       }
     }
   }
   // Imagen: the cells give way to the original picture
-  if (pI > 0) { ctx.globalAlpha = pI; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img.el, 0, 0, W, H); ctx.globalAlpha = 1; }
+  if (pI > 0) { ctx.globalAlpha = pI; ctx.drawImage(imageWith(LK, W, H), 0, 0, W, H); ctx.globalAlpha = 1; }
 }
 
 // ---------- view ----------
@@ -346,7 +406,13 @@ addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.closest('
 
 // ---------- timeline ----------
 const grid = $('#tl-grid');
-grid.innerHTML = `<div></div><div class="ruler" id="ruler"></div>` + PHASES.map(([k, n]) => `<div class="tl-row"><div><span>${n}</span><select data-ease="${k}" aria-label="Curva de ${n}">${EASES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div><div class="lane" data-lane="${k}"><div class="bar" data-bar="${k}"><svg viewBox="0 0 100 20" preserveAspectRatio="none"><path fill="none" stroke="var(--surface)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div><div class="ph"></div></div></div>`).join('');
+const easeIcon = (k, s = 14) => {
+  const f = EASE[k], pts = [];
+  for (let i = 0; i <= 16; i++) { const u = i / 16; pts.push(`${(2 + u * (s - 4)).toFixed(1)},${(s - 2 - f(u) * (s - 4)).toFixed(1)}`); }
+  const d = k === 'hold' ? `M2,${s - 2}H${s - 2}V2` : 'M' + pts.join('L');
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+};
+grid.innerHTML = `<div></div><div class="ruler" id="ruler"></div>` + PHASES.map(([k, n]) => `<div class="tl-row"><div><span>${n}</span></div><div class="lane" data-lane="${k}"><div class="bar" data-bar="${k}" title="Clic: elegir el tramo (sus ajustes, en el panel). Arrastrá para moverlo; de los bordes, para estirarlo"><svg class="curve" viewBox="0 0 100 20" preserveAspectRatio="none"><path fill="none" stroke="var(--surface)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><button class="tl-ease" data-ease="${k}" aria-label="Curva de ${n}"></button></div><div class="ph"></div></div></div>`).join('');
 const ruler = $('#ruler'); ruler.insertAdjacentHTML('beforeend', '<div class="ph"></div>');
 const laneW = () => ruler.getBoundingClientRect().width;
 const tAt = (e, el) => { const r = el.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width) * S.dur; };
@@ -361,7 +427,8 @@ function tlDraw() {
     // the curve drawn on its bar
     let d = ''; for (let i = 0; i <= 40; i++) { const u = i / 40; d += (i ? 'L' : 'M') + (u * 100).toFixed(1) + ' ' + (18 - EASE[p.ease](u) * 16).toFixed(1); }
     bar.querySelector('path').setAttribute('d', d);
-    grid.querySelector(`[data-ease="${k}"]`).value = p.ease;
+    const eb = grid.querySelector(`[data-ease="${k}"]`); eb.innerHTML = easeIcon(p.ease); eb.title = 'Curva: ' + EASES.find(e => e[0] === p.ease)[1];
+    bar.classList.toggle('sel', sel === k);
   }
   tlTime();
 }
@@ -375,7 +442,7 @@ const undoS = [], redoS = [], snapT = () => JSON.stringify({ ph: S.ph, dur: S.du
 function remember() { undoS.push(snapT()); if (undoS.length > 200) undoS.shift(); redoS.length = 0; }
 function restore(from, to) {
   if (!from.length) return toast(from === undoS ? 'Nada para deshacer' : 'Nada para rehacer');
-  to.push(snapT()); const o = JSON.parse(from.pop()); S.ph = o.ph; S.dur = o.dur; T = Math.min(T, S.dur); $('#dur').value = S.dur; tlDraw(); schedule();
+  to.push(snapT()); const o = JSON.parse(from.pop()); S.ph = o.ph; S.dur = o.dur; T = Math.min(T, S.dur); $('#dur').value = S.dur; tlDraw(); syncStrip(); schedule();
 }
 addEventListener('keydown', e => {
   if (!(e.metaKey || e.ctrlKey) || e.target.closest('input[type=number], input[type=text], textarea')) return;
@@ -383,16 +450,34 @@ addEventListener('keydown', e => {
   if (k === 'z') { e.preventDefault(); if (e.shiftKey) restore(redoS, undoS); else restore(undoS, redoS); }
   else if (k === 'y') { e.preventDefault(); restore(redoS, undoS); }
 });
-grid.addEventListener('change', e => { const s = e.target.closest('[data-ease]'); if (s) { remember(); S.ph[s.dataset.ease].ease = s.value; tlDraw(); schedule(); } });
+// the menu of curves (as Pixel's): from a stretch's curve button
+let menu = null;
+function menuClose() { menu?.remove(); menu = null; }
+function curveMenu(k, btn) {
+  menuClose();
+  const m = menu = document.createElement('div'); m.className = 'tl-menu'; m.setAttribute('role', 'menu');
+  m.innerHTML = `<h4>Curva</h4>` + EASES.map(([v, l]) => `<button role="menuitemradio" aria-checked="${S.ph[k].ease === v}" data-v="${v}">${easeIcon(v, 16)}${l}</button>`).join('');
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect(), mr = m.getBoundingClientRect();
+  m.style.left = Math.min(innerWidth - mr.width - 8, Math.max(8, r.left - 80)) + 'px'; m.style.top = Math.max(8, r.top - mr.height - 6) + 'px';
+  m.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; menuClose(); remember(); S.ph[k].ease = b.dataset.v; tlDraw(); schedule(); });
+  m.querySelector('[aria-checked="true"]')?.focus();
+}
+addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) menuClose(); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape') menuClose(); });
+// a stretch chosen: its settings in the panel
+let sel = null;
+function select(k) { sel = k; tlDraw(); syncStrip(); }
 // drag: a bar's middle moves it, its ends stretch it; anywhere else on a lane or the ruler moves the playhead
 let drag = null;
 grid.addEventListener('pointerdown', e => {
+  const eb = e.target.closest('.tl-ease'); if (eb) { e.preventDefault(); e.stopPropagation(); select(eb.dataset.ease); curveMenu(eb.dataset.ease, eb); return; }
   const bar = e.target.closest('.bar'), lane = e.target.closest('.lane, .ruler');
   if (!lane) return;
   e.preventDefault(); grid.setPointerCapture(e.pointerId); play(false);
   if (bar) {
     const k = bar.dataset.bar, r = bar.getBoundingClientRect(), edge = e.clientX - r.left < 8 ? 'a' : r.right - e.clientX < 8 ? 'b' : 'move';
-    remember(); drag = { k, edge, t: tAt(e, lane), a: S.ph[k].a, b: S.ph[k].b, lane };
+    remember(); drag = { k, edge, t: tAt(e, lane), a: S.ph[k].a, b: S.ph[k].b, lane }; if (sel !== k) select(k);
   } else { drag = { scrub: true, lane }; T = tAt(e, lane); schedule(); }
 });
 grid.addEventListener('pointermove', e => {
@@ -425,6 +510,31 @@ const SLIDERS = {
   soft: { label: 'Frente suave', min: 0, max: 1, step: .01, fmt: pct },
   seed: { label: 'Semilla', min: 1, max: 99, step: 1, fmt: v => Math.round(v) + '', re: true },
 };
+// the chosen stretch's look
+const STRIP = {
+  lBright: { k: 'bright', label: 'Brillo', min: -.6, max: .6, step: .01, fmt: v => (v > 0 ? '+' : '') + v.toFixed(2) },
+  lContrast: { k: 'contrast', label: 'Contraste', min: -.8, max: 1.5, step: .01, fmt: v => (v > 0 ? '+' : '') + v.toFixed(2) },
+  lSat: { k: 'sat', label: 'Saturación', min: -1, max: 1.5, step: .01, fmt: v => (v > 0 ? '+' : '') + v.toFixed(2) },
+  lThresh: { k: 'thresh', label: 'Umbral', min: 0, max: .95, step: .01, fmt: pct },
+};
+let stripAt = 0;
+for (const [id, d] of Object.entries(STRIP)) {
+  const host = $('#sl-' + id); host.className = 'slider';
+  host.innerHTML = `<label for="in-${id}">${d.label}</label><output id="out-${id}"></output><input type="range" id="in-${id}" min="${d.min}" max="${d.max}" step="${d.step}" title="Doble clic para restablecer">`;
+  const input = host.querySelector('input');
+  // (a run of moves is one step to undo)
+  const set = v => { if (!sel) return; if (performance.now() - stripAt > 700) remember(); stripAt = performance.now(); S.ph[sel].look[d.k] = v; syncStrip(); schedule(); };
+  input.addEventListener('input', () => set(+input.value));
+  input.addEventListener('dblclick', () => set(0));
+}
+function syncStrip() {
+  const sec = $('#strip-sec'); sec.hidden = !sel; if (!sel) return;
+  $('#strip-title').textContent = 'Tramo: ' + PHASES.find(p => p[0] === sel)[1];
+  for (const [id, d] of Object.entries(STRIP)) {
+    const v = S.ph[sel].look[d.k], input = $('#in-' + id);
+    if (+input.value !== v) input.value = v; input.style.setProperty('--p', ((v - d.min) / (d.max - d.min) * 100) + '%'); $('#out-' + id).textContent = d.fmt(v);
+  }
+}
 for (const [key, d] of Object.entries(SLIDERS)) {
   const host = $('#sl-' + key); host.className = 'slider';
   host.innerHTML = `<label for="in-${key}">${d.label}</label><output id="out-${key}"></output><input type="range" id="in-${key}" min="${d.min}" max="${d.max}" step="${d.step}" title="Doble clic para restablecer">`;
