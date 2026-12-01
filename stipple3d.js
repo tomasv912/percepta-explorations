@@ -17,7 +17,7 @@
     const L = norm3(light);
     // tid: which triangle each pixel shows (for colour by triangle)
     const tid = new Int32Array(W * H).fill(-1);
-    raster(tris, n, W, H, (x, y) => [(x - box.x0) * k, (y - box.y0) * k], depth, nrm, tid);
+    raster(tris, n, W, H, box.x0, box.y0, k, depth, nrm, tid);
     // Shadow map: the scene seen along the light, orthographic, nearest surface to the light kept.
     let shadow = null;
     if (opts.shadows !== false) {
@@ -26,72 +26,86 @@
       const ay = [L[1] * ax[2] - L[2] * ax[1], L[2] * ax[0] - L[0] * ax[2], L[0] * ax[1] - L[1] * ax[0]];
       const toL = (x, y, z) => [x * ax[0] + y * ax[1] + z * ax[2], x * ay[0] + y * ay[1] + z * ay[2], x * L[0] + y * L[1] + z * L[2]];
       let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+      // (the corners only: the shadow map keeps no normals)
       const lt = new Float32Array(tris.length);
-      for (let t = 0; t < n; t++) for (let j = 0; j < 3; j++) {
-        const o = t * 18 + j * 3, p = toL(tris[o], tris[o + 1], tris[o + 2]);
-        lt.set(p, o); lt.set([0, 0, 1], o + 9);
-        u0 = Math.min(u0, p[0]); u1 = Math.max(u1, p[0]); v0 = Math.min(v0, p[1]); v1 = Math.max(v1, p[1]);
+      for (let o = 0; o < tris.length; o += 3) {
+        if (o % 18 >= 9) { o += 6; continue; }
+        const x = tris[o], y = tris[o + 1], z = tris[o + 2];
+        const u = x * ax[0] + y * ax[1] + z * ax[2], v = x * ay[0] + y * ay[1] + z * ay[2];
+        lt[o] = u; lt[o + 1] = v; lt[o + 2] = x * L[0] + y * L[1] + z * L[2];
+        if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
       }
       const SW = Math.round(res * 1.2), sk = SW / Math.max(1e-9, Math.max(u1 - u0, v1 - v0)), SH = SW;
       const sdepth = new Float32Array(SW * SH).fill(-Infinity);
-      raster(lt, n, SW, SH, (u, v) => [(u - u0) * sk, (v - v0) * sk], sdepth, null);
-      shadow = { toL, sdepth, SW, SH, sk, u0, v0, bias: (opts.bias ?? 6) / sk }; // margin against thin surfaces shadowing themselves
+      raster(lt, n, SW, SH, u0, v0, sk, sdepth, null, null);
+      shadow = { toL, ax0: ax[0], ax1: ax[1], ax2: ax[2], ay0: ay[0], ay1: ay[1], ay2: ay[2], sdepth, SW, SH, sk, u0, v0, bias: (opts.bias ?? 6) / sk }; // margin against thin surfaces shadowing themselves
     }
     // Light: ambient plus diffuse, two-sided (a surface seen from behind is lit as its front), shadowed where
     // something nearer the light covers it.
-    const amb = opts.ambient ?? .18, lit = new Float32Array(W * H), mask = new Uint8Array(W * H);
+    const amb = opts.ambient ?? .18, lit = new Float32Array(W * H), mask = new Uint8Array(W * H), dim = opts.shadowDim ?? .3;
+    const [L0, L1, L2] = L;
     for (let i = 0; i < W * H; i++) {
       if (depth[i] === -Infinity) continue;
       mask[i] = 1;
       let nx = nrm[i * 3], ny = nrm[i * 3 + 1], nz = nrm[i * 3 + 2];
       if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
-      let d = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
+      let d = Math.max(0, nx * L0 + ny * L1 + nz * L2);
       if (shadow && d > 0) {
-        const x = box.x0 + (i % W + .5) / k, y = box.y0 + (Math.floor(i / W) + .5) / k, p = shadow.toL(x, y, depth[i]);
-        const sx = Math.floor((p[0] - shadow.u0) * shadow.sk), sy = Math.floor((p[1] - shadow.v0) * shadow.sk);
-        if (sx >= 0 && sy >= 0 && sx < shadow.SW && sy < shadow.SH && shadow.sdepth[sy * shadow.SW + sx] > p[2] + shadow.bias) d *= opts.shadowDim ?? .3;
+        const x = box.x0 + (i % W + .5) / k, y = box.y0 + (Math.floor(i / W) + .5) / k, z = depth[i], S = shadow;
+        const px = x * S.ax0 + y * S.ax1 + z * S.ax2, py = x * S.ay0 + y * S.ay1 + z * S.ay2, pz = x * L0 + y * L1 + z * L2;
+        const sx = Math.floor((px - S.u0) * S.sk), sy = Math.floor((py - S.v0) * S.sk);
+        if (sx >= 0 && sy >= 0 && sx < S.SW && sy < S.SH && S.sdepth[sy * S.SW + sx] > pz + S.bias) d *= dim;
       }
       lit[i] = amb + (1 - amb) * d;
     }
     return { W, H, k, box, depth, nrm, lit, mask, tid };
   }
-  // Barycentric fill of each triangle's bounding box; keeps the largest z (nearest to the viewer, or to the
-  // light for the shadow map) and, when nrm is given, its interpolated normal.
-  function raster(tris, n, W, H, map, depth, nrm, tid) {
+  // Fill of each triangle's bounding box (the corners mapped by (p - o) * k); keeps the largest z (nearest to the
+  // viewer, or to the light for the shadow map) and, when nrm is given, its interpolated normal. The barycentric
+  // weights are linear across the box, so each is stepped along a row instead of worked out again at every pixel.
+  function raster(tris, n, W, H, ox, oy, k, depth, nrm, tid) {
     for (let t = 0; t < n; t++) {
-      const o = t * 18, a = map(tris[o], tris[o + 1]), b = map(tris[o + 3], tris[o + 4]), c = map(tris[o + 6], tris[o + 7]);
+      const o = t * 18;
+      const ax = (tris[o] - ox) * k, ay = (tris[o + 1] - oy) * k, bx = (tris[o + 3] - ox) * k, by = (tris[o + 4] - oy) * k, cx = (tris[o + 6] - ox) * k, cy = (tris[o + 7] - oy) * k;
       const za = tris[o + 2], zb = tris[o + 5], zc = tris[o + 8];
-      const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
       if (Math.abs(area) < 1e-9) continue;
-      const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))), x1 = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
-      const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]))), y1 = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const px = x + .5, py = y + .5;
-        const w0 = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) / area;
-        const w1 = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) / area;
-        const w2 = 1 - w0 - w1;
-        if (w0 < 0 || w1 < 0 || w2 < 0) continue;
-        const z = w0 * za + w1 * zb + w2 * zc, i = y * W + x;
-        if (z <= depth[i]) continue;
-        depth[i] = z; if (tid) tid[i] = t;
-        if (nrm) for (let q = 0; q < 3; q++) nrm[i * 3 + q] = w0 * tris[o + 9 + q] + w1 * tris[o + 12 + q] + w2 * tris[o + 15 + q];
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx)));
+      const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy))), y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy)));
+      if (x0 > x1 || y0 > y1) continue;
+      const inv = 1 / area;
+      const A0 = (by - cy) * inv, B0 = (cx - bx) * inv, C0 = (bx * cy - by * cx) * inv;
+      const A1 = (cy - ay) * inv, B1 = (ax - cx) * inv, C1 = (cx * ay - cy * ax) * inv;
+      for (let y = y0; y <= y1; y++) {
+        const py = y + .5, px0 = x0 + .5;
+        let w0 = A0 * px0 + B0 * py + C0, w1 = A1 * px0 + B1 * py + C1;
+        for (let x = x0, i = y * W + x0; x <= x1; x++, i++, w0 += A0, w1 += A1) {
+          const w2 = 1 - w0 - w1;
+          if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+          const z = w0 * za + w1 * zb + w2 * zc;
+          if (z <= depth[i]) continue;
+          depth[i] = z; if (tid) tid[i] = t;
+          if (nrm) { const q = i * 3; nrm[q] = w0 * tris[o + 9] + w1 * tris[o + 12] + w2 * tris[o + 15]; nrm[q + 1] = w0 * tris[o + 10] + w1 * tris[o + 13] + w2 * tris[o + 16]; nrm[q + 2] = w0 * tris[o + 11] + w1 * tris[o + 14] + w2 * tris[o + 17]; }
+        }
       }
     }
   }
   // Edge strength per pixel: a jump in depth to a neighbour (one surface over another, or the silhouette) or a
-  // sharp turn of the surface.
+  // sharp turn of the surface. (Each normal's length is worked out once, not at every neighbour.)
   function edges(buf, depthJump) {
-    const { W, H, depth, nrm, mask } = buf, e = new Float32Array(W * H);
+    const { W, H, depth, nrm, mask } = buf, e = new Float32Array(W * H), len = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) if (mask[i]) len[i] = Math.sqrt(nrm[i * 3] * nrm[i * 3] + nrm[i * 3 + 1] * nrm[i * 3 + 1] + nrm[i * 3 + 2] * nrm[i * 3 + 2]);
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
       const i = y * W + x;
       if (!mask[i]) continue;
       let s = 0;
-      for (const j of [i - 1, i + 1, i - W, i + W]) {
-        if (!mask[j]) { s = Math.max(s, 1); continue; }
-        if (depth[j] - depth[i] > depthJump) s = Math.max(s, 1); // this pixel lies just behind the edge of a nearer surface
+      for (let q = 0; q < 4; q++) {
+        const j = q === 0 ? i - 1 : q === 1 ? i + 1 : q === 2 ? i - W : i + W;
+        if (!mask[j]) { s = 1; break; }
+        if (depth[j] - depth[i] > depthJump) { s = 1; break; } // this pixel lies just behind the edge of a nearer surface
         const dot = nrm[i * 3] * nrm[j * 3] + nrm[i * 3 + 1] * nrm[j * 3 + 1] + nrm[i * 3 + 2] * nrm[j * 3 + 2];
-        const l = Math.hypot(nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]) * Math.hypot(nrm[j * 3], nrm[j * 3 + 1], nrm[j * 3 + 2]) || 1;
-        s = Math.max(s, clamp((.97 - Math.abs(dot) / l) * 6));
+        const l = len[i] * len[j] || 1, v = (.97 - Math.abs(dot) / l) * 6;
+        if (v > s) s = v > 1 ? 1 : v;
       }
       e[i] = s;
     }

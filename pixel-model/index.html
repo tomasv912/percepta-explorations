@@ -995,8 +995,11 @@ function setModel(pos, name) {
 // The model turned (yaw about the vertical, then pitch) into view space: x right, y down, z towards us.
 function viewTris(yaw = S.yaw) {
   const y = yaw * Math.PI / 180, p = S.pitch * Math.PI / 180, cy = Math.cos(y), sy = Math.sin(y), cp = Math.cos(p), sp = Math.sin(p), out = new Float32Array(model.length);
-  const rot = (x, yy, z, o) => { const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = yy * cp - z1 * sp, z2 = yy * sp + z1 * cp; out[o] = x1; out[o + 1] = -y1; out[o + 2] = z2; };
-  for (let i = 0; i < model.length; i += 18) for (let j = 0; j < 6; j++) rot(model[i + j * 3], model[i + j * 3 + 1], model[i + j * 3 + 2], i + j * 3);
+  // (the six points of each triangle, corners and normals, turned the same way)
+  for (let o = 0; o < model.length; o += 3) {
+    const x = model[o], yy = model[o + 1], z = model[o + 2], z1 = -x * sy + z * cy;
+    out[o] = x * cy + z * sy; out[o + 1] = -(yy * cp - z1 * sp); out[o + 2] = yy * sp + z1 * cp;
+  }
   return out;
 }
 let pts = null, ptsPan = [0, 0];
@@ -1056,23 +1059,29 @@ function contour(buf, cp, spn, fo, gap, pitch) {
 // line the pitch already keeps them apart, between lines this check does).
 function linePick(raw, kA, r, at) {
   const out = [], t = S.threshold, dens = clamp(count() / 40000, .03, 1), tone = dark => t ? (dark < t ? 0 : (dark - t) / (1 - t)) : dark;
-  const cand = [];
+  // (the candidates in flat arrays, and the placed circles in flat cells: this runs on every frame of a video, and
+  // an array for each of tens of thousands of candidates was much of its time)
+  const n = raw.length / 4, ci = [], cs = new Float64Array(n), ct = new Float64Array(n);
   for (let i = 0; i < raw.length; i += 4) {
-    const tn = tone(raw[i + 3]);
-    if (S.lineAM) { const sc = Math.pow(tn, .75 * S.contrast / 1.6); if (sc >= .08) cand.push([i, (S.sizeMin + (S.sizeMax - S.sizeMin) * sc) / S.sizeMax, tn]); }
-    else if (r() < Math.min(1, (Math.pow(tn, S.contrast * .55) * 1.7 + .03) * dens)) cand.push([i, undefined, tn]); // FM: dark lines nearly full, light ones broken
+    const tn = tone(raw[i + 3]), q = i / 4;
+    if (S.lineAM) { const sc = Math.pow(tn, .75 * S.contrast / 1.6); if (sc >= .08) { ci.push(q); cs[q] = (S.sizeMin + (S.sizeMax - S.sizeMin) * sc) / S.sizeMax; ct[q] = tn; } }
+    else if (r() < Math.min(1, (Math.pow(tn, S.contrast * .55) * 1.7 + .03) * dens)) { ci.push(q); cs[q] = NaN; ct[q] = tn; } // FM: dark lines nearly full, light ones broken
   }
-  cand.sort((a, b) => b[2] - a[2]);
-  const gap = S.lineDot, cell = S.size + gap, grid = new Map(), key = (cx, cy) => cx * 100003 + cy;
-  for (const [i, sc] of cand) {
+  ci.sort((a, b) => ct[b] - ct[a] || a - b); // (the darkest first; ties in their order)
+  const gap = S.lineDot, cell = S.size + gap, grid = new Map(), key = (cx, cy) => cx * 100003 + cy, sq = S.square;
+  for (const q of ci) {
+    const i = q * 4, sc = Number.isNaN(cs[q]) ? undefined : cs[q];
     const ax = (raw[i] - at.x0) * kA, ay = (raw[i + 1] - at.y0) * kA, cx = Math.floor(ax / cell), cy = Math.floor(ay / cell), rad = (sc ?? 1) * S.size / 2;
     let ok = true;
     for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) {
       const l = grid.get(key(cx + a, cy + b)); if (!l) continue;
-      for (const [x, y, h] of l) if (apartD(x - ax, y - ay) < rad + h + gap - 1e-6) { ok = false; break; }
+      for (let j = 0; j < l.length; j += 3) {
+        const dx = l[j] - ax, dy = l[j + 1] - ay, d = sq ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy);
+        if (d < rad + l[j + 2] + gap - 1e-6) { ok = false; break; }
+      }
     }
     if (!ok) continue;
-    const kk = key(cx, cy); (grid.get(kk) || grid.set(kk, []).get(kk)).push([ax, ay, rad]);
+    const kk = key(cx, cy), l = grid.get(kk); if (l) l.push(ax, ay, rad); else grid.set(kk, [ax, ay, rad]);
     out.push([i, sc]);
   }
   return out;
@@ -1125,10 +1134,21 @@ function stbView(v) {
     if (v) { if (stbSide(nm) !== v || stbSeen0(M, nm)) continue; }
     out.push({ m: M, n: nm, tone: q.tone, pick: q.pick, sc: q.sc, rgb: q.rgb });
   }
-  if (!v) stb.z0 = { zb: Stipple3D.render(tris, box, 900, [0, 0, 1], { shadows: false }), box, cy, sy, cp, sp };
   [S.pitch, S.zoom, S.panX, S.panY] = keep;
   return out;
 }
+// the capture's own view as a depth picture (what stbSeen0 asks), made when the first side view needs it
+function stbZ0() {
+  const keep = [S.pitch, S.zoom, S.panX, S.panY]; [S.pitch, S.zoom] = [stb.pitch, stb.zoom]; S.panX = S.panY = 0;
+  const yaw = stb.yaw0, tris = viewTris(yaw), box = viewBoxNow(), y = yaw * Math.PI / 180, p = S.pitch * Math.PI / 180;
+  stb.z0 = { zb: Stipple3D.render(tris, box, 900, [0, 0, 1], { shadows: false }), box, cy: Math.cos(y), sy: Math.sin(y), cp: Math.cos(p), sp: Math.sin(p) };
+  [S.pitch, S.zoom, S.panX, S.panY] = keep;
+}
+// A capture that lives one frame only (the timeline's scale changes by the next: Zoom, the pixels' size, Relieve, so the
+// next frame is captured afresh): only the view itself, no side views. Those add only the surfaces the view doesn't
+// show, which at the capture's own angle is at most a sliver at the silhouettes (0–2 % of the ink), and they were four
+// renders with shadows more per frame: a video with a zoom took several times longer for them.
+let stbBrief = false;
 // is this model-space point (with its normal) on a surface the capture's own view shows?
 function stbSeen0(m, n) {
   const { zb, box, cy, sy, cp, sp } = stb.z0, [x, yy, z] = m, x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = yy * cp - z1 * sp, Z = yy * sp + z1 * cp;
@@ -1143,7 +1163,7 @@ function stableFrame(yaw = S.yaw, fast, main) {
   // the views whose surfaces can face this one (within 90° + half a side), taken as they come round
   const rel = ((yaw - stb.yaw0) % 360 + 360) % 360;
   if (!stb.views[0]) stb.views[0] = stbView(0);
-  for (let v = 1; v < STB_K; v++) { let d = Math.abs(v * 360 / STB_K - rel) % 360; d = Math.min(d, 360 - d); if (d <= 90 + 360 / STB_K / 2 + 1 && !stb.views[v]) stb.views[v] = stbView(v); }
+  if (!stbBrief) for (let v = 1; v < STB_K; v++) { let d = Math.abs(v * 360 / STB_K - rel) % 360; d = Math.min(d, 360 - d); if (d <= 90 + 360 / STB_K / 2 + 1 && !stb.views[v]) { if (!stb.z0) stbZ0(); stb.views[v] = stbView(v); } }
   const tris = viewTris(yaw), box = viewBoxNow(), k = AW / (box.x1 - box.x0);
   const zb = Stipple3D.render(tris, box, zRes(fast ? 600 : 900), [0, 0, 1], { shadows: false });
   if (main) scene = { buf: zb, e: Stipple3D.edges(zb, .02 / zS()), box };
@@ -2458,7 +2478,10 @@ function kfFrame(t, fast) {
   const v = kfView(t); kfApply(v); kfColorPut(t);
   if (KF.shape.length) return kfShapeFrame(t, fast);
   // Píxeles fijos (or Estable): the pixels kept on the model as it moves
-  return S.ttFixed || S.anim === 'stable' ? stableFrame(v.yaw, fast) : build(fast);
+  if (!(S.ttFixed || S.anim === 'stable')) return build(fast);
+  const n = t < KF.dur ? kfView(Math.min(KF.dur, t + 1 / (+$('#kf-fps').value || 30))) : v;
+  stbBrief = n.zoom !== v.zoom || n.sizeMin !== v.sizeMin || n.sizeMax !== v.sizeMax || n.rlDepth !== v.rlDepth;
+  try { return stableFrame(v.yaw, fast); } finally { stbBrief = false; }
 }
 // ---- Forma: a track of models. Each key holds the model as it was (Rascacielos, Manzanas, a file…); between two keys
 // the pixels of the first are reused to make the second: each one flies, all on the same curve, to a place in the
@@ -2484,11 +2507,37 @@ function hilbert(x, y) {
   }
   return d;
 }
+// The order of keys (indices 0…n-1 sorted by keys[i], ties kept in index order): exactly what sorting the indices with
+// (a, b) => keys[a] - keys[b] gives, as a radix sort on the numbers' bits (8 passes of a byte, a pass skipped when all
+// share that byte). The morph sorts tens of thousands of pixels 80 times per pairing, on every frame where the view
+// changes: with a comparator that was most of a video's time.
+const rsMem = { n: 0 };
+function argsortF64(keys, out) {
+  const n = keys.length;
+  if (rsMem.n < n) { rsMem.n = n; rsMem.f = new Float64Array(n); rsMem.u = new Uint32Array(rsMem.f.buffer); rsMem.a = new Int32Array(n); rsMem.b = new Int32Array(n); rsMem.c = new Uint32Array(256); }
+  const { f, u, c } = rsMem;
+  // each key as 64 bits that sort as unsigned in the numbers' order (-0 counted as 0, as the comparator does)
+  for (let i = 0; i < n; i++) f[i] = keys[i] + 0;
+  for (let i = 0; i < n; i++) { const lo = 2 * i, hi = lo + 1; if (u[hi] & 0x80000000) { u[hi] = ~u[hi]; u[lo] = ~u[lo]; } else u[hi] |= 0x80000000; }
+  let src = rsMem.a, dst = rsMem.b;
+  for (let i = 0; i < n; i++) src[i] = i;
+  for (let pass = 0; pass < 8; pass++) {
+    const w = pass < 4 ? 0 : 1, sh = (pass & 3) * 8;
+    c.fill(0);
+    for (let i = 0; i < n; i++) c[(u[2 * i + w] >>> sh) & 255]++;
+    if (c[(u[w] >>> sh) & 255] === n) continue; // (all the same here)
+    for (let d = 0, sum = 0; d < 256; d++) { const t = c[d]; c[d] = sum; sum += t; }
+    for (let i = 0; i < n; i++) { const k = src[i]; dst[c[(u[2 * k + w] >>> sh) & 255]++] = k; }
+    const t = src; src = dst; dst = t;
+  }
+  out.set(src.subarray(0, n));
+  return out;
+}
 // order of n points (xs, ys) along a Hilbert curve over the frame
 function hRank(xs, ys) {
   const k = 1023 / Math.max(AW, AH), n = xs.length, h = new Float64Array(n);
   for (let i = 0; i < n; i++) h[i] = hilbert(clamp(Math.round(xs[i] * k), 0, 1023), clamp(Math.round(ys[i] * k), 0, 1023)) + i / n;
-  return Int32Array.from({ length: n }, (_, i) => i).sort((a, b) => h[a] - h[b]);
+  return argsortF64(h, new Int32Array(n));
 }
 // who goes where: ia[i] of A flies to ib[i] of B
 function kfPair(A, B) {
@@ -2498,8 +2547,8 @@ function kfPair(A, B) {
   const pa = new Float64Array(N), pq = new Float64Array(N), sa = new Int32Array(N), sq = new Int32Array(N), its = N > 40000 ? 28 : 40;
   for (let it = 0; it < its; it++) {
     const th = it * 2.399963, dx = Math.cos(th), dy = Math.sin(th);
-    for (let i = 0; i < N; i++) { pa[i] = X[i] * dx + Y[i] * dy; pq[i] = QX[i] * dx + QY[i] * dy; sa[i] = sq[i] = i; }
-    sa.sort((a, b) => pa[a] - pa[b]); sq.sort((a, b) => pq[a] - pq[b]);
+    for (let i = 0; i < N; i++) { pa[i] = X[i] * dx + Y[i] * dy; pq[i] = QX[i] * dx + QY[i] * dy; }
+    argsortF64(pa, sa); argsortF64(pq, sq);
     for (let r = 0; r < N; r++) { const i = sa[r], m = pq[sq[r]] - pa[i]; X[i] += m * dx; Y[i] += m * dy; }
   }
   // now spread like B: neighbours along the curve take neighbouring places

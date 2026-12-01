@@ -98,6 +98,12 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - Videos 2K / Full HD (**sin 4K**, se sacó a pedido), MP4 / GIF / PNG; la exportación sigue la timeline. Cada cuadro
   se calcula una sola vez (el recorte de las animaciones en loop sale de los píxeles en reposo más su margen, no de un
   recorrido previo de todos los cuadros); las animaciones en loop salen en 2K.
+- **Velocidad de exportación** (sin cambiar lo que se ve: los puntos salen idénticos): el render del modelo
+  (`stipple3d.js`: raster sin arrays por píxel, pesos baricéntricos paso a paso, `edges` con las normales medidas una
+  vez) y `linePick` en arrays planos; el morph ordena con `argsortF64` (radix, mismo orden que el comparador) en vez de
+  `sort` con comparador. Con la timeline en Estable, si la escala cambia al cuadro siguiente (Zoom, Tamaño del píxel,
+  Relieve), la captura vive un solo cuadro (`stbBrief`): sin las vistas laterales (4 renders con sombra por cuadro, que
+  aportan 0–2 % de la tinta en las siluetas). Un video de 2 s con zoom: de 47 s a 13 s; con morph y zoom, de 45 s a 22 s.
 - **Previsualización** (al lado de Duración, como en After Effects): Alta, Mitad, Un tercio, Un cuarto. Baja la
   resolución del viewport mientras la timeline está abierta (píxeles cuadrados) y también la del mapa de profundidad
   interno del modelo (`zRes`, lo que más pesa por cuadro); en baja, los puntos se dibujan cuadrados. No cambia la
