@@ -355,6 +355,9 @@ function paint(ctx, W, H, T) {
     else ctx.fillRect(x - h, y - h, size, size);
   };
   const cellSize = cell => cell.toneL <= 0 ? 0 : cs * (S.sizeMin + (S.sizeMax - S.sizeMin) * cell.toneL);
+  // Imagen: the picture comes in as the cells go out, by opacity, the one the inverse of the other (the cells are never
+  // left whole under the coming picture, nor the picture over the whole cells)
+  ctx.globalAlpha = 1 - pI;
   if (pI < 1) {
     if (t < S.ph.order.b) {
       // on their way: every one of Pixel's dots, from where Pixel draws it to its cell, from its size to its cell's
@@ -372,7 +375,8 @@ function paint(ctx, W, H, T) {
     }
   }
   // Imagen: the cells give way to the original picture
-  if (pI > 0) { ctx.globalAlpha = pI; ctx.drawImage(imageWith(LK, W, H), 0, 0, W, H); ctx.globalAlpha = 1; }
+  if (pI > 0) { ctx.globalAlpha = pI; ctx.drawImage(imageWith(LK, W, H), 0, 0, W, H); }
+  ctx.globalAlpha = 1;
 }
 
 // ---------- view ----------
