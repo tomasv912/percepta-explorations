@@ -27,8 +27,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   si hay; la profundidad se guarda en IndexedDB; la de la imagen por defecto viene en `default-depth.png`).
 - `prism/` — solo redirige a Pixel: **Prism ya no es una herramienta aparte**, es la **Partícula** de Pixel (ver Prism).
 - `transiciones/` — **Transiciones**: subís una imagen y pasa de "puntos de color" a su imagen de bits, o al revés
-  (Dirección), para hacer transiciones. Primera: **Mapa de bits** — los puntos (un color de la paleta cada uno, tamaño por
-  la luz, Desorden) se **ordenan** en grilla, se hacen **cuadrados**, y desde donde pasaste el mouse los cuadrados crecen
+  (Dirección), para hacer transiciones. Primera: **Mapa de bits** — los puntos (un color de la paleta cada uno) arrancan
+  **siguiendo la forma** de la imagen, como en Pixel (ubicados donde hay tinta, más densos cuanto más, por filas; tamaño
+  por la luz; Desorden), y se **ordenan** en grilla estirándose parejo (cada fila de la grilla toma su franja de puntos,
+  de izquierda a derecha: nada se cruza), se hacen **cuadrados**, y desde donde pasaste el mouse los cuadrados crecen
   a píxel y toman el **color** de la imagen (frente circular, Frente suave). Timeline con tres tramos (Orden, Cuadrado,
   Color): cada uno una barra para mover o estirar, con su curva (Suave, Lineal, Entrada, Salida, Constante). Exporta MP4
   2K / Full HD. (No es la "Transition" descartada: esta la pidieron así.)

@@ -188,7 +188,7 @@ main { padding-bottom: 0; grid-template-rows: 1fr auto; place-items: stretch; }
 <script>
 // Transiciones: an image going from the brand's coloured dots to its bitmap, or back, to make transitions with.
 // Mapa de bits, in three stretches of the timeline, each with its own curve:
-//  Orden     the dots (Pixel's: a palette colour each, sized by the light) leave their scattered places for a grid
+//  Orden     the dots (Pixel's: a palette colour each, laid and sized by the picture's light) leave their places for a grid
 //  Cuadrado  each becomes a square (its size still the light's)
 //  Color     from where the pointer was over the picture outwards, each square grows to fill its cell (a pixel) and
 //            takes the image's colour there
@@ -197,7 +197,7 @@ const WHITE = '#FAFAFA', BLACK = '#111111', YELLOW = '#F5B921';
 const PALETTE = ['#7B52D4', '#B386FF', '#84BFFF', '#F5B921', '#6BCDAE', '#E3DCFD'];
 const PHASES = [['order', 'Orden'], ['square', 'Cuadrado'], ['color', 'Color']];
 const EASES = [['inout', 'Suave'], ['linear', 'Lineal'], ['in', 'Entrada'], ['out', 'Salida'], ['hold', 'Constante']];
-const DEFAULTS = { trans: 'bits', cols: 90, sizeMin: .12, sizeMax: .95, contrast: 1.2, jitter: 1.4, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
+const DEFAULTS = { trans: 'bits', cols: 90, sizeMin: .12, sizeMax: .95, contrast: 1.2, jitter: .3, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
   dur: 6, dir: 'fwd', res: '2k', origin: [.5, .5],
   ph: { order: { a: 0, b: 2.2, ease: 'inout' }, square: { a: 2, b: 3.4, ease: 'inout' }, color: { a: 3.2, b: 6, ease: 'inout' } } };
 const S = structuredClone(DEFAULTS);
@@ -207,21 +207,36 @@ const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Mat
 const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 
 // ---------- the image and its dots ----------
-let img = null, cells = null; // cells: per cell of the grid, the image's mean colour and light
+let img = null, cells = null; // cells: per cell of the grid, the image's mean colour and light, and the dot that ends there
 function analyse() {
   if (!img) return;
-  const cols = Math.round(S.cols), rows = Math.max(1, Math.round(cols * img.h / img.w));
-  const c = document.createElement('canvas'); c.width = cols; c.height = rows;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img.el, 0, 0, cols, rows);
-  const d = x.getImageData(0, 0, cols, rows).data, r = rng(S.seed * 7919 + 13);
-  // each cell: the image's colour; its dot: a palette colour (no yellow on the light background), its size by the light,
-  // where it starts (scattered round its cell by Desorden), and when it starts moving (Escalonado)
-  const pal = PALETTE.filter(p => S.dark || p !== YELLOW);
-  const list = [];
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const k = (j * cols + i) * 4, rgb = [d[k], d[k + 1], d[k + 2]], lum = (rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722) / 255;
-    const tone = Math.pow(S.dark ? lum : 1 - lum, S.contrast), g1 = r() + r() + r() - 1.5, g2 = r() + r() + r() - 1.5;
-    list.push({ i, j, rgb, tone, pal: hexRgb(pal[Math.floor(r() * pal.length)]), jx: g1 * S.jitter, jy: g2 * S.jitter, delay: r() });
+  const cols = Math.round(S.cols), rows = Math.max(1, Math.round(cols * img.h / img.w)), F = 3, fw = cols * F, fh = rows * F;
+  const read = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img.el, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
+  const d = read(cols, rows), fd = read(fw, fh), r = rng(S.seed * 7919 + 13);
+  const tone = (D, k) => Math.pow(S.dark ? (D[k] * .2126 + D[k + 1] * .7152 + D[k + 2] * .0722) / 255 : 1 - (D[k] * .2126 + D[k + 1] * .7152 + D[k + 2] * .0722) / 255, S.contrast);
+  const pal = PALETTE.filter(p => S.dark || p !== YELLOW), N = cols * rows;
+  // Where the dots start: as Pixel stipples the picture, following its form: as many dots as cells, laid where the
+  // picture has ink (dark on the light background, light on the dark), denser the more it has, along its rows (the
+  // picture swept row by row, back and forth, one dot each time a share of its ink has passed), each a little off its
+  // place (Desorden), and as big as the ink where it lies.
+  const w = new Float32Array(fw * fh); let tot = 0;
+  for (let q = 0; q < fw * fh; q++) { w[q] = .015 + tone(fd, q * 4); tot += w[q]; }
+  const step = tot / N, starts = []; let acc = -r() * step;
+  for (let y = 0; y < fh && starts.length < N; y++) for (let k = 0; k < fw && starts.length < N; k++) {
+    const x = y % 2 ? fw - 1 - k : k, q = y * fw + x; acc += w[q];
+    while (acc >= 0 && starts.length < N) { acc -= step; const g1 = r() + r() - 1, g2 = r() + r() - 1; starts.push([(x + .5 + g1 * .5) / F + g1 * S.jitter * .5, (y + .5 + g2 * .5) / F + g2 * S.jitter * .5, tone(fd, q * 4)]); }
+  }
+  while (starts.length < N) starts.push([r() * cols, r() * rows, 0]);
+  // which cell each dot goes to: the dots sorted top to bottom into as many bands as the grid has rows (as many dots
+  // in each as a row has cells), each band left to right onto its row: the ink spreads out over the grid like a sheet
+  // stretched evenly, every dot keeping its neighbours (nothing crosses, nothing swirls)
+  const byY = starts.map((s0, n) => n).sort((a, b) => starts[a][1] - starts[b][1]), list = new Array(N);
+  for (let j = 0; j < rows; j++) {
+    const band = byY.slice(j * cols, (j + 1) * cols).sort((a, b) => starts[a][0] - starts[b][0]);
+    band.forEach((n, i) => {
+      const ci = j * cols + i, k = ci * 4, rgb = [d[k], d[k + 1], d[k + 2]], s0 = starts[n];
+      list[ci] = { i, j, rgb, tone: tone(d, k), sx: s0[0], sy: s0[1], stone: s0[2], pal: hexRgb(pal[Math.floor(r() * pal.length)]), delay: r() };
+    });
   }
   cells = { cols, rows, list };
 }
@@ -244,9 +259,10 @@ function paint(ctx, W, H, T) {
   const full = cs * (1 - S.gap), round = 1 - pSq;
   for (const d of list) {
     const po = prog('order', t, d.delay), cx = (d.i + .5) * cw, cy = (d.j + .5) * ch;
-    const x = cx + d.jx * cw * (1 - po), y = cy + d.jy * ch * (1 - po);
+    const x = d.sx * cw + (cx - d.sx * cw) * po, y = d.sy * ch + (cy - d.sy * ch) * po;
     const dist = Math.hypot(cx - ox, cy - oy), k = pC <= 0 ? 0 : pC >= 1 ? 1 : clamp((R - dist) / soft), e = k * k * (3 - 2 * k);
-    const size = cs * (S.sizeMin + (S.sizeMax - S.sizeMin) * d.tone) * (1 - e) + full * e;
+    // (its size goes from the ink where it starts to its cell's, as it moves; then to a full pixel with the colour)
+    const tn = d.stone + (d.tone - d.stone) * po, size = cs * (S.sizeMin + (S.sizeMax - S.sizeMin) * tn) * (1 - e) + full * e;
     if (size < .3) continue;
     const c = e <= 0 ? d.pal : e >= 1 ? d.rgb : d.pal.map((v, n) => v + (d.rgb[n] - v) * e);
     ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
@@ -347,7 +363,7 @@ const SLIDERS = {
   sizeMin: { label: 'Tamaño mínimo', min: 0, max: 1, step: .01, fmt: pct, re: true },
   sizeMax: { label: 'Tamaño máximo', min: .05, max: 1.6, step: .01, fmt: pct, re: true },
   contrast: { label: 'Contraste', min: .3, max: 3, step: .01, fmt: v => v.toFixed(2), re: true },
-  jitter: { label: 'Desorden', min: 0, max: 4, step: .05, fmt: v => v.toFixed(2) + ' celdas', re: true },
+  jitter: { label: 'Desorden', min: 0, max: 3, step: .05, fmt: v => v.toFixed(2) + ' celdas', re: true },
   stagger: { label: 'Escalonado', min: 0, max: .9, step: .01, fmt: pct },
   gap: { label: 'Separación', min: 0, max: .5, step: .01, fmt: pct },
   soft: { label: 'Frente suave', min: 0, max: 1, step: .01, fmt: pct },
