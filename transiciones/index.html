@@ -223,7 +223,7 @@ const SETS = { bits: [['order', 'Orden'], ['square', 'Cuadrado'], ['color', 'Col
   conc: [['gather', 'Reunir'], ['spread', 'Celdas'], ['image', 'Imagen']] };
 let PHASES = SETS.bits;
 const EASES = [['inout', 'Suave'], ['linear', 'Lineal'], ['in', 'Entrada suave'], ['out', 'Salida suave'], ['hold', 'Constante']];
-const DEFAULTS = { trans: 'bits', edge: .5, cols: 40, sizeMin: .12, sizeMax: .95, contrast: 1.2, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
+const DEFAULTS = { trans: 'bits', edge: .5, cols: 30, sizeMin: .12, sizeMax: .95, contrast: 1.2, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
   dur: 3, dir: 'fwd', res: '2k', origin: [.5, .5],
   // (3 seconds: the stretches as they were over 7, in the same shares)
   phAll: { bits: { order: { a: 0, b: .95, ease: 'inout' }, square: { a: .85, b: 1.45, ease: 'inout' }, color: { a: 1.35, b: 2.25, ease: 'inout' }, image: { a: 2.15, b: 3, ease: 'inout' } },
@@ -369,7 +369,7 @@ function paintConc(ctx, W, H, T) {
     if (uS < 1) {
       ctx.globalAlpha = base * (1 - uS);
       for (const q of pts) {
-        const pg = prog('gather', t, q.delay), x = q.u * W + (ox - q.u * W) * pg, y = q.v * H + (oy - q.v * H) * pg, sz = q.sz * W + (cs * .5 - q.sz * W) * pg;
+        const pg = prog('gather', t, q.delay), x = q.u * W + (ox - q.u * W) * pg, y = q.v * H + (oy - q.v * H) * pg, sz = q.sz * W * Math.pow(1 - pg, 1.4); // (shrinking as it goes: they arrive as nothing, no lump at the point)
         if (sz < .3) continue; fill(q.pal); ctx.beginPath(); ctx.arc(x, y, sz / 2, 0, Math.PI * 2); ctx.fill();
       }
     }
