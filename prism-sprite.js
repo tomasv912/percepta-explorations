@@ -418,6 +418,8 @@ vec4 pic(vec2 s) {
   if (uBl.w > 0.) {
     float d = length(s), r0 = max(0., uBl.x - uBl.y), r1 = min(1.02, uBl.x + uBl.y);
     float a = r1 - r0 < 1e-3 ? step(d, uBl.x) : 1. - smoothstep(0., 1., clamp((d - r0) / (r1 - r0), 0., 1.));
+    // (Bordes, uBl.w 2: a stroke along the rim, thickening inwards; uBl.x is then the radius of its inner edge)
+    if (uBl.w > 1.5) { float q0 = uBl.x - uBl.y, q1 = uBl.x + uBl.y; a = q1 - q0 < 1e-3 ? step(uBl.x, d) : smoothstep(0., 1., clamp((d - q0) / (q1 - q0), 0., 1.)); }
     a *= uBl.z; c = vec4(uBC * a, a) + c * (1. - a);
   }
   return c;
@@ -589,7 +591,7 @@ void main() {
   // how far round the back the characters go: a little past the rim (the back half not all hidden: the rings wrap a
   // little round the edge), never the whole of it
   const BACK = -.4;
-  let glyphRows = 15, glyphTrans = 'core', glyphSize = 1; // (glyphSize: the characters' size; smaller, more of them on each line)
+  let glyphRows = 15, glyphTrans = 'core', glyphSize = 1, photoTrans = 'edge'; // (glyphSize: the characters' size; smaller, more of them on each line; photoTrans: Imágenes, 'edge' or 'core')
   const glyphLayouts = new Map(), glyphSheets = new Map(), gPool = new Map();
   function glyphLayout(rows, seed, variant) {
     const k = rows + '|' + glyphSize + '|' + seed + '|' + variant; let L = glyphLayouts.get(k); if (L) return L;
@@ -690,8 +692,12 @@ void main() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     begin(progE, locE, S); const L2 = locE;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(L2.uTex, 0); gl.uniform1f(L2.uGl, 1 - e);
-    // the disc as Caracteres's Desenfoque draws it: radius e, its edge soft by (1 - e)^1.5 · 0.55, as opaque as e
-    gl.uniform4f(L2.uBl, e, Math.pow(1 - e, 1.5) * .55, e, g > 0 ? 1 : 0); gl.uniform3fv(L2.uBC, new Float32Array(rgb01(m)));
+    // Centro: the disc as Caracteres's Desenfoque draws it: radius e, its edge soft by (1 - e)^1.5 · 0.55, as opaque as
+    // e. Bordes: a stroke from the rim inwards, its inner edge at 1 - e (a little past the rim at the start, past the
+    // middle at the end, so it starts as nothing and closes into the full disc), as soft and as opaque
+    const soft = Math.pow(1 - e, 1.5) * .55;
+    if (photoTrans === 'edge') gl.uniform4f(L2.uBl, (1 - e) * (1.05 + soft) - soft * .5 - .05 * e, soft * .5, e, g > 0 ? 2 : 0); // (- .05 e: the last hole in the middle closes a little before the end, not as a dot)
+    else gl.uniform4f(L2.uBl, e, soft, e, g > 0 ? 1 : 0); gl.uniform3fv(L2.uBC, new Float32Array(rgb01(m)));
     gl.uniform2f(L2.uRes, S, S); gl.uniform1f(L2.uScale, (S / 2) / R);
     gl.uniform1f(L2.uRefr, GLASS.refraction * E_GLASS.k); gl.uniform1f(L2.uRP, E_GLASS.p); gl.uniform1f(L2.uDepth, GLASS.depth); gl.uniform1f(L2.uDisp, GLASS.dispersion);
     gl.uniform1f(L2.uLight, GLASS.light); gl.uniform1f(L2.uSplay, GLASS.splay); gl.uniform1f(L2.uAng, GLASS.lightAngle);
@@ -769,6 +775,7 @@ void main() {
       ctx.restore();
     },
     // Caracteres: how the full sphere comes over the characters ('core', 'fade', 'blur'; see buildGlyphs)
+    get photoTrans() { return photoTrans; }, set photoTrans(v) { const t = v === 'core' ? 'core' : 'edge'; if (t !== photoTrans) { photoTrans = t; pLive = new Map(); } },
     get glyphTrans() { return glyphTrans; }, set glyphTrans(v) { glyphTrans = ['core', 'fade', 'blur'].includes(v) ? v : 'core'; },
     // the nucleus's growth in steps (a drawing per step): fine enough that zooming through it reads as continuous
     G_STEPS: 24,
@@ -842,7 +849,7 @@ void main() {
     // reads as continuous), and its key
     _photo(main, variant, px, g) {
       const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1], m = main.toLowerCase(), gq = Math.round(g * 512) / 512;
-      return { k: m + '|' + variant + '|' + res + '|' + gq, m, res, gq };
+      return { k: m + '|' + variant + '|' + res + '|' + gq + '|' + photoTrans, m, res, gq };
     },
     // Before drawing a frame of Imágenes: the drawings of the prisms part way through their change, made at once on
     // sheets (each its own square, 2 px apart), copied out once a sheet. Every frame anew: they change with the zoom.
