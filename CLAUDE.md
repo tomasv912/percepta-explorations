@@ -136,9 +136,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   defecto: la esfera de color crece de 0 a 100 %, de transparente y desenfocada a opaca y nítida, con ease in / out).
   La esfera de caracteres se dibuja una vez y la de color se pinta encima en cada cuadro (`glyphOverlay`), sin escalones.
 - **Imágenes** (`buildPhotoE`): el mismo prisma de vidrio que los Orbs (mismo `FS_E2`, mismos ajustes de Vidrio), con una
-  de las 7 fotos de `particles/` (foto-1…7.jpg) adentro en vez de los círculos; la variante elige la foto. La transición,
-  como la de los Orbs: un núcleo del color de la partícula crece desde el medio hasta ser el punto plano mientras la foto
-  y el vidrio se desvanecen (y al revés al acercarte). No gira.
+  de las 7 fotos de `particles/` (foto-1…7.jpg) adentro en vez de los círculos; la variante elige la foto. La transición
+  es el **Desenfoque de Caracteres**, dibujado igual: la foto en su vidrio se dibuja una vez y la esfera de color, que
+  crece desenfocada con la curva suave, se pinta encima en cada cuadro (`glyphOverlay`). Con los pasos de los Orbs
+  (`G_STEPS`, un dibujo WebGL por paso) se veía trabada. No gira.
 - Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) y la transición por tiempo (Duración).
 - **Performance:** con movimiento, los prismas de Orbs de cada cuadro se dibujan juntos en una sola hoja
   (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven (con 2 px vacíos entre uno y otro: sin eso, un resto de la hoja

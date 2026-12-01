@@ -1359,7 +1359,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   if (anim) PrismSprite.prepare(pal, anim, prisms.map(([c, , , z, , p, g]) => [prismColor(c), vOf(p), z * ex * dev, g]));
   for (const [c, x, y, z, a, p, g] of prisms) {
     const Z = z * ex;
-    const glyph = PrismSprite.style === 'g'; // (Caracteres: the colour's sphere over them)
+    const glyph = PrismSprite.style === 'g' || PrismSprite.style === 'i'; // (Caracteres, Imágenes: the colour's sphere over them, every frame: no steps)
     for (const [img, iw, sx, sy, sz] of PrismSprite.frames(prismColor(c), pal, vOf(p), anim, Z * dev, g)) {
       ctx.globalAlpha = a * iw * (glyph ? PrismSprite.glyphAlpha(g) : 1);
       if (sx === undefined) ctx.drawImage(img, x - Z / 2, y - Z / 2, Z, Z); else ctx.drawImage(img, sx, sy, sz, sz, x - Z / 2, y - Z / 2, Z, Z);

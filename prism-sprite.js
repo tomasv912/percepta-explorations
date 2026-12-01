@@ -646,7 +646,8 @@ void main() {
   // once the font is in, the characters are drawn again with it (onFont: the page draws again)
   if (document.fonts) document.fonts.load(`48px ${GLYPH_FONT}`).then(() => { glyphSheets.clear(); for (const k of [...cache.keys()]) if (k.startsWith('g|')) cache.delete(k); window.PrismSprite?.onFont?.(); }).catch(() => {});
   // Imágenes: each particle a photo (particles/: the brand's pictures), cut to the particle's circle, filling it (the
-  // middle of the picture, as much as fits); inside the orbs' glass (buildPhotoE), changing as they do. Which photo: by the
+  // middle of the picture, as much as fits); inside the orbs' glass (buildPhotoE), drawn once; the change to the flat dot is Caracteres's Desenfoque, painted
+  // over it every frame (glyphOverlay), so it runs as smooth as the zoom. Which photo: by the
   // particle's variant. Until they are in, the particle stays its flat colour.
   const PHOTOS = [], photosReady = [];
   function loadPhotos(base) {
@@ -723,9 +724,12 @@ void main() {
     // Caracteres, part way to its flat dot (g, 1 = flat): its drawing (the characters, always the same) is laid with
     // glyphAlpha(g), and the sphere of colour is painted over it here, on the page, every frame: no steps, so the change
     // runs as smooth as the zoom. r: the sphere's radius on the page; the same three ways as in buildGlyphs.
-    glyphAlpha(g) { const e = g * g * (3 - 2 * g); return glyphTrans === 'core' ? 1 - e : 1; },
+    glyphAlpha(g) { const e = g * g * (3 - 2 * g); return this._trans() === 'core' ? 1 - e : 1; },
+    // (Imágenes changes as Caracteres's Desenfoque: drawn the same way, its photo once and the colour over it every frame)
+    _trans() { return this.style === 'i' ? 'blur' : glyphTrans; },
     glyphOverlay(ctx, m, g, x, y, r) {
       if (!(g > 0)) return;
+      const glyphTrans = this._trans();
       ctx.save(); ctx.fillStyle = m;
       if (glyphTrans === 'blur') {
         // ease in and out (smoothstep: it starts and lands gently, never faster than 1.5 times the zoom's pace); the blur
@@ -770,7 +774,7 @@ void main() {
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px, g)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
-      const gq = st === 'g' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS; // (Caracteres: the change is drawn over it, glyphOverlay)
+      const gq = st === 'g' || st === 'i' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS; // (Caracteres, Imágenes: the change is drawn over it, glyphOverlay)
       const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, kb = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|', tail = st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : '', k = kb + gq + tail;
       let s = cache.get(k);
       if (!s) {
@@ -805,7 +809,7 @@ void main() {
       const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1];
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
-      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = st === 'g' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS;
+      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = st === 'g' || st === 'i' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS;
       if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
       return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : ''), res, cols, st, sd, tq, gq };
     },
