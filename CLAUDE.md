@@ -26,14 +26,15 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - `pixel-image/index.html` — oculto: lee las fotos y calcula su profundidad (Depth Anything V2 en el navegador, WebGPU
   si hay; la profundidad se guarda en IndexedDB; la de la imagen por defecto viene en `default-depth.png`).
 - `prism/` — solo redirige a Pixel: **Prism ya no es una herramienta aparte**, es la **Partícula** de Pixel (ver Prism).
-- `transiciones/` — **Transiciones**: subís una imagen y pasa de "puntos de color" a su imagen de bits, o al revés
-  (Dirección), para hacer transiciones. Primera: **Mapa de bits** — los puntos (un color de la paleta cada uno) arrancan
-  **siguiendo la forma** de la imagen, como en Pixel (ubicados donde hay tinta, más densos cuanto más, por filas; tamaño
-  por la luz; Desorden), y se **ordenan** en grilla estirándose parejo (cada fila de la grilla toma su franja de puntos,
-  de izquierda a derecha: nada se cruza), se hacen **cuadrados**, y desde donde pasaste el mouse los cuadrados crecen
-  a píxel y toman el **color** de la imagen (frente circular, Frente suave). Timeline con tres tramos (Orden, Cuadrado,
-  Color): cada uno una barra para mover o estirar, con su curva (Suave, Lineal, Entrada, Salida, Constante). Exporta MP4
-  2K / Full HD. (No es la "Transition" descartada: esta la pidieron así.)
+- `transiciones/` — **Transiciones**: subís una imagen y pasa de "puntos de color" a su imagen de bits y a la imagen
+  original, o al revés (Dirección), para hacer transiciones. Primera: **Mapa de bits**. **Los puntos del comienzo son los
+  de Pixel, exactamente**: `pixel-model/` corre en un iframe oculto con la misma imagen (su profundidad incluida) y el
+  mismo fondo, y entrega sus píxeles (posición, tamaño, color; `pixelDots`). Tramos de la timeline: **Orden** (cada punto
+  va a una celda de la grilla: bandas por altura, de izquierda a derecha; nada se cruza), **Cuadrado**, **Color** (desde
+  donde pasaste el mouse, los cuadrados crecen a píxel y toman el color de la imagen; Frente suave) e **Imagen** (las
+  celdas dan paso a la imagen original). Cada tramo es una barra para mover o estirar, con su curva (Suave, Lineal,
+  Entrada, Salida, Constante); **Ctrl / ⌘ Z** deshace y Ctrl Shift Z / Ctrl Y rehace. Exporta MP4 2K / Full HD. (No es la
+  "Transition" descartada: esta la pidieron así.)
 - `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Transiciones; sumar una herramienta: `EXPLORATIONS`;
   sin Home), paletas, toggle claro / oscuro, panel DialKit, presets compartidos entre mitades, etc. `photo-preset/`
   sigue, sin enlaces: se abre por su dirección.

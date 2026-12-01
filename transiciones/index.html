@@ -138,6 +138,7 @@ main { padding-bottom: 0; grid-template-rows: 1fr auto; place-items: stretch; }
     <div class="view" id="view">
       <div class="frame" id="frame"><canvas id="cv" role="img" aria-label="La imagen en puntos que se vuelven su mapa de bits"></canvas></div>
       <div class="drop" id="drop" hidden>Soltá la imagen</div>
+      <div class="hud" id="stats" hidden></div>
     </div>
     <div class="tl" id="tl" aria-label="Línea de tiempo">
       <div class="tl-head">
@@ -171,7 +172,6 @@ main { padding-bottom: 0; grid-template-rows: 1fr auto; place-items: stretch; }
         <div id="sl-sizeMin"></div>
         <div id="sl-sizeMax"></div>
         <div id="sl-contrast"></div>
-        <div id="sl-jitter"></div>
       </section>
       <section>
         <h2>Transición</h2>
@@ -195,50 +195,79 @@ main { padding-bottom: 0; grid-template-rows: 1fr auto; place-items: stretch; }
 const $ = s => document.querySelector(s);
 const WHITE = '#FAFAFA', BLACK = '#111111', YELLOW = '#F5B921';
 const PALETTE = ['#7B52D4', '#B386FF', '#84BFFF', '#F5B921', '#6BCDAE', '#E3DCFD'];
-const PHASES = [['order', 'Orden'], ['square', 'Cuadrado'], ['color', 'Color']];
+const PHASES = [['order', 'Orden'], ['square', 'Cuadrado'], ['color', 'Color'], ['image', 'Imagen']];
 const EASES = [['inout', 'Suave'], ['linear', 'Lineal'], ['in', 'Entrada'], ['out', 'Salida'], ['hold', 'Constante']];
-const DEFAULTS = { trans: 'bits', cols: 90, sizeMin: .12, sizeMax: .95, contrast: 1.2, jitter: .3, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
-  dur: 6, dir: 'fwd', res: '2k', origin: [.5, .5],
-  ph: { order: { a: 0, b: 2.2, ease: 'inout' }, square: { a: 2, b: 3.4, ease: 'inout' }, color: { a: 3.2, b: 6, ease: 'inout' } } };
+const DEFAULTS = { trans: 'bits', cols: 90, sizeMin: .12, sizeMax: .95, contrast: 1.2, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
+  dur: 7, dir: 'fwd', res: '2k', origin: [.5, .5],
+  ph: { order: { a: 0, b: 2.2, ease: 'inout' }, square: { a: 2, b: 3.4, ease: 'inout' }, color: { a: 3.2, b: 5.2, ease: 'inout' }, image: { a: 5, b: 7, ease: 'inout' } } };
 const S = structuredClone(DEFAULTS);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const EASE = { inout: t => t * t * (3 - 2 * t), linear: t => t, in: t => t * t * t, out: t => 1 - (1 - t) ** 3, hold: t => t >= 1 ? 1 : 0 };
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 
-// ---------- the image and its dots ----------
-let img = null, cells = null; // cells: per cell of the grid, the image's mean colour and light, and the dot that ends there
-function analyse() {
-  if (!img) return;
-  const cols = Math.round(S.cols), rows = Math.max(1, Math.round(cols * img.h / img.w)), F = 3, fw = cols * F, fh = rows * F;
-  const read = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img.el, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
-  const d = read(cols, rows), fd = read(fw, fh), r = rng(S.seed * 7919 + 13);
-  const tone = (D, k) => Math.pow(S.dark ? (D[k] * .2126 + D[k + 1] * .7152 + D[k + 2] * .0722) / 255 : 1 - (D[k] * .2126 + D[k + 1] * .7152 + D[k + 2] * .0722) / 255, S.contrast);
-  const pal = PALETTE.filter(p => S.dark || p !== YELLOW), N = cols * rows;
-  // Where the dots start: as Pixel stipples the picture, following its form: as many dots as cells, laid where the
-  // picture has ink (dark on the light background, light on the dark), denser the more it has, along its rows (the
-  // picture swept row by row, back and forth, one dot each time a share of its ink has passed), each a little off its
-  // place (Desorden), and as big as the ink where it lies.
-  const w = new Float32Array(fw * fh); let tot = 0;
-  for (let q = 0; q < fw * fh; q++) { w[q] = .015 + tone(fd, q * 4); tot += w[q]; }
-  const step = tot / N, starts = []; let acc = -r() * step;
-  for (let y = 0; y < fh && starts.length < N; y++) for (let k = 0; k < fw && starts.length < N; k++) {
-    const x = y % 2 ? fw - 1 - k : k, q = y * fw + x; acc += w[q];
-    while (acc >= 0 && starts.length < N) { acc -= step; const g1 = r() + r() - 1, g2 = r() + r() - 1; starts.push([(x + .5 + g1 * .5) / F + g1 * S.jitter * .5, (y + .5 + g2 * .5) / F + g2 * S.jitter * .5, tone(fd, q * 4)]); }
+// ---------- the image and its dots: Pixel's own ----------
+// The dots it starts from are Pixel's, exactly: Pixel (pixel-model/) runs in a hidden frame with the same picture, its
+// own settings and the same background, and hands over its pixels as it draws them (where, how big, what colour).
+// Pixel lays a picture out by its depth (the picture's own, worked out the first time), not only its light: that is
+// what makes them follow the form.
+let img = null, dots = null, cells = null;
+let pxFrame = null, pxReady = null;
+function pixel() {
+  return pxReady ||= new Promise(ok => {
+    pxFrame = document.createElement('iframe'); pxFrame.src = '../pixel-model/'; pxFrame.tabIndex = -1; pxFrame.setAttribute('aria-hidden', 'true');
+    pxFrame.style.cssText = 'position:fixed;left:-3000px;top:0;width:1400px;height:900px;border:0;visibility:hidden;pointer-events:none';
+    document.body.appendChild(pxFrame);
+    const wait = () => { try { if (pxFrame.contentWindow.eval("typeof pts !== 'undefined' && !!pts && !!reliefSrc")) return ok(pxFrame.contentWindow); } catch (e) {} setTimeout(wait, 100); };
+    wait();
+  });
+}
+const status = t => { $('#stats').textContent = t; $('#stats').hidden = !t; };
+let pxRun = 0;
+// Pixel's pixels for the picture (file: a new one to hand it; none: the one it has), on this background:
+// [u, v, size, colour], u / v across the picture (0–1), size a share of its width
+async function pixelDots(file) {
+  const run = ++pxRun; status('Calculando los puntos con Pixel…');
+  const w = await pixel(), ev = c => w.eval(c);
+  const before = ev('reliefSrc && reliefSrc.id');
+  ev(`S.bg = '${S.dark ? BLACK : WHITE}'; S.zoom = 1; S.panX = S.panY = 0; S.yaw = 0; S.pitch = 0; S.anim = 'none';`);
+  if (file) { w.openFile(file); await new Promise(r => setTimeout(r, 200)); }
+  ev('sync()');
+  for (let n = 0; n < 1200; n++) { // (a new picture: its depth first, which can take a while the first time)
+    const ok = ev(`!!reliefSrc && !reliefLoading && preset === 'relief' && presetSeed === presetSig() && !!pts`) && (!file || ev('reliefSrc.id') !== before);
+    if (ok) break; await new Promise(r => setTimeout(r, 100));
   }
-  while (starts.length < N) starts.push([r() * cols, r() * rows, 0]);
-  // which cell each dot goes to: the dots sorted top to bottom into as many bands as the grid has rows (as many dots
-  // in each as a row has cells), each band left to right onto its row: the ink spreads out over the grid like a sheet
-  // stretched evenly, every dot keeping its neighbours (nothing crosses, nothing swirls)
-  const byY = starts.map((s0, n) => n).sort((a, b) => starts[a][1] - starts[b][1]), list = new Array(N);
+  if (run !== pxRun) return null;
+  ev('key = ""; sync()');
+  const out = ev(`(() => { const box = viewBoxNow(), k = AW / (box.x1 - box.x0), [cx, cy, cz, r] = fitAt, ar = reliefSrc.ar;
+    return pts.map(p => { const X = (p.x - S.panX) / k + box.x0, Y = (p.y - S.panY) / k + box.y0, s = sizeOf(p), z = p.sc === undefined ? s : s * p.sc;
+      return [(X * r + cx) / ar + .5, .5 - (-Y * r + cy), z / k * r / ar, colorOf(p)]; }); })()`);
+  status(''); return out;
+}
+function analyse() {
+  if (!img || !dots) return;
+  const cols = Math.round(S.cols), rows = Math.max(1, Math.round(cols * img.h / img.w));
+  const c = document.createElement('canvas'); c.width = cols; c.height = rows;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img.el, 0, 0, cols, rows);
+  const d = x.getImageData(0, 0, cols, rows).data, r = rng(S.seed * 7919 + 13), pal = PALETTE.filter(p => S.dark || p !== YELLOW);
+  const list = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const k = (j * cols + i) * 4, rgb = [d[k], d[k + 1], d[k + 2]], lum = (rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722) / 255;
+    list.push({ i, j, rgb, tone: Math.pow(S.dark ? lum : 1 - lum, S.contrast), rep: -1, pal: hexRgb(pal[Math.floor(r() * pal.length)]) });
+  }
+  // which cell each of Pixel's dots goes to: sorted top to bottom into as many bands as the grid has rows, each band
+  // left to right across its row (several dots to a cell where Pixel has more dots than the grid cells): the dots
+  // spread over the grid like a sheet stretched evenly, every one keeping its neighbours
+  const n = dots.length, byV = dots.map((q, m) => m).sort((a, b) => dots[a][1] - dots[b][1]), pts = new Array(n);
   for (let j = 0; j < rows; j++) {
-    const band = byY.slice(j * cols, (j + 1) * cols).sort((a, b) => starts[a][0] - starts[b][0]);
-    band.forEach((n, i) => {
-      const ci = j * cols + i, k = ci * 4, rgb = [d[k], d[k + 1], d[k + 2]], s0 = starts[n];
-      list[ci] = { i, j, rgb, tone: tone(d, k), sx: s0[0], sy: s0[1], stone: s0[2], pal: hexRgb(pal[Math.floor(r() * pal.length)]), delay: r() };
+    const band = byV.slice(Math.round(j * n / rows), Math.round((j + 1) * n / rows)).sort((a, b) => dots[a][0] - dots[b][0]);
+    band.forEach((m, q) => {
+      const i = Math.min(cols - 1, Math.floor(q * cols / band.length)), ci = j * cols + i, [u, v, sz, hex] = dots[m];
+      pts[m] = { u, v, sz, pal: hexRgb(hex), ci, delay: r() }; list[ci].rep = m; // (the last one to a cell stands for it, once they are all there)
     });
   }
-  cells = { cols, rows, list };
+  for (const cell of list) if (cell.rep >= 0) cell.pal = pts[cell.rep].pal;
+  cells = { cols, rows, list, pts };
 }
 
 // ---------- a moment of the transition ----------
@@ -252,24 +281,38 @@ function prog(name, t, delay = 0) {
 function paint(ctx, W, H, T) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = S.dark ? BLACK : WHITE; ctx.fillRect(0, 0, W, H);
   if (!cells) return;
-  const t = S.dir === 'rev' ? S.dur - T : T, { cols, rows, list } = cells, cw = W / cols, ch = H / rows, cs = Math.min(cw, ch);
-  const pSq = prog('square', t), pC = prog('color', t), [ox, oy] = [S.origin[0] * W, S.origin[1] * H];
+  const t = S.dir === 'rev' ? S.dur - T : T, { cols, rows, list, pts } = cells, cw = W / cols, ch = H / rows, cs = Math.min(cw, ch);
+  const pSq = prog('square', t), pC = prog('color', t), pI = prog('image', t), [ox, oy] = [S.origin[0] * W, S.origin[1] * H];
   // the colour's front: a circle from the origin out to the farthest corner, soft over Frente suave
   const far = Math.max(Math.hypot(ox, oy), Math.hypot(W - ox, oy), Math.hypot(ox, H - oy), Math.hypot(W - ox, H - oy)), soft = Math.max(1, S.soft * far), R = pC * (far + soft);
   const full = cs * (1 - S.gap), round = 1 - pSq;
-  for (const d of list) {
-    const po = prog('order', t, d.delay), cx = (d.i + .5) * cw, cy = (d.j + .5) * ch;
-    const x = d.sx * cw + (cx - d.sx * cw) * po, y = d.sy * ch + (cy - d.sy * ch) * po;
-    const dist = Math.hypot(cx - ox, cy - oy), k = pC <= 0 ? 0 : pC >= 1 ? 1 : clamp((R - dist) / soft), e = k * k * (3 - 2 * k);
-    // (its size goes from the ink where it starts to its cell's, as it moves; then to a full pixel with the colour)
-    const tn = d.stone + (d.tone - d.stone) * po, size = cs * (S.sizeMin + (S.sizeMax - S.sizeMin) * tn) * (1 - e) + full * e;
-    if (size < .3) continue;
-    const c = e <= 0 ? d.pal : e >= 1 ? d.rgb : d.pal.map((v, n) => v + (d.rgb[n] - v) * e);
+  const wave = cell => { const cx = (cell.i + .5) * cw, cy = (cell.j + .5) * ch, dist = Math.hypot(cx - ox, cy - oy), k = pC <= 0 ? 0 : pC >= 1 ? 1 : clamp((R - dist) / soft); return k * k * (3 - 2 * k); };
+  const shape = (x, y, size, c) => {
+    if (size < .3) return;
     ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
     const h = size / 2;
     if (round > .002) { ctx.beginPath(); ctx.roundRect(x - h, y - h, size, size, h * round); ctx.fill(); }
     else ctx.fillRect(x - h, y - h, size, size);
+  };
+  const cellSize = cell => cs * (S.sizeMin + (S.sizeMax - S.sizeMin) * cell.tone);
+  if (pI < 1) {
+    if (t < S.ph.order.b) {
+      // on their way: every one of Pixel's dots, from where Pixel draws it to its cell, from its size to its cell's
+      for (const q of pts) {
+        const cell = list[q.ci], po = prog('order', t, q.delay), cx = (cell.i + .5) * cw, cy = (cell.j + .5) * ch, e = wave(cell);
+        const x = q.u * W + (cx - q.u * W) * po, y = q.v * H + (cy - q.v * H) * po, sz = q.sz * W + (cellSize(cell) - q.sz * W) * po;
+        shape(x, y, sz * (1 - e) + full * e, e <= 0 ? q.pal : q.pal.map((v, n) => v + (cell.rgb[n] - v) * e));
+      }
+    } else {
+      // all in their cells: one each (cells no dot came to grow from nothing, as the colour reaches them)
+      for (const cell of list) {
+        const e = wave(cell), base = cell.rep >= 0 ? cellSize(cell) : 0;
+        shape((cell.i + .5) * cw, (cell.j + .5) * ch, base * (1 - e) + full * e, e <= 0 ? cell.pal : cell.pal.map((v, n) => v + (cell.rgb[n] - v) * e));
+      }
+    }
   }
+  // Imagen: the cells give way to the original picture
+  if (pI > 0) { ctx.globalAlpha = pI; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img.el, 0, 0, W, H); ctx.globalAlpha = 1; }
 }
 
 // ---------- view ----------
@@ -326,7 +369,21 @@ function tlTime() {
   $('#tm').textContent = `${T.toFixed(2)} / ${S.dur.toFixed(2)} s`;
   grid.querySelectorAll('.ph').forEach(p => p.style.left = T / S.dur * 100 + '%');
 }
-grid.addEventListener('change', e => { const s = e.target.closest('[data-ease]'); if (s) { S.ph[s.dataset.ease].ease = s.value; tlDraw(); schedule(); } });
+// Ctrl / ⌘ Z undoes the timeline's last change (a stretch moved or stretched, a curve, the duration); with Shift (or
+// Ctrl Y) does it again
+const undoS = [], redoS = [], snapT = () => JSON.stringify({ ph: S.ph, dur: S.dur });
+function remember() { undoS.push(snapT()); if (undoS.length > 200) undoS.shift(); redoS.length = 0; }
+function restore(from, to) {
+  if (!from.length) return toast(from === undoS ? 'Nada para deshacer' : 'Nada para rehacer');
+  to.push(snapT()); const o = JSON.parse(from.pop()); S.ph = o.ph; S.dur = o.dur; T = Math.min(T, S.dur); $('#dur').value = S.dur; tlDraw(); schedule();
+}
+addEventListener('keydown', e => {
+  if (!(e.metaKey || e.ctrlKey) || e.target.closest('input[type=number], input[type=text], textarea')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z') { e.preventDefault(); if (e.shiftKey) restore(redoS, undoS); else restore(undoS, redoS); }
+  else if (k === 'y') { e.preventDefault(); restore(redoS, undoS); }
+});
+grid.addEventListener('change', e => { const s = e.target.closest('[data-ease]'); if (s) { remember(); S.ph[s.dataset.ease].ease = s.value; tlDraw(); schedule(); } });
 // drag: a bar's middle moves it, its ends stretch it; anywhere else on a lane or the ruler moves the playhead
 let drag = null;
 grid.addEventListener('pointerdown', e => {
@@ -335,7 +392,7 @@ grid.addEventListener('pointerdown', e => {
   e.preventDefault(); grid.setPointerCapture(e.pointerId); play(false);
   if (bar) {
     const k = bar.dataset.bar, r = bar.getBoundingClientRect(), edge = e.clientX - r.left < 8 ? 'a' : r.right - e.clientX < 8 ? 'b' : 'move';
-    drag = { k, edge, t: tAt(e, lane), a: S.ph[k].a, b: S.ph[k].b, lane };
+    remember(); drag = { k, edge, t: tAt(e, lane), a: S.ph[k].a, b: S.ph[k].b, lane };
   } else { drag = { scrub: true, lane }; T = tAt(e, lane); schedule(); }
 });
 grid.addEventListener('pointermove', e => {
@@ -349,7 +406,7 @@ grid.addEventListener('pointermove', e => {
 });
 grid.addEventListener('pointerup', () => { drag = null; });
 $('#dur').addEventListener('change', e => {
-  const d = clamp(+e.target.value || 6, 1, 60), k = d / S.dur;
+  remember(); const d = clamp(+e.target.value || 6, 1, 60), k = d / S.dur;
   for (const [n] of PHASES) { S.ph[n].a *= k; S.ph[n].b *= k; } // (the stretches keep their share of it)
   S.dur = d; T = Math.min(T, d); e.target.value = d; tlDraw(); schedule();
 });
@@ -360,10 +417,9 @@ $('#res').addEventListener('change', e => { S.res = e.target.value; });
 const pct = v => Math.round(v * 100) + '%';
 const SLIDERS = {
   cols: { label: 'Resolución (columnas)', min: 20, max: 240, step: 1, fmt: v => Math.round(v) + '', re: true },
-  sizeMin: { label: 'Tamaño mínimo', min: 0, max: 1, step: .01, fmt: pct, re: true },
-  sizeMax: { label: 'Tamaño máximo', min: .05, max: 1.6, step: .01, fmt: pct, re: true },
+  sizeMin: { label: 'Tamaño mínimo en la grilla', min: 0, max: 1, step: .01, fmt: pct, re: true },
+  sizeMax: { label: 'Tamaño máximo en la grilla', min: .05, max: 1.6, step: .01, fmt: pct, re: true },
   contrast: { label: 'Contraste', min: .3, max: 3, step: .01, fmt: v => v.toFixed(2), re: true },
-  jitter: { label: 'Desorden', min: 0, max: 3, step: .05, fmt: v => v.toFixed(2) + ' celdas', re: true },
   stagger: { label: 'Escalonado', min: 0, max: .9, step: .01, fmt: pct },
   gap: { label: 'Separación', min: 0, max: .5, step: .01, fmt: pct },
   soft: { label: 'Frente suave', min: 0, max: 1, step: .01, fmt: pct },
@@ -377,7 +433,7 @@ for (const [key, d] of Object.entries(SLIDERS)) {
   input.addEventListener('dblclick', () => { S[key] = DEFAULTS[key]; sync(d.re); });
 }
 document.querySelectorAll('.seg[data-key]').forEach(seg => seg.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S[seg.dataset.key] = b.dataset.v; sync(); } }));
-const syncTheme = PerceptaTheme(view, () => S.dark, d => { S.dark = d; sync(true); });
+const syncTheme = PerceptaTheme(view, () => S.dark, d => { S.dark = d; sync(); refresh(); }); // (Pixel's dots on the other background: their own colours and sizes)
 function sync(re) {
   for (const key of Object.keys(SLIDERS)) {
     const input = $('#in-' + key), d = SLIDERS[key];
@@ -394,12 +450,13 @@ function sync(re) {
 
 // ---------- input ----------
 let name = 'imagen';
-function setImage(el, nm) { img = { el, w: el.naturalWidth || el.width, h: el.naturalHeight || el.height }; name = nm || name; analyse(); T = 0; schedule(); }
+function setImage(el, nm) { img = { el, w: el.naturalWidth || el.width, h: el.naturalHeight || el.height }; name = nm || name; T = 0; }
+async function refresh(file) { const d = await pixelDots(file); if (!d) return; dots = d; analyse(); schedule(); }
 async function openFile(file) {
   if (!file || !file.type.startsWith('image/')) return toast('Eso no parece una imagen.');
   const url = URL.createObjectURL(file);
-  try { const im = new Image(); im.src = url; await im.decode(); setImage(im, file.name.replace(/\.[^.]+$/, '') || 'imagen'); }
-  catch { toast('No se pudo leer la imagen.'); }
+  try { const im = new Image(); im.src = url; await im.decode(); setImage(im, file.name.replace(/\.[^.]+$/, '') || 'imagen'); cells = null; schedule(); await refresh(file); }
+  catch (e) { console.error(e); toast('No se pudo leer la imagen.'); }
 }
 $('#upload').addEventListener('click', () => $('#file').click());
 $('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
@@ -443,7 +500,7 @@ $('#export').addEventListener('click', async () => {
 });
 
 tlDraw(); sync();
-{ const im = new Image(); im.onload = () => { if (!img) setImage(im, 'imagen'); }; im.src = '../pixel-image/default.jpg'; }
+{ const im = new Image(); im.onload = () => { if (img) return; setImage(im, 'imagen'); refresh(); }; im.src = '../pixel-image/default.jpg'; }
 </script>
 <script src="../vendor/mp4-muxer.js"></script>
 </body>
