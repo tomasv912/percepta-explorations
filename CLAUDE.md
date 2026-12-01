@@ -81,13 +81,13 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 
 ## Prism (la Partícula de Pixel)
 
-- Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color), **E ·
-  Círculos** (por defecto) y **Caracteres**. Cada píxel es un punto de color hasta **Prisma desde** (100 px en pantalla).
+- Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color),
+  **Círculos** (por defecto; antes "E") y **Caracteres**. Cada píxel es un punto de color hasta **Prisma desde** (100 px en pantalla).
 - **Transición por zoom, continua** (sin tiempo): en Prisma desde, el **núcleo** de la partícula la llena con su color
   (se ve igual que el punto plano); acercándote hasta **Prisma completo** (260 px), el núcleo vuelve a su lugar y el
   resto aparece alrededor. Alejándote, al revés. **Cambio**: por tamaño (cada una), todas a la vez (por la más grande) o
   escalonado. `prismGrow` en `pixel-model`; `g` (1 = punto plano … 0 = prisma entero) en `prism-sprite.js`.
-- **E** (`E_FIGMA`, `eDesign` en `prism-sprite.js`): los círculos de los diseños de Figma (sección 6011:1236, fila de
+- **Círculos** (`E_FIGMA`, `eDesign` en `prism-sprite.js`): los círculos de los diseños de Figma (sección 6011:1236, fila de
   abajo: 6001:763 verde, 6001:625 celeste, 6001:675 amarillo, 6001:650 lila; girados 180° en Figma), cada uno con su
   degradé, desenfoque, sombras interiores y orden de capas, **procedural** (ubicados de nuevo por variante y Semilla: chicos
   en anillo, medianos sueltos, grandes nítidos cerca del centro; 16 variantes por color). Su **núcleo** es el círculo
@@ -95,12 +95,16 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   orden). Violeta, lavanda u otro color usan el diseño de tono más cercano con sus tonos; en claro, los toques amarillos
   pasan a verde. Vidrio como el Glass de Figma (Refracción, Profundidad, Dispersión, Luz, Desenfoque; `E_GLASS` ajustado
   píxel a píxel).
-- **Caracteres** (`buildGlyphs`): una esfera 3D de caracteres en mono (θ λ σ μ π Δ ε φ γ y 0 / 1) por sus paralelos,
+- **Caracteres** (`buildGlyphs`): una esfera 3D de caracteres (θ λ σ μ π Δ ε φ γ y 0 / 1) por sus paralelos
+  (**Líneas de caracteres**, 15 por defecto), en **ABC Areal Mono** (`fonts/`; no tiene griegas: esas salen en
+  JetBrains Mono). Cada carácter sigue a un punto de la esfera (no es una textura proyectada); la posición de cada uno se
+  calcula una vez, cada carácter se dibuja una vez en una hoja y se estampa, y el lienzo se reutiliza al girar;
   del color de la partícula, que gira con Movimiento; los de adelante más grandes y brillantes, hacia el borde más
   angostos, la mitad de atrás oculta. Su núcleo es un disco del color que crece hasta ser el punto plano.
 - Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) y la transición por tiempo (Duración).
-- **Performance:** con movimiento, los prismas E de cada cuadro se dibujan juntos en una sola hoja
-  (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven; el cuadro se redibuja solo cuando cambian.
+- **Performance:** con movimiento, los prismas de Círculos de cada cuadro se dibujan juntos en una sola hoja
+  (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven (con 2 px vacíos entre uno y otro: sin eso, un resto de la hoja
+  dibujaba una línea de 1 px abajo); el cuadro se redibuja solo cuando cambian.
 - Zoom hasta que la partícula mida ~450 px. Sin profundidad de campo (se probó y se sacó).
 
 ## Descartado

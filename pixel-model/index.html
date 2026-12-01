@@ -6,6 +6,8 @@
 <title>Pixel</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
+/* Caracteres (the particle): ABC Areal Mono */
+@font-face { font-family: "ABC Areal Mono"; src: url("../fonts/ABCArealMono-Regular.ttf") format("truetype"); font-display: swap; }
 :root {
   --page: #f4f2ee;
   --stage: #e9e6e0;
@@ -384,7 +386,7 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
 
       <section id="prism-sec">
         <h2>Partícula</h2>
-        <div class="seg" data-key="pType" aria-label="Partícula" title="Cómo se ve cada píxel de cerca. Plano: siempre un punto de color. E: un prisma con círculos (los diseños de Figma, en una composición nueva cada vez). Caracteres: una esfera de letras griegas y 0 / 1 que gira"><button data-v="dot">Plano</button><button data-v="e">E · Círculos</button><button data-v="g">Caracteres</button></div>
+        <div class="seg" data-key="pType" aria-label="Partícula" title="Cómo se ve cada píxel de cerca. Plano: siempre un punto de color. Círculos: un prisma con círculos (los diseños de Figma, en una composición nueva cada vez). Caracteres: una esfera de letras griegas y 0 / 1 que gira"><button data-v="dot">Plano</button><button data-v="e">Círculos</button><button data-v="g">Caracteres</button></div>
         <div id="prism-rows">
           <div class="row" style="grid-template-columns:56px 1fr" title="Cuándo cambia cada una: según su propio tamaño (las más grandes primero), todas a la vez según el zoom, o todas a la vez pero cada una un poco antes o después">
             <span>Cambio</span>
@@ -400,6 +402,7 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
             <div id="sl-gLight"></div>
             <div id="sl-gBlur"></div>
           </div>
+          <div id="sl-gRows"></div>
           <div id="sl-pMove"></div>
           <div id="sl-pSpeed"></div>
           <div id="sl-pTurb"></div>
@@ -502,7 +505,7 @@ const DEFAULTS = {
   count: 40000, size: 3, sizeMin: .6, sizeMax: 3, contrast: 1, threshold: 0, edge: .8, jitter: 1, seed: 1,
   anim: 'none', fps: 8, boil: .35, floatAmp: 6, floatSpeed: .4, floatScale: 1, hoverRadius: 140, hoverForce: 1,
   ttDur: 6, ttFps: '24', ttDir: '1', ttFixed: true, turn: false, vidFmt: 'mp4',
-  monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'e', gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'size', pSpread: .5, pFrom: 100, pTo: 260, pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
+  monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'e', gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'size', pSpread: .5, pFrom: 100, pTo: 260, gRows: 15, pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
   rlDepth: 0, rlCut: 0, pbType: 'auto', mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
   paintRate: 2500, paintDur: 1.4, paintRand: true, revDir: 'up', revSoft: .12, revOrg: .7, revScale: true, revHold: .25, ease: 'inOut', entDir: 'left', entSpread: .5, entStagger: .6, entInf: false, entStay: .6,
 };
@@ -1265,6 +1268,7 @@ const sizeOf = p => S.size * lens() * dofK(p);
 // screen) the prism's nucleus fills it with the particle's colour, so it is still the flat dot; zooming in to Prisma
 // completo the nucleus draws back to its place and the rest of the prism comes in round it. Zooming out, the other way.
 const prismOn = () => S.pType === 'e' || S.pType === 'g';
+PrismSprite.onFont = () => schedule(); // (Caracteres: once its font is in)
 let prismT = 0, prismSeen = false, prismRaf = 0, prismClock = 0, prismBusy = false, prismZoomS = 0;
 // Cambio (which size sets where a particle is on that way):
 //  'size'    its own size on screen (so the bigger, darker ones change first)
@@ -1322,7 +1326,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   ctx.save();
   for (const [c, x, y, z, a] of fades) { ctx.globalAlpha = a; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, z / 2, 0, Math.PI * 2); ctx.fill(); }
   const pal = palNow(S), anim = S.pMove > 0 ? { t: prismT, move: S.pMove, speed: S.pSpeed, turb: S.pTurb } : null;
-  PrismSprite.style = S.pType === 'g' ? 'g' : 'e'; PrismSprite.seed = S.seed; PrismSprite.setGlass({ refraction: S.gRefr, depth: S.gDepth, dispersion: S.gDisp, light: S.gLight, blur: S.gBlur }); const ex = PrismSprite.extent(); // (B's drawing is larger: its glow)
+  PrismSprite.style = S.pType === 'g' ? 'g' : 'e'; PrismSprite.glyphRows = S.gRows; PrismSprite.seed = S.seed; PrismSprite.setGlass({ refraction: S.gRefr, depth: S.gDepth, dispersion: S.gDisp, light: S.gLight, blur: S.gBlur }); const ex = PrismSprite.extent(); // (B's drawing is larger: its glow)
   const vOf = p => Math.floor((p.pick ?? .5) * 997) % PrismSprite.VARIANTS;
   // moving: every drawing this frame needs, made at once (one sheet on the graphics card, copied out once)
   if (anim) PrismSprite.prepare(pal, anim, prisms.map(([c, , , z, , p, g]) => [prismColor(c), vOf(p), z * ex * dev, g]));
@@ -1404,6 +1408,7 @@ const SLIDERS = {
   revHold: { label: 'Quieto al final', min: 0, max: .8, step: .01, fmt: pct },
   pFrom: { label: 'Prisma desde', min: 2, max: 400, step: 1, fmt: v => v + ' px' },
   pTo: { label: 'Prisma completo', min: 4, max: 900, step: 1, fmt: v => v + ' px' },
+  gRows: { label: 'Líneas de caracteres', min: 4, max: 40, step: 1, fmt: v => Math.round(v) + '' },
   gRefr: { label: 'Refracción', min: 0, max: 2, step: .05, fmt: v => v.toFixed(2) },
   gDepth: { label: 'Profundidad del vidrio', min: .05, max: 1, step: .01, fmt: pct },
   gDisp: { label: 'Dispersión', min: 0, max: 2, step: .05, fmt: v => v.toFixed(2) },
@@ -1564,7 +1569,7 @@ function sync(fast) {
   $('#relief-controls').hidden = preset !== 'relief' || modelName.includes('.');
   if (!['dot', 'e', 'g'].includes(S.pType)) S.pType = 'e'; // (the particles A–D are gone: a preset of then shows E)
   if ($('#pMode').value !== S.pMode) $('#pMode').value = S.pMode; { const h = S.pMode !== 'stagger'; if ($('#sl-pSpread').hidden !== h) $('#sl-pSpread').hidden = h; }
-  { const off = !prismOn(), ng = S.pType !== 'e'; if ($('#prism-rows').hidden !== off) $('#prism-rows').hidden = off; if ($('#glass-rows').hidden !== ng) $('#glass-rows').hidden = ng; if ($('#sl-pTurb').hidden !== ng) $('#sl-pTurb').hidden = ng; }
+  { const off = !prismOn(), ng = S.pType !== 'e'; if ($('#prism-rows').hidden !== off) $('#prism-rows').hidden = off; if ($('#glass-rows').hidden !== ng) $('#glass-rows').hidden = ng; if ($('#sl-pTurb').hidden !== ng) $('#sl-pTurb').hidden = ng; const nr = S.pType !== 'g'; if ($('#sl-gRows').hidden !== nr) $('#sl-gRows').hidden = nr; }
   { const lk = rotLocked(); for (const id of ['#sl-yaw', '#sl-pitch', '#turn']) if ($(id).hidden !== lk) $(id).hidden = lk; }
   $('#upload').hidden = preset === 'relief' && !modelName.includes('.'); // with Imagen: only Subir imagen
   if (preset && !modelName.includes('.') && presetSeed !== presetSig()) loadPreset();

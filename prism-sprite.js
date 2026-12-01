@@ -529,42 +529,65 @@ void main() {
     o.strokeStyle = 'rgba(218,218,218,.85)'; o.lineWidth = 1.2 * u; o.beginPath(); o.arc(c, c, R, 0, Math.PI * 2); o.stroke();
     return out;
   }
-  // Caracteres: a sphere of characters (Greek letters and 0 / 1, monospaced) laid along its parallels, turning; the
-  // ones in front brighter and bigger, the ones towards the rim narrowed as the sphere turns them away, the back half
-  // hidden. Its nucleus is a disc of the colour, under them: g 1 fills the sphere (the flat dot), and zooming in it
-  // shrinks away, the characters coming in round it.
-  const GLYPHS = ['θ', 'λ', 'σ', 'μ', 'π', 'Δ', 'ε', 'φ', 'γ', '0', '1', '0', '1', '0', '1'];
-  function buildGlyphs(m, variant, t, move, S, g, seed) {
-    const out = canvas(S), x = out.getContext('2d'), R = S / 2 - 3 * S / SIZE, c = S / 2, rr = rng(variant * 733 + seed * 977 + 11);
-    const tilt = .22 + rr() * .3, spin = rr() * 6.283 + t * .45 * (move > 0 ? .35 + move : 0), ct = Math.cos(tilt), st = Math.sin(tilt);
-    const rows = 15, items = [], e = g * g * (3 - 2 * g);
+  // Caracteres: a sphere of characters (Greek letters and 0 / 1, in ABC Areal Mono; the Greek ones, which it hasn't,
+  // in the monospace after it) laid along its parallels (glyphRows of them), turning; the ones in front brighter and
+  // bigger, the ones towards the rim narrowed as the sphere turns them away, the back half hidden. Its nucleus is a
+  // disc of the colour, under them: g 1 fills the sphere (the flat dot), and zooming in it shrinks away.
+  // Drawn cheaply, as it is drawn again at every step while it turns: where each character sits on the sphere is worked
+  // out once (GLYPH_LAYOUT); each character of a colour is drawn once, big, on a sheet (glyphSheet), and then only
+  // stamped, scaled, where it goes; and a turning sphere is drawn again on the same canvas (gPool), not a new one.
+  const GLYPHS = ['θ', 'λ', 'σ', 'μ', 'π', 'Δ', 'ε', 'φ', 'γ', '0', '1', '0', '1', '0', '1'], UNIQUE = [...new Set(GLYPHS)];
+  const GLYPH_FONT = '"ABC Areal Mono", "JetBrains Mono", ui-monospace, monospace';
+  let glyphRows = 15;
+  const glyphLayouts = new Map(), glyphSheets = new Map(), gPool = new Map();
+  function glyphLayout(rows, seed, variant) {
+    const k = rows + '|' + seed + '|' + variant; let L = glyphLayouts.get(k); if (L) return L;
+    if (glyphLayouts.size > 200) glyphLayouts.clear();
+    L = [];
     for (let i = 0; i < rows; i++) {
-      const lat = -Math.PI / 2 + (i + .5) / rows * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat), n = Math.max(3, Math.round(cl * 30));
+      const lat = -Math.PI / 2 + (i + .5) / rows * Math.PI, cl = Math.cos(lat), n = Math.max(3, Math.round(cl * rows * 2));
       for (let j = 0; j < n; j++) {
-        const th = spin + (j + (i % 2) * .5) / n * 6.283, X = cl * Math.cos(th), Y = sl, Z = cl * Math.sin(th);
-        const Y2 = Y * ct - Z * st, Z2 = Y * st + Z * ct; if (Z2 < -.12) continue;
         let h = Math.imul(i * 374761393 + j * 668265263 + seed * 1442695041 + variant * 974634, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); h = (h ^ h >>> 16) >>> 0;
-        items.push([X, Y2, Z2, GLYPHS[h % GLYPHS.length]]);
+        L.push(cl, Math.sin(lat), (j + (i % 2) * .5) / n * 6.283, UNIQUE.indexOf(GLYPHS[h % GLYPHS.length]));
       }
     }
-    items.sort((a, b) => a[2] - b[2]);
-    x.fillStyle = m; x.textAlign = 'center'; x.textBaseline = 'middle';
+    glyphLayouts.set(k, L = new Float32Array(L)); return L;
+  }
+  // the characters of a colour, each in a square cell of a sheet, at a size (px) at least as big as any stamped from it
+  function glyphSheet(m, px) {
+    const P = Math.max(8, Math.ceil(px / 8) * 8), k = m + '|' + P; let G = glyphSheets.get(k); if (G) return G;
+    if (glyphSheets.size > 60) glyphSheets.clear();
+    const cellW = Math.ceil(P * 1.2), c = canvas(cellW * UNIQUE.length, cellW), x = c.getContext('2d');
+    x.fillStyle = m; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${P}px ${GLYPH_FONT}`;
+    UNIQUE.forEach((ch, i) => x.fillText(ch, i * cellW + cellW / 2, cellW / 2));
+    glyphSheets.set(k, G = { c, cellW, P }); return G;
+  }
+  function buildGlyphs(m, variant, t, move, S, g, seed, target) {
+    const out = target && target.width === S ? target : canvas(S), x = out.getContext('2d'), R = S / 2 - 3 * S / SIZE, c = S / 2, rr = rng(variant * 733 + seed * 977 + 11);
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, S, S);
+    const tilt = .22 + rr() * .3, spin = rr() * 6.283 + t * .45 * (move > 0 ? .35 + move : 0), ct = Math.cos(tilt), st = Math.sin(tilt);
+    const e = g * g * (3 - 2 * g), rows = glyphRows, L = glyphLayout(rows, seed, variant), big = R * 2.3 / rows;
     if (e < 1) {
-      let font = '';
-      for (const [X, Y, Z, ch] of items) {
-        const px = Math.max(1, Math.round(R * .15 * (.45 + .55 * Math.max(0, Z)))), f = `500 ${px}px "JetBrains Mono", ui-monospace, monospace`;
-        if (f !== font) { x.font = f; font = f; }
-        x.globalAlpha = (.3 + .7 * Math.min(1, Math.max(0, (Z + .12) / 1.12))) * (1 - e);
-        x.setTransform(Math.max(.25, Math.sqrt(Math.max(0, 1 - X * X))), 0, 0, 1, c + X * R * .93, c + Y * R * .93);
-        x.fillText(ch, 0, 0);
+      const G = glyphSheet(m, big), cw = G.cellW, items = [];
+      for (let q = 0; q < L.length; q += 4) {
+        const cl = L[q], Y = L[q + 1], th = spin + L[q + 2], X = cl * Math.cos(th), Z = cl * Math.sin(th);
+        const Y2 = Y * ct - Z * st, Z2 = Y * st + Z * ct; if (Z2 < -.12) continue;
+        items.push([Z2, X, Y2, L[q + 3]]);
       }
-      x.setTransform(1, 0, 0, 1, 0, 0);
+      items.sort((a, b) => a[0] - b[0]);
+      for (const [Z, X, Y, gi] of items) {
+        const k = (.45 + .55 * Math.max(0, Z)) * big / G.P, w = cw * k, sx = Math.max(.25, Math.sqrt(Math.max(0, 1 - X * X)));
+        x.globalAlpha = (.3 + .7 * Math.min(1, Math.max(0, (Z + .12) / 1.12))) * (1 - e);
+        x.drawImage(G.c, gi * cw, 0, cw, cw, c + X * R * .93 - w * sx / 2, c + Y * R * .93 - w / 2, w * sx, w);
+      }
     }
-    if (e > 0) { x.globalAlpha = 1; x.beginPath(); x.arc(c, c, R * e, 0, Math.PI * 2); x.fill(); }
+    if (e > 0) { x.globalAlpha = 1; x.fillStyle = m; x.beginPath(); x.arc(c, c, R * e, 0, Math.PI * 2); x.fill(); }
     return out;
   }
-  function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1, g = 0) {
-    if (style === 'g') return buildGlyphs(cols[0], variant, t, move, S, g, seed);
+  // once the font is in, the characters are drawn again with it (onFont: the page draws again)
+  if (document.fonts) document.fonts.load(`48px ${GLYPH_FONT}`).then(() => { glyphSheets.clear(); for (const k of [...cache.keys()]) if (k.startsWith('g|')) cache.delete(k); window.PrismSprite?.onFont?.(); }).catch(() => {});
+  function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1, g = 0, pool = null) {
+    if (style === 'g') return buildGlyphs(cols[0], variant, t, move, S, g, seed, pool);
     const balls = layout(cols[0], variant, t, move, turb, style, seed);
     if (style === 'e' && glInit()) return buildE(eDesign(cols[0], cols[1] === 'y', variant, seed), balls, S, g, cols[0]);
     if (cell) return buildGL(cols, balls, S, style); // (into the atlas: nothing to hand back)
@@ -586,6 +609,8 @@ void main() {
   window.PrismSprite = {
     // how many different drawings of a colour (E, built anew each: more of them)
     get VARIANTS() { return this.style === 'e' ? 16 : 6; },
+    // Caracteres: how many parallels (lines of characters) a sphere has
+    get glyphRows() { return glyphRows; }, set glyphRows(v) { glyphRows = Math.max(3, Math.min(60, Math.round(v) || 15)); },
     // the nucleus's growth in steps (a drawing per step): fine enough that zooming through it reads as continuous
     G_STEPS: 24,
     eGlass: E_GLASS, // (E's glass bend, fitted to Figma: see E_GLASS)
@@ -608,7 +633,7 @@ void main() {
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px, g)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
       const gq = Math.round(g * this.G_STEPS) / this.G_STEPS;
-      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq;
+      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, k = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows : '');
       let s = cache.get(k); if (!s) { if (cache.size > 200) cache.clear(); s = build(cols, variant, 0, 0, 1, res, st, sd, gq); cache.set(k, s); }
       return s;
     },
@@ -618,7 +643,13 @@ void main() {
     frames(main, palette, variant = 0, anim = null, px = 0, g = 0) {
       if (!anim || !(anim.move > 0)) return [[this.get(main, palette, variant, null, px, g), 1]];
       const q = this._live(main, palette, variant, anim, px, g);
-      let s = live.get(q.k); if (!s) { s = [build(q.cols, variant, q.tq, anim.move, anim.turb, q.res, q.st, q.sd, q.gq), 1]; live.set(q.k, s); }
+      let s = live.get(q.k);
+      if (!s) {
+        // (Caracteres: drawn again on the canvas it had the step before)
+        const pk = q.st === 'g' ? q.k : null, img = build(q.cols, variant, q.tq, anim.move, anim.turb, q.res, q.st, q.sd, q.gq, pk && gPool.get(pk));
+        if (pk) { if (gPool.size > 300) gPool.clear(); gPool.set(pk, img); }
+        s = [img, 1]; live.set(q.k, s);
+      }
       return [s];
     },
     // the moment's step (30 a second) and the key of a moving prism's drawing; a new step forgets the last one's drawings
@@ -629,7 +660,7 @@ void main() {
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = Math.round(g * this.G_STEPS) / this.G_STEPS;
       if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
-      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq, res, cols, st, sd, tq, gq };
+      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows : ''), res, cols, st, sd, tq, gq };
     },
     // Before drawing the moving prisms of a frame: all the drawings it needs, made at once on one atlas (one sheet on
     // the graphics card, copied out once), instead of each on a canvas of its own, copied out one by one.
@@ -642,10 +673,13 @@ void main() {
       // shelves, the biggest first, on a sheet up to ATLAS across; what doesn't fit is drawn alone (frames)
       const list = [...want.values()].sort((a, b) => b[0].res - a[0].res), put = [];
       let x = 0, y = 0, shelf = 0, w = 0;
+      // (2 px apart: a drawing scaled down reads a little past its square, and must find nothing there; the stale
+      // remains of an earlier moment left there drew a 1 px line under the prisms)
+      const GAP = 2;
       for (const e of list) {
-        const r = e[0].res; if (x + r > ATLAS) { x = 0; y += shelf; shelf = 0; }
+        const r = e[0].res; if (x + r > ATLAS) { x = 0; y += shelf + GAP; shelf = 0; }
         if (y + r > ATLAS) break;
-        put.push([e, x, y]); x += r; shelf = Math.max(shelf, r); w = Math.max(w, x);
+        put.push([e, x, y]); x += r + GAP; shelf = Math.max(shelf, r); w = Math.max(w, x);
       }
       const h = y + shelf; if (put.length < 2) return;
       if (glCv.width < w || glCv.height < h) { glCv.width = Math.max(glCv.width, w); glCv.height = Math.max(glCv.height, h); }
@@ -655,7 +689,7 @@ void main() {
       // the sheet copied out once (a canvas of its own for each sheet of this moment: an earlier one is still in use)
       const sheet = atlases[atlasUsed] || (atlases[atlasUsed] = canvas(2)); atlasUsed++;
       if (sheet.width < w || sheet.height < h) { sheet.width = Math.max(sheet.width, w); sheet.height = Math.max(sheet.height, h); }
-      const sx = sheet.getContext('2d'); sx.clearRect(0, 0, w, h); sx.drawImage(glCv, 0, 0, w, h, 0, 0, w, h);
+      const sx = sheet.getContext('2d'); sx.clearRect(0, 0, sheet.width, sheet.height); sx.drawImage(glCv, 0, 0, w, h, 0, 0, w, h);
       for (const [[q], px0, py0] of put) live.set(q.k, [sheet, 1, px0, py0, q.res]);
     },
   };
