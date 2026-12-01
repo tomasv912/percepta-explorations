@@ -39,8 +39,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   oscuro: nunca blanco en oscuro), las celdas transparentes quedan de fondo, los puntos van solo a la forma, y **Comer
   bordes** (umbral sobre la transparencia, suavizada en dos celdas; 50 % la deja como viene) achica la silueta; la imagen
   original se recorta igual. Cada tramo es una barra para mover o estirar, con su curva (como en Pixel: un
-  botón con el ícono en la barra abre el menú Suave, Lineal, Entrada suave, Salida suave, Constante). **Clic en un tramo
-  lo elige** (**Shift + clic** elige varios: se mueven juntos, y desde un borde todos se estiran o achican lo mismo; la
+  botón con el ícono en la barra abre el menú Suave, Lineal, Entrada suave, Salida suave, Constante). Por defecto: **3 s** y **resolución 40**. **Clic en un tramo
+  lo elige** (clic en un espacio vacío de la timeline: ninguno; **Shift + clic** elige varios: se mueven juntos, y desde un borde todos se estiran o achican lo mismo; la
   curva y el aspecto van a todos los elegidos): en el panel, su aspecto (Brillo, Contraste, Saturación, Umbral) — cómo se ve la imagen al terminar ese tramo;
   el aspecto pasa de un tramo al siguiente con la curva de cada uno (`lookAt`); **Concéntrico** (segunda transición, 3 tramos):
   **Reunir** (todos los puntos de Pixel van al lugar del mouse, escalonados), **Celdas** (un reveal: desde ese punto hacia

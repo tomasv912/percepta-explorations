@@ -223,10 +223,11 @@ const SETS = { bits: [['order', 'Orden'], ['square', 'Cuadrado'], ['color', 'Col
   conc: [['gather', 'Reunir'], ['spread', 'Celdas'], ['image', 'Imagen']] };
 let PHASES = SETS.bits;
 const EASES = [['inout', 'Suave'], ['linear', 'Lineal'], ['in', 'Entrada suave'], ['out', 'Salida suave'], ['hold', 'Constante']];
-const DEFAULTS = { trans: 'bits', edge: .5, cols: 90, sizeMin: .12, sizeMax: .95, contrast: 1.2, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
-  dur: 7, dir: 'fwd', res: '2k', origin: [.5, .5],
-  phAll: { bits: { order: { a: 0, b: 2.2, ease: 'inout' }, square: { a: 2, b: 3.4, ease: 'inout' }, color: { a: 3.2, b: 5.2, ease: 'inout' }, image: { a: 5, b: 7, ease: 'inout' } },
-    conc: { gather: { a: 0, b: 2.4, ease: 'inout' }, spread: { a: 2.2, b: 4.8, ease: 'inout' }, image: { a: 4.6, b: 7, ease: 'inout' } } } };
+const DEFAULTS = { trans: 'bits', edge: .5, cols: 40, sizeMin: .12, sizeMax: .95, contrast: 1.2, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
+  dur: 3, dir: 'fwd', res: '2k', origin: [.5, .5],
+  // (3 seconds: the stretches as they were over 7, in the same shares)
+  phAll: { bits: { order: { a: 0, b: .95, ease: 'inout' }, square: { a: .85, b: 1.45, ease: 'inout' }, color: { a: 1.35, b: 2.25, ease: 'inout' }, image: { a: 2.15, b: 3, ease: 'inout' } },
+    conc: { gather: { a: 0, b: 1.05, ease: 'inout' }, spread: { a: .95, b: 2.05, ease: 'inout' }, image: { a: 1.95, b: 3, ease: 'inout' } } } };
 // each stretch's look (Brillo, Contraste, Saturación, Umbral): how the picture looks once it is over
 const LOOK0 = { bright: 0, contrast: 0, sat: 0, thresh: 0 };
 for (const set in DEFAULTS.phAll) for (const k in DEFAULTS.phAll[set]) DEFAULTS.phAll[set][k].look = { ...LOOK0 };
@@ -576,7 +577,7 @@ grid.addEventListener('pointerdown', e => {
     if (e.shiftKey) { select(k, true); return; } // (Shift: choose more than one)
     if (!multi.has(k)) select(k); else if (sel !== k) { sel = k; syncStrip(); }
     remember(); drag = { k, edge, t: tAt(e, lane), lane, from: Object.fromEntries([...multi].map(n => [n, { a: S.ph[n].a, b: S.ph[n].b }])) };
-  } else { drag = { scrub: true, lane }; T = tAt(e, lane); schedule(); }
+  } else { drag = { scrub: true, lane }; T = tAt(e, lane); if (multi.size) { multi.clear(); sel = null; tlDraw(); syncStrip(); } schedule(); } // (a clic off the stretches: none chosen)
 });
 grid.addEventListener('pointermove', e => {
   if (!drag) return;
