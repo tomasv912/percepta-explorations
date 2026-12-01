@@ -132,6 +132,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   medio hasta ser el punto plano), **Opacidad** (toda la esfera se llena de color por opacidad) o **Desenfoque** (por
   defecto: la esfera de color crece de 0 a 100 %, de transparente y desenfocada a opaca y nítida, con ease in / out).
   La esfera de caracteres se dibuja una vez y la de color se pinta encima en cada cuadro (`glyphOverlay`), sin escalones.
+- **Imágenes** (`buildPhoto`): cada partícula es una de las 7 fotos de `particles/` (foto-1…7.jpg), recortada en círculo;
+  la variante (Semilla) elige la foto. Usa las mismas transiciones que Caracteres (Núcleo, Opacidad, Desenfoque); no gira.
 - Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) y la transición por tiempo (Duración).
 - **Performance:** con movimiento, los prismas de Círculos de cada cuadro se dibujan juntos en una sola hoja
   (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven (con 2 px vacíos entre uno y otro: sin eso, un resto de la hoja

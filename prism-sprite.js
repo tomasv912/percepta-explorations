@@ -645,7 +645,26 @@ void main() {
   }
   // once the font is in, the characters are drawn again with it (onFont: the page draws again)
   if (document.fonts) document.fonts.load(`48px ${GLYPH_FONT}`).then(() => { glyphSheets.clear(); for (const k of [...cache.keys()]) if (k.startsWith('g|')) cache.delete(k); window.PrismSprite?.onFont?.(); }).catch(() => {});
+  // Imágenes: each particle a photo (particles/: the brand's pictures), cut to the particle's circle, filling it (the
+  // middle of the picture, as much as fits); the same change as Caracteres over it (glyphOverlay). Which photo: by the
+  // particle's variant. Until they are in, the particle stays its flat colour.
+  const PHOTOS = [], photosReady = [];
+  function loadPhotos(base) {
+    if (PHOTOS.length) return;
+    for (let i = 1; i <= 7; i++) { const im = new Image(); im.src = base + 'foto-' + i + '.jpg'; PHOTOS.push(im); photosReady.push(im.decode().then(() => true, () => false)); }
+    Promise.all(photosReady).then(() => { for (const k of [...cache.keys()]) if (k.startsWith('i|')) cache.delete(k); window.PrismSprite?.onFont?.(); });
+  }
+  function buildPhoto(m, variant, S) {
+    const out = canvas(S), x = out.getContext('2d'), R = S / 2 - 3 * S / SIZE, c = S / 2, im = PHOTOS[variant % Math.max(1, PHOTOS.length)];
+    x.beginPath(); x.arc(c, c, R, 0, Math.PI * 2); x.clip();
+    if (im && im.complete && im.naturalWidth) {
+      const k = Math.max(2 * R / im.naturalWidth, 2 * R / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+      x.imageSmoothingQuality = 'high'; x.drawImage(im, c - w / 2, c - h / 2, w, h);
+    } else { x.fillStyle = m; x.fillRect(0, 0, S, S); }
+    return out;
+  }
   function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1, g = 0, pool = null) {
+    if (style === 'i') return buildPhoto(cols[0], variant, S);
     if (style === 'g') return buildGlyphs(cols[0], variant, t, move, S, g, seed, pool);
     const balls = layout(cols[0], variant, t, move, turb, style, seed);
     if (style === 'e' && glInit()) return buildE(eDesign(cols[0], cols[1] === 'y', variant, seed), balls, S, g, cols[0]);
@@ -658,7 +677,7 @@ void main() {
   function colsOf(m, others, variant, style, palette) {
     if (style === 'c') { const dark = (palette || []).some(x => x.toLowerCase() === YELLOW); return [BLUE, VIOLET, LILA, dark ? YELLOW : GREEN]; }
     if (style === 'd') return [m, m, m, m];
-    if (style === 'g') return [m];
+    if (style === 'g' || style === 'i') return [m];
     // E: the colour, and whether its design's yellow touches may show (not on the light background, unless it is yellow)
     if (style === 'e') return [m, m === YELLOW || (palette || []).some(x => x.toLowerCase() === YELLOW) ? 'y' : 'n'];
     const a = accentOf(m, others, variant, style); return [m, a, m, m];
@@ -667,7 +686,8 @@ void main() {
   const accentOf = (m, others, variant, style) => style === 'b' ? shade(m, 2) : others.length ? others[(variant * 3 + 1) % others.length] : shade(m, 2);
   window.PrismSprite = {
     // how many different drawings of a colour (E, built anew each: more of them)
-    get VARIANTS() { return this.style === 'e' ? 16 : 6; },
+    get VARIANTS() { return this.style === 'e' ? 16 : this.style === 'i' ? 7 : 6; },
+    loadPhotos, // (Imágenes: where its pictures are)
     // a frame starts (the page calls it before drawing the prisms): pending tells, after, whether some drawings were
     // left for the next frame
     frame() { this._t0 = performance.now(); this.pending = false; }, frameEnd() { this._t0 = 0; }, _t0: 0, pending: false,
@@ -713,7 +733,7 @@ void main() {
     seed: 1, // (C / D: each seed builds other atoms)
     // how much bigger than the particle a drawing is (B's glow reaches out of its sphere)
     // (E, Caracteres: the sphere as big as the particle's flat dot, so the change from one to the other doesn't jump)
-    extent() { return this.style === 'b' ? 1 / B_SPHERE : this.style === 'e' || this.style === 'g' ? 1 / (1 - 6 / SIZE) : 1; },
+    extent() { return this.style === 'b' ? 1 / B_SPHERE : this.style === 'e' || this.style === 'g' || this.style === 'i' ? 1 / (1 - 6 / SIZE) : 1; },
     // the glass's settings (as the Figma Glass effect: refraction, depth, dispersion, light, and its blur); a change
     // draws every prism again
     setGlass(o) { Object.assign(GLASS, o); const sg = JSON.stringify(GLASS); if (sg !== glassSig) { glassSig = sg; cache.clear(); live = new Map(); liveKey = ''; } },
@@ -725,7 +745,7 @@ void main() {
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px, g)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
-      const gq = st === 'g' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS; // (Caracteres: the change is drawn over it, glyphOverlay)
+      const gq = st === 'g' || st === 'i' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS; // (Caracteres: the change is drawn over it, glyphOverlay)
       const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, kb = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|', tail = st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : '', k = kb + gq + tail;
       let s = cache.get(k);
       if (!s) {
@@ -743,7 +763,7 @@ void main() {
     // Moving: the prism drawn again for this moment (30 steps a second, the prisms in use only), never a blend of two
     // drawings (a blend of two semi-transparent glasses is dimmer than either: the prisms pulsed with it).
     frames(main, palette, variant = 0, anim = null, px = 0, g = 0) {
-      if (!anim || !(anim.move > 0)) return [[this.get(main, palette, variant, null, px, g), 1]];
+      if (!anim || !(anim.move > 0) || this.style === 'i') return [[this.get(main, palette, variant, null, px, g), 1]]; // (a photo doesn't move)
       const q = this._live(main, palette, variant, anim, px, g);
       let s = live.get(q.k);
       if (!s) {
@@ -760,7 +780,7 @@ void main() {
       const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1];
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
-      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = st === 'g' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS;
+      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = st === 'g' || st === 'i' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS;
       if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
       return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : ''), res, cols, st, sd, tq, gq };
     },
@@ -768,7 +788,7 @@ void main() {
     // the graphics card, copied out once), instead of each on a canvas of its own, copied out one by one.
     // reqs: [[main, variant, px, g], …]  (Caracteres is drawn on a 2D canvas, each on its own: no sheet)
     prepare(palette, anim, reqs) {
-      if (!anim || !(anim.move > 0) || this.style === 'g' || !glInit()) return;
+      if (!anim || !(anim.move > 0) || this.style === 'g' || this.style === 'i' || !glInit()) return;
       const want = new Map();
       for (const [main, variant, px, g] of reqs) { const q = this._live(main, palette, variant, anim, px, g); if (!live.has(q.k) && !want.has(q.k)) want.set(q.k, [q, variant]); }
       if (want.size < 2) return;
