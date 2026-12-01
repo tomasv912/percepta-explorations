@@ -26,9 +26,15 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - `pixel-image/index.html` — oculto: lee las fotos y calcula su profundidad (Depth Anything V2 en el navegador, WebGPU
   si hay; la profundidad se guarda en IndexedDB; la de la imagen por defecto viene en `default-depth.png`).
 - `prism/` — solo redirige a Pixel: **Prism ya no es una herramienta aparte**, es la **Partícula** de Pixel (ver Prism).
-- `toolbar.js` — compartido: paletas, toggle claro / oscuro, panel DialKit, presets compartidos entre mitades, etc.
-  **Sin barra de arriba ni Home**: Pixel es la única herramienta (se sacaron a pedido). `photo-preset/` sigue, sin
-  enlaces: se abre por su dirección.
+- `transiciones/` — **Transiciones**: subís una imagen y pasa de "puntos de color" a su imagen de bits, o al revés
+  (Dirección), para hacer transiciones. Primera: **Mapa de bits** — los puntos (un color de la paleta cada uno, tamaño por
+  la luz, Desorden) se **ordenan** en grilla, se hacen **cuadrados**, y desde donde pasaste el mouse los cuadrados crecen
+  a píxel y toman el **color** de la imagen (frente circular, Frente suave). Timeline con tres tramos (Orden, Cuadrado,
+  Color): cada uno una barra para mover o estirar, con su curva (Suave, Lineal, Entrada, Salida, Constante). Exporta MP4
+  2K / Full HD. (No es la "Transition" descartada: esta la pidieron así.)
+- `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Transiciones; sumar una herramienta: `EXPLORATIONS`;
+  sin Home), paletas, toggle claro / oscuro, panel DialKit, presets compartidos entre mitades, etc. `photo-preset/`
+  sigue, sin enlaces: se abre por su dirección.
 - `stipple3d.js` (render 3D a puntos), `prism-sprite.js`, `video-source.js`, `gif-media.js`, `vendor/` (DialKit,
   mp4-muxer, omggif), `presets.json` + `scripts/dev.mjs` (presets compartidos).
 
