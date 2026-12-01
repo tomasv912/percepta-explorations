@@ -565,7 +565,7 @@ void main() {
     return out;
   }
   // Caracteres: a sphere of characters (Greek letters and 0 / 1, in ABC Areal Mono; the Greek ones, which it hasn't,
-  // in the monospace after it) laid along its parallels (glyphRows of them), turning; the ones in front brighter and
+  // in the monospace after it) laid along its parallels (glyphRows of them), turning; the ones in front bigger and
   // bigger, the ones towards the rim narrowed as the sphere turns them away, the back half hidden. Its nucleus is a
   // disc of the colour, under them: g 1 fills the sphere (the flat dot), and zooming in it shrinks away.
   // Drawn cheaply, as it is drawn again at every step while it turns: where each character sits on the sphere is worked
@@ -573,14 +573,17 @@ void main() {
   // stamped, scaled, where it goes; and a turning sphere is drawn again on the same canvas (gPool), not a new one.
   const GLYPHS = ['θ', 'λ', 'σ', 'μ', 'π', 'Δ', 'ε', 'φ', 'γ', '0', '1', '0', '1', '0', '1'], UNIQUE = [...new Set(GLYPHS)];
   const GLYPH_FONT = '"ABC Areal Mono", "JetBrains Mono", ui-monospace, monospace';
-  let glyphRows = 15, glyphTrans = 'core';
+  // how far round the back the characters go: a little past the rim (the back half not all hidden: the rings wrap a
+  // little round the edge), never the whole of it
+  const BACK = -.4;
+  let glyphRows = 15, glyphTrans = 'core', glyphSize = 1; // (glyphSize: the characters' size; smaller, more of them on each line)
   const glyphLayouts = new Map(), glyphSheets = new Map(), gPool = new Map();
   function glyphLayout(rows, seed, variant) {
-    const k = rows + '|' + seed + '|' + variant; let L = glyphLayouts.get(k); if (L) return L;
+    const k = rows + '|' + glyphSize + '|' + seed + '|' + variant; let L = glyphLayouts.get(k); if (L) return L;
     if (glyphLayouts.size > 200) glyphLayouts.clear();
     L = [];
     for (let i = 0; i < rows; i++) {
-      const lat = -Math.PI / 2 + (i + .5) / rows * Math.PI, cl = Math.cos(lat), n = Math.max(3, Math.round(cl * rows * 2));
+      const lat = -Math.PI / 2 + (i + .5) / rows * Math.PI, cl = Math.cos(lat), n = Math.max(3, Math.round(cl * rows * 2 / glyphSize));
       for (let j = 0; j < n; j++) {
         let h = Math.imul(i * 374761393 + j * 668265263 + seed * 1442695041 + variant * 974634, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); h = (h ^ h >>> 16) >>> 0;
         L.push(cl, Math.sin(lat), (j + (i % 2) * .5) / n * 6.283, UNIQUE.indexOf(GLYPHS[h % GLYPHS.length]));
@@ -601,19 +604,19 @@ void main() {
     const out = target && target.width === S ? target : canvas(S), x = out.getContext('2d'), R = S / 2 - 3 * S / SIZE, c = S / 2, rr = rng(variant * 733 + seed * 977 + 11);
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, S, S);
     const tilt = .22 + rr() * .3, spin = rr() * 6.283 + t * .45 * (move > 0 ? .35 + move : 0), ct = Math.cos(tilt), st = Math.sin(tilt);
-    const e = g * g * (3 - 2 * g), rows = glyphRows, L = glyphLayout(rows, seed, variant), big = R * 2.3 / rows;
+    const e = g * g * (3 - 2 * g), rows = glyphRows, L = glyphLayout(rows, seed, variant), big = R * 2.3 / rows * glyphSize;
     const fadeG = glyphTrans === 'core' ? 1 - e : 1; // (only the growing disc makes the characters fade; the others cover them)
     if (e < 1) {
       const G = glyphSheet(m, big), cw = G.cellW, items = [];
       for (let q = 0; q < L.length; q += 4) {
         const cl = L[q], Y = L[q + 1], th = spin + L[q + 2], X = cl * Math.cos(th), Z = cl * Math.sin(th);
-        const Y2 = Y * ct - Z * st, Z2 = Y * st + Z * ct; if (Z2 < -.12) continue;
+        const Y2 = Y * ct - Z * st, Z2 = Y * st + Z * ct; if (Z2 < BACK) continue;
         items.push([Z2, X, Y2, L[q + 3]]);
       }
       items.sort((a, b) => a[0] - b[0]);
       for (const [Z, X, Y, gi] of items) {
         const k = (.45 + .55 * Math.max(0, Z)) * big / G.P, w = cw * k, sx = Math.max(.25, Math.sqrt(Math.max(0, 1 - X * X)));
-        x.globalAlpha = (.3 + .7 * Math.min(1, Math.max(0, (Z + .12) / 1.12))) * fadeG;
+        x.globalAlpha = fadeG; // (no fading with depth: every character as bright as the next)
         x.drawImage(G.c, gi * cw, 0, cw, cw, c + X * R * .93 - w * sx / 2, c + Y * R * .93 - w / 2, w * sx, w);
       }
     }
@@ -667,6 +670,8 @@ void main() {
     frame() { this._t0 = performance.now(); this.pending = false; }, frameEnd() { this._t0 = 0; }, _t0: 0, pending: false,
     // Caracteres: how many parallels (lines of characters) a sphere has
     get glyphRows() { return glyphRows; }, set glyphRows(v) { glyphRows = Math.max(3, Math.min(60, Math.round(v) || 15)); },
+    // Caracteres: the characters' size (1: as tall as a line's room); smaller, more of them along each line
+    get glyphSize() { return glyphSize; }, set glyphSize(v) { glyphSize = Math.max(.2, Math.min(2.5, Math.round((+v || 1) * 100) / 100)); },
     // Caracteres, part way to its flat dot (g, 1 = flat): its drawing (the characters, always the same) is laid with
     // glyphAlpha(g), and the sphere of colour is painted over it here, on the page, every frame: no steps, so the change
     // runs as smooth as the zoom. r: the sphere's radius on the page; the same three ways as in buildGlyphs.
@@ -718,7 +723,7 @@ void main() {
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px, g)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
       const gq = st === 'g' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS; // (Caracteres: the change is drawn over it, glyphOverlay)
-      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, kb = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|', tail = st === 'g' ? '|' + glyphRows + glyphTrans : '', k = kb + gq + tail;
+      const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, kb = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|', tail = st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : '', k = kb + gq + tail;
       let s = cache.get(k);
       if (!s) {
         // (a frame makes new drawings for BUDGET ms at most; past it, the nearest step already drawn stands in, and
@@ -754,7 +759,7 @@ void main() {
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = st === 'g' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS;
       if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
-      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows + glyphTrans : ''), res, cols, st, sd, tq, gq };
+      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : ''), res, cols, st, sd, tq, gq };
     },
     // Before drawing the moving prisms of a frame: all the drawings it needs, made at once on one atlas (one sheet on
     // the graphics card, copied out once), instead of each on a canvas of its own, copied out one by one.

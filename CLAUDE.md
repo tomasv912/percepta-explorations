@@ -119,11 +119,12 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   pasan a verde. Vidrio como el Glass de Figma (Refracción, Profundidad, Dispersión, Luz, Desenfoque; `E_GLASS` ajustado
   píxel a píxel).
 - **Caracteres** (`buildGlyphs`): una esfera 3D de caracteres (θ λ σ μ π Δ ε φ γ y 0 / 1) por sus paralelos
-  (**Líneas de caracteres**, 15 por defecto), en **ABC Areal Mono** (`fonts/`; no tiene griegas: esas salen en
+  (**Líneas de caracteres**, 15 por defecto; **Tamaño de los caracteres**: más chicos, más por línea), en **ABC Areal Mono** (`fonts/`; no tiene griegas: esas salen en
   JetBrains Mono). Cada carácter sigue a un punto de la esfera (no es una textura proyectada); la posición de cada uno se
   calcula una vez, cada carácter se dibuja una vez en una hoja y se estampa, y el lienzo se reutiliza al girar;
-  del color de la partícula, que gira con Movimiento; los de adelante más grandes y brillantes, hacia el borde más
-  angostos, la mitad de atrás oculta. **Transición** (solo Caracteres): **Núcleo** (un disco del color crece desde el
+  del color de la partícula, que gira con Movimiento; todos igual de brillantes (sin fundido por profundidad), los de
+  adelante más grandes, hacia el borde más angostos; se ven un poco más allá del borde (los anillos dan algo de la vuelta,
+  `BACK`), no toda la mitad de atrás. **Transición** (solo Caracteres): **Núcleo** (un disco del color crece desde el
   medio hasta ser el punto plano), **Opacidad** (toda la esfera se llena de color por opacidad) o **Desenfoque** (por
   defecto: la esfera de color crece de 0 a 100 %, de transparente y desenfocada a opaca y nítida, con ease in / out).
   La esfera de caracteres se dibuja una vez y la de color se pinta encima en cada cuadro (`glyphOverlay`), sin escalones.
