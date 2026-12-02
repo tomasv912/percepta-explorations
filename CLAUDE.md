@@ -150,7 +150,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   más abajo que el vidrio muestra: cerca del borde muestra lo de más adentro) y el vidrio se va recién al final
   (`1 − e⁴`). Se probaron y se dejaron: el disco desenfocado desde el centro y el trazo desde los bordes. La foto sube a la placa una vez por tamaño
   (`photoTex`); las partículas en transición se dibujan en cada cuadro, todas juntas en una hoja (`preparePhotos`), con
-  512 pasos (sin saltos: con los 24 pasos cacheados de los Orbs se veía trabada). No gira.
+  512 pasos (sin saltos: con los 24 pasos cacheados de los Orbs se veía trabada). **Gira, sutil** (falso):
+  con Movimiento y Velocidad, la foto se mece detrás del vidrio (dos senos lentos, cada foto a su ritmo; ~0,09 del
+  radio con el Movimiento por defecto), más en el centro que en el borde, como una esfera que rota (`photoPan`, `uPan`);
+  el vidrio, su luz y su borde quedan quietos. La foto va un poco más grande que el círculo (×1,22) para no acabarse.
 - Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) y la transición por tiempo (Duración).
 - **Performance:** con movimiento, los prismas de Orbs de cada cuadro se dibujan juntos en una sola hoja
   (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven (con 2 px vacíos entre uno y otro: sin eso, un resto de la hoja

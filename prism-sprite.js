@@ -413,13 +413,15 @@ void main() {
 }`;
   // the glass over them
   const FS_E2 = FS_E_HEAD + `
-uniform vec4 uBl; uniform vec3 uBC;
+uniform vec4 uBl; uniform vec3 uBC; uniform vec2 uPan;
 // what the glass sees: the picture, and (Imágenes, part way to its flat dot) the particle's colour rising over it from
 // below, flat and opaque, its top edge straight (uBl.x: its height, 1 the bottom of the rim, -1 the top; uBl.w: whether
 // there is one). It lies behind the glass, so the glass bends it with the photo: a straight edge in a round lens shows
 // the bending (a ring centred in it stays a ring)
 vec4 pic(vec2 s) {
-  vec4 c = texture2D(uTex, vec2(s.x, -s.y) / uScale * .5 + .5);
+  // (Imágenes, turning: the photo slid by uPan, most in the middle and none at the rim, as on a sphere that turns)
+  vec2 sp = s - uPan * sqrt(max(0., 1. - dot(s, s)));
+  vec4 c = texture2D(uTex, vec2(sp.x, -sp.y) / uScale * .5 + .5);
   if (uBl.w > 0.) { float aa = uScale / uRes.x, a = smoothstep(uBl.x - aa, uBl.x + aa, s.y); c = vec4(uBC * a, a) + c * (1. - a); }
   return c;
 }
@@ -463,7 +465,7 @@ void main() {
       loc = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uC', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uStyle', 'uWarm']) loc[n] = gl.getUniformLocation(prog, n);
       locE = {}; for (const n of ['uRes', 'uOff', 'uScale', 'uN', 'uB', 'uG', 'uS', 'uSR', 'uM', 'uRefr', 'uDepth', 'uDisp', 'uLight', 'uSplay', 'uBlur', 'uAng', 'uLine', 'uRP', 'uGl', 'uAl']) locE[n] = gl.getUniformLocation(progE, n);
       locE1 = {}; for (const n of ['uRes', 'uScale', 'uN', 'uB', 'uG', 'uS', 'uSR', 'uM', 'uBlur', 'uGl', 'uAl']) locE1[n] = gl.getUniformLocation(progE1, n);
-      locE.uTex = gl.getUniformLocation(progE, 'uTex'); locE.uBl = gl.getUniformLocation(progE, 'uBl'); locE.uBC = gl.getUniformLocation(progE, 'uBC');
+      locE.uTex = gl.getUniformLocation(progE, 'uTex'); locE.uBl = gl.getUniformLocation(progE, 'uBl'); locE.uBC = gl.getUniformLocation(progE, 'uBC'); locE.uPan = gl.getUniformLocation(progE, 'uPan');
       return true;
     } catch (e) { console.warn('Prism: sin WebGL, vidrio aproximado', e); gl = null; glFailed = true; return false; }
   }
@@ -519,7 +521,7 @@ void main() {
     // pass 2: the glass, reading that picture, into the drawing (or its cell of the sheet)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     begin(progE, locE, S); const L2 = locE;
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, eFbo.t); gl.uniform1i(L2.uTex, 0); gl.uniform1f(L2.uGl, 1 - e); gl.uniform4f(L2.uBl, 0, 0, 0, 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, eFbo.t); gl.uniform1i(L2.uTex, 0); gl.uniform1f(L2.uGl, 1 - e); gl.uniform4f(L2.uBl, 0, 0, 0, 0); gl.uniform2f(L2.uPan, 0, 0);
     gl.uniform2f(L2.uRes, S, S); gl.uniform1f(L2.uScale, (S / 2) / R);
     gl.uniform1f(L2.uRefr, GLASS.refraction * E_GLASS.k); gl.uniform1f(L2.uRP, E_GLASS.p); gl.uniform1f(L2.uDepth, GLASS.depth); gl.uniform1f(L2.uDisp, GLASS.dispersion);
     gl.uniform1f(L2.uLight, GLASS.light); gl.uniform1f(L2.uSplay, GLASS.splay); gl.uniform1f(L2.uAng, GLASS.lightAngle);
@@ -675,18 +677,26 @@ void main() {
   // while the glass itself fades. g 1: the flat dot.
   const pTexs = new Map();
   function photoTex(m, variant, S) {
-    const k = variant + '|' + S + '|' + (PHOTOS[variant % Math.max(1, PHOTOS.length)]?.naturalWidth ? 'p' : m);
+    const k = 'w|' + variant + '|' + S + '|' + (PHOTOS[variant % Math.max(1, PHOTOS.length)]?.naturalWidth ? 'p' : m);
     let t = pTexs.get(k); if (t) return t;
     if (pTexs.size > 80) { for (const v of pTexs.values()) gl.deleteTexture(v); pTexs.clear(); }
     t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
     // (as the first pass of the orbs leaves its picture: bottom row first, colours premultiplied)
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, buildPhoto(m, variant, S));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, buildPhoto(m, variant, S, true));
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     pTexs.set(k, t); return t;
   }
-  function buildPhotoE(m, variant, S, g) {
+  // Moving (Movimiento, Velocidad): the orb seems to turn, a little: the photo sways behind the glass, round and back,
+  // on two slow sines of its own (each photo at its own pace), as far as about a tenth of the radius at the default
+  // Movimiento; the glass, its light and rim stay, so it reads as a sphere turning, not as a picture sliding.
+  function photoPan(variant, t, move) {
+    if (!(move > 0)) return [0, 0];
+    const r = rng(variant * 7177 + 31), ph = [r() * 6.283, r() * 6.283], A = .26 * move;
+    return [Math.sin(t * lf(.42) + ph[0]) * A, Math.sin(t * lf(.29) + ph[1]) * A * .35];
+  }
+  function buildPhotoE(m, variant, S, g, t = 0, move = 0) {
     const e = g * g * (3 - 2 * g), R = S / 2 - 3 * S / SIZE, tex = photoTex(m, variant, S);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     begin(progE, locE, S); const L2 = locE;
@@ -696,24 +706,26 @@ void main() {
     // its rim it shows what lies further in) to past the top of the rim (all of it covered once the glass has gone)
     // (-0.74 by 90 %: past what the glass shows while it is there; the last stretch, as it goes, to past the top)
     gl.uniform4f(L2.uBl, .72 - 1.5 * e - .26 * e ** 8, 0, 1, g > 0 ? 1 : 0);
-    gl.uniform3fv(L2.uBC, new Float32Array(rgb01(m)));
+    gl.uniform3fv(L2.uBC, new Float32Array(rgb01(m))); { const [px, py] = photoPan(variant, t, move); gl.uniform2f(L2.uPan, px, py); }
     gl.uniform2f(L2.uRes, S, S); gl.uniform1f(L2.uScale, (S / 2) / R);
     gl.uniform1f(L2.uRefr, GLASS.refraction * E_GLASS.k); gl.uniform1f(L2.uRP, E_GLASS.p); gl.uniform1f(L2.uDepth, GLASS.depth); gl.uniform1f(L2.uDisp, GLASS.dispersion);
     gl.uniform1f(L2.uLight, GLASS.light); gl.uniform1f(L2.uSplay, GLASS.splay); gl.uniform1f(L2.uAng, GLASS.lightAngle);
     gl.uniform1f(L2.uLine, Math.max(.004, 1.1 / R));
     return finish(S);
   }
-  function buildPhoto(m, variant, S) {
-    const out = canvas(S), x = out.getContext('2d'), R = S / 2 - 3 * S / SIZE, c = S / 2, im = PHOTOS[variant % Math.max(1, PHOTOS.length)];
-    x.beginPath(); x.arc(c, c, R, 0, Math.PI * 2); x.clip();
+  // (whole: the photo over the whole square and a little larger than the circle, for the glass to read: it slides
+  // behind it as the orb turns, and must not run out at the edge)
+  function buildPhoto(m, variant, S, whole = false) {
+    const out = canvas(S), x = out.getContext('2d'), R = S / 2 - 3 * S / SIZE, c = S / 2, im = PHOTOS[variant % Math.max(1, PHOTOS.length)], over = whole ? 1.22 : 1;
+    if (!whole) { x.beginPath(); x.arc(c, c, R, 0, Math.PI * 2); x.clip(); }
     if (im && im.complete && im.naturalWidth) {
-      const k = Math.max(2 * R / im.naturalWidth, 2 * R / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+      const k = Math.max(2 * R / im.naturalWidth, 2 * R / im.naturalHeight) * over, w = im.naturalWidth * k, h = im.naturalHeight * k;
       x.imageSmoothingQuality = 'high'; x.drawImage(im, c - w / 2, c - h / 2, w, h);
     } else { x.fillStyle = m; x.fillRect(0, 0, S, S); }
     return out;
   }
   function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1, g = 0, pool = null) {
-    if (style === 'i') return glInit() ? buildPhotoE(cols[0], variant, S, g) : buildPhoto(cols[0], variant, S);
+    if (style === 'i') return glInit() ? buildPhotoE(cols[0], variant, S, g, t, move) : buildPhoto(cols[0], variant, S);
     if (style === 'g') return buildGlyphs(cols[0], variant, t, move, S, g, seed, pool);
     const balls = layout(cols[0], variant, t, move, turb, style, seed);
     if (style === 'e' && glInit()) return buildE(eDesign(cols[0], cols[1] === 'y', variant, seed), balls, S, g, cols[0]);
@@ -822,7 +834,7 @@ void main() {
         if (!s) { s = [this._drawChange(q, variant), 1]; pLive.set(q.k, s); }
         return [s];
       }
-      if (!anim || !(anim.move > 0) || this.style === 'i') return [[this.get(main, palette, variant, null, px, g), 1]]; // (a photo doesn't move)
+      if (!anim || !(anim.move > 0)) return [[this.get(main, palette, variant, null, px, g), 1]];
       const q = this._live(main, palette, variant, anim, px, g);
       let s = live.get(q.k);
       if (!s) {
@@ -840,7 +852,7 @@ void main() {
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       const tq = Math.round(anim.t * 30) / 30 * anim.speed, set = // (30 steps a second of real time: stepped after the speed, a speed under 1 repeated some frames and jumped others)
-        [tq, anim.move, anim.turb].join(), gq = st === 'g' || st === 'i' ? 0 : Math.round(g * 512) / 512; // (drawn anew every step anyway: as fine as the change itself)
+        [tq, anim.move, anim.turb].join(), gq = st === 'g' ? 0 : Math.round(g * 512) / 512; // (drawn anew every step anyway: as fine as the change itself)
       if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
       return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : ''), res, cols, st, sd, tq, gq };
     },
@@ -850,7 +862,7 @@ void main() {
     // Drawn for each frame while part way through the change, not from drawings kept by steps: Imágenes always, Orbs
     // standing still (moving, every step of the movement is drawn anew already: _live). With 24 kept steps, and a
     // frame's budget for new ones, the change went in jumps: it read as framed against the smooth zoom.
-    _changing(anim, g) { return this.style === 'i' ? g > 0 : this.style === 'e' && g > 0 && g < 1 && !(anim && anim.move > 0); },
+    _changing(anim, g) { return !(anim && anim.move > 0) && (this.style === 'i' ? g > 0 : this.style === 'e' && g > 0 && g < 1); }, // (moving: every step is drawn anew already, _live)
     // a prism in its change: the drawing's size (as big as it shows) and its step (fine: 512 across the change, so it
     // reads as continuous), and its key
     _photo(main, palette, variant, px, g) {
@@ -889,7 +901,7 @@ void main() {
       }
     },
     prepare(palette, anim, reqs) {
-      if (!anim || !(anim.move > 0) || this.style === 'g' || this.style === 'i' || !glInit()) return;
+      if (!anim || !(anim.move > 0) || this.style === 'g' || !glInit()) return;
       const want = new Map();
       for (const [main, variant, px, g] of reqs) { const q = this._live(main, palette, variant, anim, px, g); if (!live.has(q.k) && !want.has(q.k)) want.set(q.k, [q, variant]); }
       if (want.size < 2) return;
