@@ -46,10 +46,12 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   **Reunir** (todos los puntos de Pixel van al lugar del mouse, escalonados, achicándose hasta desaparecer al llegar), **Celdas** (un reveal: desde ese punto hacia
   afuera, las celdas aparecen en su lugar por opacidad, ya con el color de la imagen, en un anillo que crece; nada se
   mueve; Frente suave; los puntos reunidos se desvanecen) e **Imagen**. **Giro** (tercera transición, 3 tramos, `paintFlip`): la imagen gira como
-  una carta sobre su eje horizontal, con perspectiva; de un lado los puntos de Pixel, del otro la grilla de celdas.
-  **Giro** la lleva de plana a de canto (90°: los puntos, cada vez más aplastados, quedan en una línea horizontal),
-  **Celdas** sigue el giro hasta 180° y desde esa línea se abre la otra cara, las celdas con el color de la imagen (al
-  derecho al terminar); los dos tramos suman un solo ángulo (si se superponen, el giro sigue parejo; por defecto, Entrada
+  una carta **hacia el costado** (sobre su eje vertical), con perspectiva; de un lado los puntos de Pixel, del otro la
+  grilla de celdas. **Giro** la lleva de plana a de canto (90°: los puntos, cada vez más angostos, quedan en una línea
+  vertical), **Celdas** sigue el giro hasta 180° y desde esa línea se abre la otra cara, las celdas con el color de la
+  imagen (al derecho al terminar); **Caos** (25 % por defecto, solo en Giro): cada punto y cada celda gira un poco
+  adelantado o atrasado y se despega del plano (más a mitad del giro, nada al principio ni al final): la línea no es
+  perfecta, quedan puntos sueltos y todo llega exacto a su lugar; los dos tramos suman un solo ángulo (si se superponen, el giro sigue parejo; por defecto, Entrada
   suave y Salida suave: un solo giro, más rápido de canto); después **Imagen**. Cada transición guarda sus tramos (`SETS`, `S.phAll`); **Ctrl / ⌘ Z** deshace y Ctrl Shift Z / Ctrl Y rehace. Exporta MP4 2K / Full HD. (No es la
   "Transition" descartada: esta la pidieron así.)
 - `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Transiciones; sumar una herramienta: `EXPLORATIONS`;
