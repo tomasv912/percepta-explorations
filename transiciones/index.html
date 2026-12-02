@@ -175,7 +175,7 @@ main { padding-bottom: 0; grid-template-rows: 1fr auto; place-items: stretch; }
         </button>
         <input type="file" id="file" accept="image/*" hidden>
         <p class="hint">También podés arrastrarla o pegarla. Pasá el mouse por la imagen: el color entra desde ahí.</p>
-        <div class="row" style="grid-template-columns:56px 1fr"><span>Transición</span><label class="swatch"><select id="trans" aria-label="Transición" style="border:0;background:none;font:inherit;color:inherit;width:100%"><option value="bits">Mapa de bits</option><option value="conc">Concéntrico</option></select></label></div>
+        <div class="row" style="grid-template-columns:56px 1fr"><span>Transición</span><label class="swatch"><select id="trans" aria-label="Transición" style="border:0;background:none;font:inherit;color:inherit;width:100%"><option value="bits">Mapa de bits</option><option value="conc">Concéntrico</option><option value="flip">Giro</option></select></label></div>
       </section>
       <section>
         <h2>Puntos</h2>
@@ -219,15 +219,21 @@ const PALETTE = ['#7B52D4', '#B386FF', '#84BFFF', '#F5B921', '#6BCDAE', '#E3DCFD
 //  Mapa de bits  Orden, Cuadrado, Color, Imagen
 //  Concéntrico   Reunir (every dot to where the pointer is, all in the same place), Celdas (out of that point the
 //                squares go to their cells, taking the picture's colour on the way), Imagen
+//  Giro          Giro (the picture of dots turns over on its horizontal axis until it is edge on: a line), Celdas (the
+//                turn goes on and its other side, the grid of cells, opens out from that line), Imagen
 const SETS = { bits: [['order', 'Orden'], ['square', 'Cuadrado'], ['color', 'Color'], ['image', 'Imagen']],
-  conc: [['gather', 'Reunir'], ['spread', 'Celdas'], ['image', 'Imagen']] };
+  conc: [['gather', 'Reunir'], ['spread', 'Celdas'], ['image', 'Imagen']],
+  flip: [['turn', 'Giro'], ['unfold', 'Celdas'], ['image', 'Imagen']] };
 let PHASES = SETS.bits;
 const EASES = [['inout', 'Suave'], ['linear', 'Lineal'], ['in', 'Entrada suave'], ['out', 'Salida suave'], ['hold', 'Constante']];
 const DEFAULTS = { trans: 'bits', edge: .5, cols: 30, sizeMin: .12, sizeMax: .95, contrast: 1.2, stagger: .35, gap: .06, soft: .25, seed: 1, dark: false,
   dur: 3, dir: 'fwd', res: '2k', origin: [.5, .5],
   // (3 seconds: the stretches as they were over 7, in the same shares)
   phAll: { bits: { order: { a: 0, b: .95, ease: 'inout' }, square: { a: .85, b: 1.45, ease: 'inout' }, color: { a: 1.35, b: 2.25, ease: 'inout' }, image: { a: 2.15, b: 3, ease: 'inout' } },
-    conc: { gather: { a: 0, b: 1.05, ease: 'inout' }, spread: { a: .95, b: 2.05, ease: 'inout' }, image: { a: 1.95, b: 3, ease: 'inout' } } } };
+    conc: { gather: { a: 0, b: 1.05, ease: 'inout' }, spread: { a: .95, b: 2.05, ease: 'inout' }, image: { a: 1.95, b: 3, ease: 'inout' } },
+    // (Giro: the two halves of the turn meet at the line, the first speeding into it, the second slowing out of it: one
+    // turn, at its fastest edge on)
+    flip: { turn: { a: 0, b: 1.1, ease: 'in' }, unfold: { a: 1.1, b: 2.2, ease: 'out' }, image: { a: 2.1, b: 3, ease: 'inout' } } } };
 // each stretch's look (Brillo, Contraste, Saturación, Umbral): how the picture looks once it is over
 const LOOK0 = { bright: 0, contrast: 0, sat: 0, thresh: 0 };
 for (const set in DEFAULTS.phAll) for (const k in DEFAULTS.phAll[set]) DEFAULTS.phAll[set][k].look = { ...LOOK0 };
@@ -388,6 +394,44 @@ function paintConc(ctx, W, H, T) {
   ctx.globalAlpha = 1;
   pictureOver(ctx, W, H, LK, pI);
 }
+// Giro: the picture turns over like a card on its horizontal axis (through its middle), seen in perspective: on one
+// side Pixel's dots, on the other the grid of cells. Giro takes it from flat to edge on (90°): the dots flatten as it
+// turns (ellipses, thinner and thinner) until they all lie on one horizontal line; Celdas turns it on to 180°, and its
+// other side, the cells in the picture's colours, opens out from that line (the card's back: upright once it is round).
+// The two halves add up to one angle, so stretches that overlap still turn it smoothly. Then Imagen.
+function paintFlip(ctx, W, H, T) {
+  const bgHex = S.dark ? BLACK : WHITE, bg = hexRgb(bgHex);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = bgHex; ctx.fillRect(0, 0, W, H);
+  if (!cells) return;
+  const t = S.dir === 'rev' ? S.dur - T : T, { cols, rows, list, pts } = cells, cw = W / cols, ch = H / rows, cs = Math.min(cw, ch);
+  const pI = prog('image', t), LK = lookAt(t), full = cs * (1 - S.gap);
+  for (const cell of list) { const a = adj(cell.rgb, LK); cell.rgbL = LK.thresh > 0 && toneOf(a) < LK.thresh ? bg : a; }
+  const th = Math.min(Math.PI, (prog('turn', t) + prog('unfold', t)) * Math.PI / 2), c = Math.cos(th), sn = Math.sin(th);
+  // a point of the card dy from the axis (dy > 0 below it): where it shows, and how much nearer (perspective)
+  const cx = W / 2, cy = H / 2, F = Math.max(W, H) * 3.2; // (F: the eye's distance; nearer, the near edge swelled past the frame)
+  const at = dy => { const z = -dy * sn, k = F / (F - z); return [cy + dy * c * k, k]; }; // (z: towards the viewer; the top comes towards it first)
+  const fill = col => { ctx.fillStyle = `rgb(${col[0] | 0},${col[1] | 0},${col[2] | 0})`; };
+  if (pI < 1) {
+    if (th < Math.PI / 2) {
+      // its front: the dots, flattening as it turns (never quite nothing: at the line they are a hairline)
+      const sq = Math.max(.04, Math.abs(c));
+      for (const q of pts) {
+        const [y, k] = at(q.v * H - cy), r = q.sz * W / 2 * k; if (r < .15) continue;
+        fill(q.pal); ctx.beginPath(); ctx.ellipse(cx + (q.u * W - cx) * k, y, r, r * sq, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      // its back: the cells, opening out from the line (the picture's top lies where the card's bottom was, so it is
+      // upright once the turn is done)
+      const sq = Math.max(.04, Math.abs(c));
+      for (const cell of list) {
+        if (cell.empty) continue;
+        const dyImg = (cell.j + .5) * ch - cy, [y, k] = at(-dyImg), w = full * k, h = full * k * sq;
+        fill(cell.rgbL); ctx.fillRect(cx + ((cell.i + .5) * cw - cx) * k - w / 2, y - h / 2, w, h);
+      }
+    }
+  }
+  pictureOver(ctx, W, H, LK, pI);
+}
 // Imagen: the cells and the picture cross-fade as two whole frames, each with the background under it: the cells (drawn
 // whole, before) by 1 − p, the picture by p, always adding up to all of it. (Each fading on its own over the
 // background let the background through half way: the picture dimmed and came back.)
@@ -422,6 +466,7 @@ function imageWith(L, W, H) {
 }
 function paint(ctx, W, H, T) {
   if (S.trans === 'conc') return paintConc(ctx, W, H, T);
+  if (S.trans === 'flip') return paintFlip(ctx, W, H, T);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = S.dark ? BLACK : WHITE; ctx.fillRect(0, 0, W, H);
   if (!cells) return;
   const t = S.dir === 'rev' ? S.dur - T : T, { cols, rows, list, pts } = cells, cw = W / cols, ch = H / rows, cs = Math.min(cw, ch);
@@ -714,7 +759,7 @@ $('#export').addEventListener('click', async () => {
       await new Promise(r => setTimeout(r, 0));
     }
     await enc.flush(); muxer.finalize();
-    const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}-${S.trans === "conc" ? "concentrico" : "mapa-de-bits"}.mp4`;
+    const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}-${S.trans === "conc" ? "concentrico" : S.trans === "flip" ? "giro" : "mapa-de-bits"}.mp4`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast(a.download + ' descargado');
   } catch (e) { console.error(e); toast('No se pudo exportar el video.'); }
   finally { btn.disabled = false; btn.textContent = label; }
