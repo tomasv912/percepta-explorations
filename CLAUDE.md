@@ -153,6 +153,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   mientras está a mitad de camino, todas las partículas juntas en una hoja (`prepareChange`), con 512 pasos: con los 24
   pasos guardados y el presupuesto de 12 ms por cuadro (`BUDGET`) se veía frameada. Quietas (punto plano o prisma
   entero) siguen guardadas.
+- **Movimiento** de las partículas: a 30 pasos por segundo de tiempo real (antes, 30 por unidad de tiempo × Velocidad:
+  con Velocidad bajo 1 unos cuadros repetían y otros saltaban). `PrismSprite.setLoop(segundos, velocidad)`: cada seno del
+  movimiento da un número entero de vueltas en ese largo (la frecuencia más cercana), así un video vuelve exacto al
+  primer cuadro (se usó para el loop de 10 s de los Orbs).
 - Zoom hasta que la partícula mida ~450 px. Sin profundidad de campo (se probó y se sacó).
 
 ## Descartado

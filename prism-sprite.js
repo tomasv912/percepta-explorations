@@ -50,11 +50,15 @@
   // The bubbles drift on a turbulent noise when moving (move: how far, 0–1 of a bubble's room; speed; turb: how
   // tangled, more and faster swirls): each bubble on a sum of slow sines of its own, so the motion never repeats
   // soon and neighbours don't move together. At time t the prism is drawn again (smaller, as it is redrawn often).
+  // loopTau (0: off): a loop of that length (in t, seconds × speed): every sine then turns a whole number of times over
+  // it (its frequency the nearest such, one turn at least), so the motion comes back exactly where it started.
+  let loopTau = 0;
+  const lf = f => loopTau > 0 ? Math.max(1, Math.round(f * loopTau / 6.283185307)) * 6.283185307 / loopTau : f;
   const drift = (seed, t, move, turb) => {
     if (!move) return [0, 0];
     const q = rng(seed), f = [.31, .53 * turb, .97 * turb * turb], ph = [q(), q(), q(), q(), q(), q()].map(v => v * 6.283);
-    const x = Math.sin(t * f[0] + ph[0]) * .55 + Math.sin(t * f[1] + ph[1]) * .3 + Math.sin(t * f[2] + ph[2]) * .15;
-    const y = Math.cos(t * f[0] * 1.13 + ph[3]) * .55 + Math.cos(t * f[1] * .91 + ph[4]) * .3 + Math.cos(t * f[2] * 1.07 + ph[5]) * .15;
+    const x = Math.sin(t * lf(f[0]) + ph[0]) * .55 + Math.sin(t * lf(f[1]) + ph[1]) * .3 + Math.sin(t * lf(f[2]) + ph[2]) * .15;
+    const y = Math.cos(t * lf(f[0] * 1.13) + ph[3]) * .55 + Math.cos(t * lf(f[1] * .91) + ph[4]) * .3 + Math.cos(t * lf(f[2] * 1.07) + ph[5]) * .15;
     return [x * move, y * move];
   };
   // The bubbles of a prism, at time t: [x, y, r, which] in units of the sphere's radius (centre 0), which: 0 the main
@@ -733,6 +737,8 @@ void main() {
     // how many different drawings of a colour (E, built anew each: more of them)
     get VARIANTS() { return this.style === 'e' ? 16 : this.style === 'i' ? 7 : 6; },
     loadPhotos, // (Imágenes: where its pictures are)
+    // the bubbles' motion as a loop of this many seconds at this speed (0: off), for a video that loops without a seam
+    setLoop(seconds, speed) { const v = seconds > 0 ? seconds * speed : 0; if (v !== loopTau) { loopTau = v; live = new Map(); liveKey = ''; } },
     // a frame starts (the page calls it before drawing the prisms): pending tells, after, whether some drawings were
     // left for the next frame
     frame() { this._t0 = performance.now(); this.pending = false; }, frameEnd() { this._t0 = 0; }, _t0: 0, pending: false,
@@ -833,7 +839,8 @@ void main() {
       const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1];
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
-      const tq = Math.round(anim.t * anim.speed * 30) / 30, set = [tq, anim.move, anim.turb].join(), gq = st === 'g' || st === 'i' ? 0 : Math.round(g * 512) / 512; // (drawn anew every step anyway: as fine as the change itself)
+      const tq = Math.round(anim.t * 30) / 30 * anim.speed, set = // (30 steps a second of real time: stepped after the speed, a speed under 1 repeated some frames and jumped others)
+        [tq, anim.move, anim.turb].join(), gq = st === 'g' || st === 'i' ? 0 : Math.round(g * 512) / 512; // (drawn anew every step anyway: as fine as the change itself)
       if (set !== liveKey) { liveKey = set; live = new Map(); atlasUsed = 0; }
       return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + (st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : ''), res, cols, st, sd, tq, gq };
     },
