@@ -617,7 +617,7 @@ void main() {
   function buildGlyphs(m, variant, t, move, S, g, seed, target) {
     const out = target && target.width === S ? target : canvas(S), x = out.getContext('2d'), R = S / 2 - 3 * S / SIZE, c = S / 2, rr = rng(variant * 733 + seed * 977 + 11);
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, S, S);
-    const tilt = .22 + rr() * .3, spin = rr() * 6.283 + t * .45 * (move > 0 ? .35 + move : 0), ct = Math.cos(tilt), st = Math.sin(tilt);
+    const w = .45 * (move > 0 ? .35 + move : 0), tilt = .22 + rr() * .3, spin = rr() * 6.283 + t * (w > 0 ? lf(w) : 0), ct = Math.cos(tilt), st = Math.sin(tilt); // (in a loop, lf: whole turns over it)
     const e = g * g * (3 - 2 * g), rows = glyphRows, L = glyphLayout(rows, seed, variant), big = R * 2.3 / rows * glyphSize;
     const fadeG = glyphTrans === 'core' ? 1 - e : 1; // (only the growing disc makes the characters fade; the others cover them)
     if (e < 1) {

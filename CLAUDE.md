@@ -156,7 +156,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - **Movimiento** de las partículas: a 30 pasos por segundo de tiempo real (antes, 30 por unidad de tiempo × Velocidad:
   con Velocidad bajo 1 unos cuadros repetían y otros saltaban). `PrismSprite.setLoop(segundos, velocidad)`: cada seno del
   movimiento da un número entero de vueltas en ese largo (la frecuencia más cercana), así un video vuelve exacto al
-  primer cuadro (se usó para el loop de 10 s de los Orbs).
+  primer cuadro (se usó para los loops de 10 s de Orbs y Caracteres); en Caracteres, la esfera da vueltas enteras.
 - Zoom hasta que la partícula mida ~450 px. Sin profundidad de campo (se probó y se sacó).
 
 ## Descartado
