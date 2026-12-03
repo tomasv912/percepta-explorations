@@ -198,17 +198,20 @@ function sourceCanvas(W) {
 }
 // what the screens read: per pixel, how dark (one colour) or how much of each ink (CMYK), from the source softened
 // by Suavizado (a share of the cell: the dot takes the average of its own patch)
-let field = null, fieldKey = '';
-function readField() {
-  const key = [image && image.id, image && image.paper, S.width, S.cell, S.smooth].join('|');
-  if (field && fieldKey === key) return field;
+// (one per cell size, Suavizado being a part of the cell: the wheel's two levels each read their own, so the dots it
+// leaves at rest are the very ones the cell's new size gives, and nothing changes when it settles)
+const fields = new Map();
+function readField(cell = S.cell) {
+  const key = [image && image.id, image && image.paper, S.width, cell, S.smooth].join('|');
+  if (fields.has(key)) return fields.get(key);
   const src = sourceCanvas(Math.round(S.width)), W = src.width, H = src.height, b = document.createElement('canvas'); b.width = W; b.height = H;
-  const x = b.getContext('2d', { willReadFrequently: true }), blur = S.smooth * S.cell * .6;
+  const x = b.getContext('2d', { willReadFrequently: true }), blur = S.smooth * cell * .6;
   x.fillStyle = image && image.paper === 'black' ? '#000' : '#fff'; x.fillRect(0, 0, W, H); // (laid on its paper: white, or black under a light picture with transparency)
   if (blur > .3) x.filter = `blur(${blur.toFixed(2)}px)`; x.drawImage(src, 0, 0); x.filter = 'none';
   const d = x.getImageData(0, 0, W, H).data, n = W * H, rgb = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { rgb[i * 3] = d[i * 4] / 255; rgb[i * 3 + 1] = d[i * 4 + 1] / 255; rgb[i * 3 + 2] = d[i * 4 + 2] / 255; }
-  fieldKey = key; return field = { W, H, rgb };
+  if (fields.size > 6) fields.delete(fields.keys().next().value);
+  const field = { W, H, rgb }; fields.set(key, field); return field;
 }
 const at = (f, x, y) => { const i = (Math.min(f.H - 1, Math.max(0, Math.round(y))) * f.W + Math.min(f.W - 1, Math.max(0, Math.round(x)))) * 3; return i; };
 // the tone (0 nothing … 1 full) of a channel at a point: 'k' the darkness (one colour), or C, M, Y, K (with Negro, how
@@ -225,13 +228,17 @@ function tone(f, ch, x, y) {
 // at half its size: subdividing (the wheel, `sub`) each dot splits into the four of its quarters, which leave its place
 // for their own, each growing or shrinking to its own tone; going back, the four gather into one. sub: how many halvings
 // from Tamaño de la celda (whole at rest; part way while the wheel turns).
+// The grain and place of a dot hang only on its grid index (a quarter of cell (i, j) is (2i + a, 2j + b), the index it
+// has in the grid of half the cell): so the dots a split ends on are exactly those of the new cell size at rest.
+// (Linear: on a smooth step the first and last bit of every turn of the wheel barely moved anything.)
 let sub = 0, subTo = 0;
-function screen(f, ch, angle, k) {
-  const out = [], n = Math.floor(sub + 1e-9), fr = sub - n, C = S.cell * 2 ** -n, e = fr * fr * (3 - 2 * fr);
+function screen(f0, ch, angle, k) {
+  const out = [], n = Math.floor(sub + 1e-9), fr = sub - n, C = S.cell * 2 ** -n, e = fr;
+  const f = readField(C), f2 = fr < 1e-4 ? f : readField(C / 2);
   const th = angle * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), cx = f.W / 2, cy = f.H / 2, N = Math.ceil(Math.hypot(f.W, f.H) / 2 / C) + 1;
   // a dot of the grid of cell c (level L: its own grain and place, the same at whatever moment it shows), at grid
   // position (u, v): [x, y, size]
-  const dot = (u, v, c, i, j, L) => {
+  const dot = (f, u, v, c, i, j) => {
     let x = cx + u * cs - v * sn, y = cy + u * sn + v * cs;
     let t = clamp((clamp(tone(f, ch, x, y)) - .5) * S.contrast + .5 + S.bright);
     if (S.invert) t = 1 - t;
@@ -239,7 +246,7 @@ function screen(f, ch, angle, k) {
     // which counts only where there is some picture)
     let s = t < .02 ? 0 : S.dotMin + (S.dotMax - S.dotMin) * Math.sqrt(t);
     // Grano: each dot a little bigger or smaller; Desorden: a little off its place
-    const kk = k + L * 977;
+    const kk = k;
     s *= 1 + S.grain * (hash(i, j, kk) - .5) * 1.4;
     x += (hash(i, j, kk + 11) - .5) * S.jitter * c; y += (hash(i, j, kk + 23) - .5) * S.jitter * c;
     return [x, y, Math.max(0, s * c)];
@@ -248,15 +255,15 @@ function screen(f, ch, angle, k) {
   for (let i = -N; i < N; i++) for (let j = -N; j < N; j++) {
     const u = (i + .5) * C, v = (j + .5) * C;
     if (Math.abs(u) > N * C + C || Math.abs(v) > N * C + C) continue;
-    const P = dot(u, v, C, i, j, n);
+    const P = dot(f, u, v, C, i, j);
     if (fr < 1e-4) { push(P[0], P[1], P[2]); continue; }
     // the four quarters, out of the dot's place to their own (on a smooth step)
     for (const a of [0, 1]) for (const b of [0, 1]) {
-      const Q = dot(u + (a - .5) * C / 2, v + (b - .5) * C / 2, C / 2, 2 * i + a, 2 * j + b, n + 1);
+      const Q = dot(f2, u + (a - .5) * C / 2, v + (b - .5) * C / 2, C / 2, 2 * i + a, 2 * j + b);
       push(P[0] + (Q[0] - P[0]) * e, P[1] + (Q[1] - P[1]) * e, P[2] + (Q[2] - P[2]) * e);
     }
   }
-  return { dots: out, th };
+  return { dots: out, th, c: S.cell * 2 ** -sub };
 }
 // what is drawn: [{ color, dots, th }] over a background, at the design's size
 let plan = null;
@@ -272,7 +279,7 @@ function makePlan() {
 }
 // a layer's dots into a path: circles, squares and diamonds turned with the screen, lines along it
 function layerPath(L, P) {
-  const d = L.dots, cs = Math.cos(L.th), sn = Math.sin(L.th), c = S.cell;
+  const d = L.dots, cs = Math.cos(L.th), sn = Math.sin(L.th), c = L.c;
   for (let q = 0; q < d.length; q += 3) {
     const x = d[q], y = d[q + 1], s = d[q + 2], h = s / 2;
     if (S.shape === 'circle') { P.moveTo(x + h, y); P.arc(x, y, h, 0, Math.PI * 2); continue; }
@@ -324,12 +331,17 @@ new ResizeObserver(schedule).observe(view);
 // The wheel: down, each dot splits in four (the cell halves); up, every four gather into one. It follows the wheel (the
 // drawing eases after it) and, once the wheel stops, settles on the nearest whole halving: the cell is then
 // Tamaño de la celda's new value. (2 to 120 px.)
-let subRaf = 0, subIdle = 0;
+// Every turn of the wheel goes at least one whole step its way (rounding to the nearest let a short turn split the dots
+// part way and take them back: a feint), and the drawing never jumps when it settles.
+let subRaf = 0, subIdle = 0, subBase = 0;
 function subTick() {
   const d = subTo - sub; sub = Math.abs(d) < .002 ? subTo : sub + d * .22;
   draw();
   const idle = performance.now() - subIdle > 160;
-  if (idle && !Number.isInteger(subTo)) subTo = Math.round(subTo); // (the wheel stopped: to the nearest whole halving)
+  if (idle && !Number.isInteger(subTo)) {
+    const r = Math.round(subTo), lo = Math.ceil(Math.log2(S.cell / 120) - 1e-9), hi = Math.floor(Math.log2(S.cell / 2) + 1e-9);
+    subTo = clamp(subTo > subBase ? Math.max(subBase + 1, r) : Math.min(subBase - 1, r), lo, hi);
+  }
   else if (idle && sub === subTo) {
     if (subTo !== 0) { S.cell = clamp(S.cell * 2 ** -subTo, 2, 120); sub = subTo = 0; sync(); }
     subRaf = 0; return;
@@ -339,6 +351,7 @@ function subTick() {
 view.addEventListener('wheel', e => {
   e.preventDefault();
   const lo = Math.log2(S.cell / 120), hi = Math.log2(S.cell / 2);
+  if (performance.now() - subIdle > 160) subBase = Math.round(subTo); // (a new turn: from the step it is on)
   subTo = clamp(subTo + e.deltaY * .004, lo, hi); subIdle = performance.now();
   if (!subRaf) subRaf = requestAnimationFrame(subTick);
 }, { passive: false });
@@ -448,9 +461,9 @@ let toastT = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
 window.PERCEPTA_SLIDERS = SLIDERS;
 // (once the fonts are in, the text again in them)
-document.fonts && document.fonts.ready.then(() => { fieldKey = ''; schedule(); });
+document.fonts && document.fonts.ready.then(() => { fields.clear(); schedule(); });
 // the picture it starts with
-{ const el = new Image(); el.onload = () => { image = { el, w: el.naturalWidth, h: el.naturalHeight, id: 'default' }; fieldKey = ''; sync(); }; el.src = 'default.png'; }
+{ const el = new Image(); el.onload = () => { image = { el, w: el.naturalWidth, h: el.naturalHeight, id: 'default' }; fields.clear(); sync(); }; el.src = 'default.png'; }
 sync();
 </script>
 </body>
