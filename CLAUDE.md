@@ -112,8 +112,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 
 ## Timeline
 
-- Pistas: Rotación, Posición, Zoom, Forma (morph entre modelos), Profundidad, Tamaño del píxel, Color y **Reveal** (el
-  morph de las partículas: ver Prism). Curvas por tramo: Suave, Lineal, Entrada, Salida, Constante.
+- Pistas: Rotación, Posición, Zoom, Forma (morph entre modelos), Profundidad, Tamaño del píxel y Color (una pista
+  Reveal para el morph de las partículas se probó y se sacó a pedido: "está bien raro"). Curvas por tramo: Suave, Lineal, Entrada, Salida, Constante.
 - **Morph** (Forma): los píxeles se reutilizan (pares por transporte óptimo); Giro (180° por defecto, sigue la curva
   del tramo y nada más), Dispersión y Ruido. Para mantener una forma quieta: dos keyframes iguales con curva Constante.
 - Se pega a los keyframes puestos; con Shift, a las marcas de la regla. Selección por caja para mover o borrar varios.
@@ -134,16 +134,17 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option A**, **B**, **C**, **D** (por defecto A). Cada píxel es un punto de color hasta **Morph desde** (100 px en pantalla).
-- **Morph** (de punto a partícula): con keyframes de **Reveal** en la timeline (slider **Reveal**, 0 % punto … 100 %
-  partícula entera, con su rombo; tecla V en Insertar), lo manejan ellos: el tiempo es la distancia entre keyframes y
-  la curva, la de cada tramo; el zoom no cuenta (una partícula de menos de 8 px queda punto) y Morph desde / hasta y
-  Cambio se esconden. Sin keyframes de Reveal, sigue al zoom, de **Morph desde** (empieza) a **Morph hasta** (termina),
-  en px en pantalla. Se probó un morph por tiempo (Duración del morph) y se sacó a pedido.
+  **Option A**, **B**, **C**, **D** (por defecto A). Cada píxel es un punto de color hasta **Morph desde**.
+- **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×80 por defecto:
+  menos, son puntos) y **Morph hasta** (×200: enteras); entre los dos se reparte **toda** la animación de la partícula,
+  pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
+  píxel o ventana ("un poco random"). En un video, el tiempo lo da la pista de Zoom. Cambio: todas a la vez, por tamaño
+  (cada una por su parte del tamaño de la más grande) o escalonado. Se probaron y se sacaron: un morph por tiempo
+  (Duración del morph) y una pista Reveal en la timeline.
 - **Option A–D** (`OPTS`, `buildOpt` en `prism-sprite.js`): de cerca, varios círculos; al alejarte se juntan en una sola
   partícula, el punto plano. Son las animaciones "Zoom Out" de Figma (página "> Exploration R5": 6235:9619 A, 6235:9749 B,
-  6247:10916 C, 6251:11410 D), hechas de nuevo con sus capas, posiciones, tamaños y comienzos, **sin sus curvas** (todo lineal adentro: la curva
-  la pone el tramo de Reveal en la timeline, a pedido);
+  6247:10916 C, 6251:11410 D), hechas de nuevo con sus capas, posiciones, tamaños y comienzos, **sin sus curvas** (todo lineal adentro: el ritmo lo dan
+  Morph desde / hasta y el zoom, a pedido);
   `g` es su tiempo (0 los círculos … 1 el disco). **A**: grilla de 20 esferas con brillo + una central; las de afuera se
   achican en su lugar (al 15 %), la central crece de 72 a 272 y el color plano entra por opacidad. **B**: la misma grilla;
   cada una viaja al centro achicándose, escalonadas (las de adentro primero), la central crece. **C**: la misma grilla,

@@ -149,7 +149,7 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
 .kf-tab:hover { background: var(--fill); }
 .kf-tab b { font: 600 10px var(--mono); padding: 1px 5px; border-radius: 4px; background: var(--fill); color: var(--text-2); }
 .kf { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: var(--kfh); display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--line); font: 12px var(--font); color: var(--text); user-select: none; }
-main.kf-open { --kfh: 320px; } /* (eight tracks, Reveal the last) */
+main.kf-open { --kfh: 290px; }
 main.kf-open .kf-tab { display: none; }
 main.kf-open .pth { bottom: calc(14px + var(--kfh)); }
 main.kf-open { padding-bottom: calc(16px + var(--kfh)); }
@@ -173,14 +173,14 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
 .kf-head input#kf-dur { width: 44px; }
 .kf-head .sp { flex: 1; }
 .kf-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 92px 1fr; }
-.kf-names { display: grid; grid-template-rows: 22px repeat(8, 1fr); border-right: 1px solid var(--line); color: var(--text-2); }
+.kf-names { display: grid; grid-template-rows: 22px repeat(7, 1fr); border-right: 1px solid var(--line); color: var(--text-2); }
 .kf-names span { display: flex; align-items: center; padding: 0 12px; }
 .kf-area { position: relative; margin: 0 18px; touch-action: none; }
 .kf-ruler { position: absolute; left: 0; right: 0; top: 0; height: 22px; cursor: ew-resize; border-bottom: 1px solid var(--line); }
 .kf-ruler i { position: absolute; top: 12px; width: 1px; height: 9px; background: var(--line); }
 .kf-ruler i.s { top: 6px; height: 15px; background: var(--text-3); }
 .kf-ruler em { position: absolute; top: 2px; transform: translateX(4px); font: normal 9px var(--mono); color: var(--text-3); }
-.kf-rows { position: absolute; left: 0; right: 0; top: 22px; bottom: 0; display: grid; grid-template-rows: repeat(8, 1fr); }
+.kf-rows { position: absolute; left: 0; right: 0; top: 22px; bottom: 0; display: grid; grid-template-rows: repeat(7, 1fr); }
 .kf-row { position: relative; cursor: ew-resize; }
 .kf-row::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); }
 .kf-row .seg { position: absolute; top: 50%; height: 1px; background: var(--text-3); }
@@ -249,10 +249,10 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
         <button class="ic" id="kf-fold" title="Plegar la línea de tiempo" aria-label="Plegar la línea de tiempo"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg></button>
       </div>
       <div class="kf-body">
-        <div class="kf-names"><span></span><span>Rotación</span><span>Posición</span><span>Zoom</span><span>Forma</span><span>Profundidad</span><span>Tamaño píxel</span><span>Color</span><span>Reveal</span></div>
+        <div class="kf-names"><span></span><span>Rotación</span><span>Posición</span><span>Zoom</span><span>Forma</span><span>Profundidad</span><span>Tamaño píxel</span><span>Color</span></div>
         <div class="kf-area" id="kf-area">
           <div class="kf-ruler" id="kf-ruler"></div>
-          <div class="kf-rows" id="kf-rows"><div class="kf-row" data-track="rot"></div><div class="kf-row" data-track="pos"></div><div class="kf-row" data-track="zoom"></div><div class="kf-row" data-track="shape"></div><div class="kf-row" data-track="depth"></div><div class="kf-row" data-track="pixels"></div><div class="kf-row" data-track="color"></div><div class="kf-row" data-track="reveal"></div></div>
+          <div class="kf-rows" id="kf-rows"><div class="kf-row" data-track="rot"></div><div class="kf-row" data-track="pos"></div><div class="kf-row" data-track="zoom"></div><div class="kf-row" data-track="shape"></div><div class="kf-row" data-track="depth"></div><div class="kf-row" data-track="pixels"></div><div class="kf-row" data-track="color"></div></div>
           <div class="kf-play" id="kf-play"></div>
         </div>
       </div>
@@ -393,9 +393,8 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
             <label class="swatch bg-pick"><select id="pMode" aria-label="Cambio"><option value="size">Por tamaño</option><option value="zoom">Todas a la vez</option><option value="stagger">Escalonado</option></select></label>
           </div>
           <div id="sl-pSpread"></div>
-          <div id="sl-pFrom"></div>
-          <div id="sl-pTo"></div>
-          <div id="sl-reveal" title="Con keyframes de Reveal en la línea de tiempo, el morph lo manejan ellos (0 %: punto · 100 %: la partícula entera), con la curva de cada tramo; sin ellos, el zoom (Morph desde / hasta)"></div>
+          <div id="sl-mFrom" title="La Escala (el zoom) en que las partículas empiezan a abrirse: menos, son puntos"></div>
+          <div id="sl-mTo" title="La Escala en que quedan enteras: entre las dos, la animación de la partícula se reparte toda"></div>
           <div id="opt-rows">
             <label class="check" title="Algunas bolas, al azar, desenfocadas"><input type="checkbox" data-check="oBlur"> Desenfoque</label>
             <div id="sl-oBlurShare"></div>
@@ -521,7 +520,7 @@ const DEFAULTS = {
   count: 40000, size: 3, sizeMin: .6, sizeMax: 3, contrast: 1, threshold: 0, edge: .8, jitter: 1, seed: 1,
   anim: 'none', fps: 8, boil: .35, floatAmp: 6, floatSpeed: .4, floatScale: 1, hoverRadius: 140, hoverForce: 1,
   ttDur: 6, ttFps: '24', ttDir: '1', ttFixed: true, turn: false, vidFmt: 'mp4',
-  monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'oa', gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'zoom', pSpread: .5, pFrom: 100, pTo: 260, gRows: 15, gSize: 1, reveal: 1, oBlur: false, oBlurShare: .4, oBlurAmt: 10, oWarp: false, oWarpAmt: .3, oWarpScale: 1, oWarpSpeed: .5, gTrans: 'blur', pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
+  monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'oa', gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'zoom', pSpread: .5, gRows: 15, gSize: 1, mFrom: 80, mTo: 200, oBlur: false, oBlurShare: .4, oBlurAmt: 10, oWarp: false, oWarpAmt: .3, oWarpScale: 1, oWarpSpeed: .5, gTrans: 'blur', pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
   rlDepth: 0, rlCut: 0, pbType: 'auto', mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
   paintRate: 2500, paintDur: 1.4, paintRand: true, revDir: 'up', revSoft: .12, revOrg: .7, revScale: true, revHold: .25, ease: 'inOut', entDir: 'left', entSpread: .5, entStagger: .6, entInf: false, entStay: .6,
 };
@@ -1317,16 +1316,17 @@ let prismT = 0, prismSeen = false, prismRaf = 0, prismClock = 0, prismBusy = fal
 let viewQ = 1, kfQ = 1; // (kfQ: Previsualización, 1 / 2 / 3 / 4)
 const prismCss = () => (frame.getBoundingClientRect().width || 1000) / AW; // screen px per artboard px, as in the view (exports too)
 // how far its nucleus has grown, from its size on screen (css px): 1 the flat dot … 0 the whole prism; −1: flat, no prism
-const revealKeyed = () => { try { return KF.reveal.length > 0; } catch (e) { return false; } }; // (KF not there yet while the page starts)
+// Morph desde / Morph hasta, in Escala (the zoom, what the wheel moves): under the first a particle is its dot; from
+// there the particle's whole animation plays out by the zoom (evenly in scale: ×20 → ×40 halfway at ×28), and it is
+// whole at the second. In px on screen, as it was, the same values fell at another zoom with each Tamaño or window.
+// Cambio: Por tamaño, each at its own share of the largest one's size (the smaller ones later); Escalonado, each a
+// little before or after (Escalonado: how much).
 function prismGrow(p, css) {
-  // Reveal keys on the timeline: they drive it (0 the flat dot … 1 the whole particle), on the curve of each stretch,
-  // whatever the zoom (a particle too small to show its circles stays a dot)
-  if (revealKeyed()) { if (S.reveal <= 0 || css < 8) return -1; return 1 - S.reveal; }
-  let sz = S.pMode === 'size' ? css : prismZoomS, from = S.pFrom, to = Math.max(from + 1, S.pTo);
+  let z = S.zoom, from = Math.max(.1, S.mFrom), to = Math.max(from * 1.01, S.mTo);
+  if (S.pMode === 'size' && prismZoomS > 0) z *= Math.min(1, css / prismZoomS);
   if (S.pMode === 'stagger') { const k = 1 + S.pSpread * (nHash((p.id ?? p._pi) | 0, 41, 7) - .5) * 1.4; from *= k; to *= k; }
-  if (sz < from) return -1;
-  const t = Math.min(1, (sz - from) / (to - from));
-  return 1 - t;
+  if (z < from) return -1;
+  return 1 - Math.min(1, Math.log(z / from) / Math.log(to / from));
 }
 // the prism's colour: the pixel's own, or (part way through a colour change) the nearest of the palette, so a
 // transition doesn't make a sprite per passing colour
@@ -1452,9 +1452,8 @@ const SLIDERS = {
   paintRate: { label: 'Ritmo', min: 200, max: 30000, step: 100, fmt: v => v.toLocaleString('es') + '/s' },
   paintDur: { label: 'Vuelo', min: .1, max: 3, step: .05, fmt: v => v.toFixed(2).replace('.', ',') + ' s' },
   revHold: { label: 'Quieto al final', min: 0, max: .8, step: .01, fmt: pct },
-  pFrom: { label: 'Morph desde', min: 2, max: 400, step: 1, fmt: v => v + ' px' },
-  pTo: { label: 'Morph hasta', min: 4, max: 900, step: 1, fmt: v => v + ' px' },
-  reveal: { label: 'Reveal', min: 0, max: 1, step: .01, fmt: pct },
+  mFrom: { label: 'Morph desde', min: 1, max: 600, step: 1, fmt: v => '×' + Math.round(v) },
+  mTo: { label: 'Morph hasta', min: 2, max: 800, step: 1, fmt: v => '×' + Math.round(v) },
   oBlurShare: { label: 'Cuántas', min: 0, max: 1, step: .01, fmt: pct },
   oBlurAmt: { label: 'Cuánto', min: 1, max: 40, step: .5, fmt: v => v.toFixed(1) + ' px' },
   oWarpAmt: { label: 'Desplazamiento', min: 0, max: 1, step: .01, fmt: pct },
@@ -1623,8 +1622,7 @@ function sync(fast) {
   if (S.pType !== 'dot' && !PTYPES.includes(S.pType)) S.pType = 'oa'; // (a preset of a particle that is gone shows Option A)
   if ($('#pMode').value !== S.pMode) $('#pMode').value = S.pMode; { const h = S.pMode !== 'stagger'; if ($('#sl-pSpread').hidden !== h) $('#sl-pSpread').hidden = h; }
   { const off = !prismOn(), ng = S.pType !== 'e', nglass = ng && S.pType !== 'i'; if ($('#prism-rows').hidden !== off) $('#prism-rows').hidden = off; if ($('#glass-rows').hidden !== nglass) $('#glass-rows').hidden = nglass; /* (Imágenes: the orbs' glass, a photo inside) */ if ($('#sl-pTurb').hidden !== ng) $('#sl-pTurb').hidden = ng; const nr = S.pType !== 'g', nt = S.pType !== 'g'; if ($('#sl-gRows').hidden !== nr) $('#sl-gRows').hidden = nr; if ($('#sl-gSize').hidden !== nr) $('#sl-gSize').hidden = nr; if ($('#gtrans-row').hidden !== nt) $('#gtrans-row').hidden = nt; if ($('#gTrans').value !== S.gTrans) $('#gTrans').value = S.gTrans; for (const id of ['#sl-pMove', '#sl-pSpeed']) { const h = PTYPES.includes(S.pType); if ($(id).hidden !== h) $(id).hidden = h; } /* (Options: still, as in Figma) */
-    { const vis = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; }, rk = revealKeyed();
-      vis('#sl-pFrom', !rk); vis('#sl-pTo', !rk); vis('#sl-pMode-row', !rk);
+    { const vis = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; };
       vis('#opt-rows', PTYPES.includes(S.pType)); vis('#sl-oBlurShare', S.oBlur); vis('#sl-oBlurAmt', S.oBlur);
       for (const id of ['#sl-oWarpAmt', '#sl-oWarpScale', '#sl-oWarpSpeed']) vis(id, S.oWarp); } }
   { const lk = rotLocked(); for (const id of ['#sl-yaw', '#sl-pitch', '#turn']) if ($(id).hidden !== lk) $(id).hidden = lk; }
@@ -1690,7 +1688,7 @@ function prismTick() {
 function render() {
   if (prismOn()) prismLast = prismStep();
   // the picture as large as the stage allows, 16 px from its edges (and above the timeline when it is open)
-  const r = stage.getBoundingClientRect(), k = Math.max(.01, Math.min((r.width - 32) / AW, (r.height - 32 - (stage.classList.contains('kf-open') ? 320 : 0)) / AH));
+  const r = stage.getBoundingClientRect(), k = Math.max(.01, Math.min((r.width - 32) / AW, (r.height - 32 - (stage.classList.contains('kf-open') ? 290 : 0)) / AH));
   const w = Math.round(AW * k), h = Math.round(AH * k), dpr = devicePixelRatio || 1;
   frame.style.width = w + 'px'; frame.style.height = h + 'px'; frame.style.background = themeBg();
   placeBar();
@@ -2426,9 +2424,9 @@ function syncModeBar() {
 // a track of keys. Between two keys the value eases along the curve chosen for that stretch (its button in the
 // middle). I opens the menu to insert a key of any of the three at the playhead, with the view as it is now.
 // Playing (or scrubbing) sets the view at that moment; Píxeles fijos keeps the pixels on the model while it moves.
-const KF = { multi: new Set(), dur: 5, t: 0, rot: [], pos: [], zoom: [], shape: [], depth: [], pixels: [], color: [], reveal: [], mRot: 180, mNoise: 50, mSpread: 60, sel: null, playing: false, open: false };
+const KF = { multi: new Set(), dur: 5, t: 0, rot: [], pos: [], zoom: [], shape: [], depth: [], pixels: [], color: [], mRot: 180, mNoise: 50, mSpread: 60, sel: null, playing: false, open: false };
 const kfDepthState = () => [S.rlDepth, ...S.dofA, ...S.dofB, Number(S.dof)];
-const KF_TRACKS = { rot: 'rotación', pos: 'posición', zoom: 'zoom', shape: 'forma', depth: 'profundidad', pixels: 'tamaño del píxel', color: 'color', reveal: 'reveal' };
+const KF_TRACKS = { rot: 'rotación', pos: 'posición', zoom: 'zoom', shape: 'forma', depth: 'profundidad', pixels: 'tamaño del píxel', color: 'color' };
 // Curves: Lineal, Suave (in and out), Entrada (slow start), Salida (slow end), Constante (holds, then jumps).
 const EASES = [['inout', 'Suave', u => u * u * (3 - 2 * u)], ['linear', 'Lineal', u => u], ['in', 'Entrada suave', u => u * u * u], ['out', 'Salida suave', u => 1 - (1 - u) ** 3], ['hold', 'Constante', u => u < 1 ? 0 : 1]];
 const easeFn = k => (EASES.find(e => e[0] === k) || EASES[0])[2];
@@ -2453,12 +2451,12 @@ function kfValue(track, t) {
 }
 // the view at time t: what the tracks say, the rest as it is
 function kfView(t) {
-  const r = kfValue('rot', t), p = kfValue('pos', t), z = kfValue('zoom', t), d = kfValue('depth', t), px = kfValue('pixels', t), rv = kfValue('reveal', t);
-  return { yaw: r ? r[0] : S.yaw, pitch: r ? r[1] : S.pitch, panX: p ? p[0] : S.panX, panY: p ? p[1] : S.panY, zoom: z ? z[0] : S.zoom, rlDepth: d ? d[0] : S.rlDepth, dofA: d?.length >= 6 ? d.slice(1, 3) : S.dofA.slice(), dofB: d?.length >= 6 ? d.slice(3, 5) : S.dofB.slice(), dof: d?.length >= 6 ? !!d[5] : S.dof, sizeMin: px ? px[0] : S.sizeMin, sizeMax: px ? px[1] : S.sizeMax, reveal: rv ? rv[0] : S.reveal };
+  const r = kfValue('rot', t), p = kfValue('pos', t), z = kfValue('zoom', t), d = kfValue('depth', t), px = kfValue('pixels', t);
+  return { yaw: r ? r[0] : S.yaw, pitch: r ? r[1] : S.pitch, panX: p ? p[0] : S.panX, panY: p ? p[1] : S.panY, zoom: z ? z[0] : S.zoom, rlDepth: d ? d[0] : S.rlDepth, dofA: d?.length >= 6 ? d.slice(1, 3) : S.dofA.slice(), dofB: d?.length >= 6 ? d.slice(3, 5) : S.dofB.slice(), dof: d?.length >= 6 ? !!d[5] : S.dof, sizeMin: px ? px[0] : S.sizeMin, sizeMax: px ? px[1] : S.sizeMax };
 }
 const kfApply = v => { S.yaw = wrapDeg(v.yaw); S.pitch = v.pitch; S.panX = v.panX; S.panY = v.panY; S.zoom = v.zoom;
   S.dofA = v.dofA.slice(); S.dofB = v.dofB.slice(); S.dof = v.dof; window.syncTools?.();
-  S.rlDepth = v.rlDepth; S.reveal = v.reveal; S.sizeMax = v.sizeMax; S.sizeMin = Math.min(v.sizeMin, v.sizeMax); S.size = S.sizeMax;
+  S.rlDepth = v.rlDepth; S.sizeMax = v.sizeMax; S.sizeMin = Math.min(v.sizeMin, v.sizeMax); S.size = S.sizeMax;
   // Playback and export do not call sync(): rebuild the image relief here as its depth changes.
   if (preset === 'relief' && reliefSrc && !modelName.includes('.') && presetSeed !== presetSig()) loadPreset();
 };
@@ -2734,7 +2732,7 @@ function kfHoldFrame(fast) {
 function kfInsert(track) {
   if (videoSource && !KF.open) kfOpen(true);
   const t = KF.t, K = KF[track];
-  let v = track === 'rot' ? [S.yaw, S.pitch] : track === 'pos' ? [S.panX, S.panY] : track === 'shape' ? { model, col: modelCol, alb: modelAlb, dep: modelDep, name: modelName, src: srcNow() } : track === 'depth' ? kfDepthState() : track === 'pixels' ? [S.sizeMin, S.sizeMax] : track === 'color' ? kfColorState() : track === 'reveal' ? [S.reveal] : [S.zoom];
+  let v = track === 'rot' ? [S.yaw, S.pitch] : track === 'pos' ? [S.panX, S.panY] : track === 'shape' ? { model, col: modelCol, alb: modelAlb, dep: modelDep, name: modelName, src: srcNow() } : track === 'depth' ? kfDepthState() : track === 'pixels' ? [S.sizeMin, S.sizeMax] : track === 'color' ? kfColorState() : [S.zoom];
   if (track === 'shape' && !model) return toast('El modelo todavía se está cargando.');
   if (track === 'rot' && K.length) {
     // the turn goes the short way from the key before it (yaw is kept unwrapped, so turns past 180° add up)
@@ -2761,8 +2759,8 @@ let kfMouse = null;
 addEventListener('pointermove', e => { kfMouse = [e.clientX, e.clientY]; });
 function kfInsertMenu(x, y) {
   const it = (v, label, key) => `<button role="menuitem" data-v="${v}" data-key="${key}">${label}<kbd>${key.toUpperCase()}</kbd></button>`;
-  kfMenu(`<h4>Insertar keyframe</h4>${it('pos', 'Posición', 'p')}${it('rot', 'Rotación', 'r')}${it('zoom', 'Zoom', 'z')}${it('shape', 'Forma (el modelo de ahora)', 'f')}${it('depth', 'Profundidad (Lejos / Cerca y relieve)', 'd')}${it('pixels', 'Tamaño del píxel', 's')}${it('color', 'Color (modo, paleta, tinta y fondo)', 'c')}${it('reveal', 'Reveal (de punto a partícula)', 'v')}<hr>${it('all', 'Todas las propiedades', 't')}`, x, y,
-    v => v === 'all' ? ['rot', 'pos', 'zoom', 'depth', 'pixels', 'color', 'reveal'].forEach(kfInsert) : kfInsert(v));
+  kfMenu(`<h4>Insertar keyframe</h4>${it('pos', 'Posición', 'p')}${it('rot', 'Rotación', 'r')}${it('zoom', 'Zoom', 'z')}${it('shape', 'Forma (el modelo de ahora)', 'f')}${it('depth', 'Profundidad (Lejos / Cerca y relieve)', 'd')}${it('pixels', 'Tamaño del píxel', 's')}${it('color', 'Color (modo, paleta, tinta y fondo)', 'c')}<hr>${it('all', 'Todas las propiedades', 't')}`, x, y,
+    v => v === 'all' ? ['rot', 'pos', 'zoom', 'depth', 'pixels', 'color'].forEach(kfInsert) : kfInsert(v));
 }
 addEventListener('keydown', e => {
   // an open menu takes every key (so its letters don't reach the page's own shortcuts: R, C…)
@@ -2907,7 +2905,7 @@ function kfAutoKey() {
   if (p && (Math.abs(p.v[0] - S.panX) > 1e-6 || Math.abs(p.v[1] - S.panY) > 1e-6)) { p.v = [S.panX, S.panY]; changed = true; }
   if (z && Math.abs(z.v[0] - S.zoom) > 1e-9) { z.v = [S.zoom]; changed = true; }
   { const c = kfNow('color'), v = kfColorState(); if (c && JSON.stringify(v) !== JSON.stringify(c.v)) { c.v = v; changed = true; } }
-  for (const [tr, value] of [['depth', kfDepthState()], ['pixels', [S.sizeMin, S.sizeMax]], ['reveal', [S.reveal]]]) {
+  for (const [tr, value] of [['depth', kfDepthState()], ['pixels', [S.sizeMin, S.sizeMax]]]) {
     const k = kfNow(tr);
     if (k && value.some((v, i) => Math.abs(v - k.v[i]) > 1e-9)) { k.v = value; changed = true; }
   }
@@ -2917,7 +2915,7 @@ function kfAutoKey() {
   return changed;
 }
 // the diamonds in the panel: Giro and Inclinación (Rotación), Escala (Zoom), Posición
-const KF_DIAS = [['yaw', 'rot'], ['pitch', 'rot'], ['zoom', 'zoom'], ['rlDepth', 'depth'], ['sizeMin', 'pixels'], ['sizeMax', 'pixels'], ['reveal', 'reveal']].map(([sl, tr]) => {
+const KF_DIAS = [['yaw', 'rot'], ['pitch', 'rot'], ['zoom', 'zoom'], ['rlDepth', 'depth'], ['sizeMin', 'pixels'], ['sizeMax', 'pixels']].map(([sl, tr]) => {
   const host = $('#sl-' + sl), b = document.createElement('button'); b.className = 'kf-dia'; b.dataset.track = tr; b.innerHTML = '<i></i>';
   host.classList.add('kf-has'); host.insertBefore(b, host.querySelector('input')); return b;
 });
@@ -3075,7 +3073,7 @@ async function srcModel(p, imgs, Rs, main) {
   else { ({ preset, reliefSrc, fitKey, fitAt, model, modelName, modelCol, modelAlb, modelDep } = keep); Object.assign(S, keep.params); }
   return out;
 }
-const KF_PLAIN = ['rot', 'pos', 'zoom', 'depth', 'pixels', 'color', 'reveal'];
+const KF_PLAIN = ['rot', 'pos', 'zoom', 'depth', 'pixels', 'color'];
 $('#anim-save').addEventListener('click', async () => {
   if (!model) return toast('El modelo todavía se está cargando.');
   const cur = presetAt(presetSel), name = prompt('Nombre de la animación', cur?.kind === 'anim' ? cur.name : '')?.trim(); if (!name) return;
