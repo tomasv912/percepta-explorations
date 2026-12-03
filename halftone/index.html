@@ -108,16 +108,92 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
 }
 .frame { cursor: default; }
 .view { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
+/* Keyframes: a timeline docked under the picture, folded away until it is opened or gets keys */
+.kf-tab { position: absolute; right: 14px; bottom: 14px; z-index: 2; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .06); font: 500 12px var(--font); cursor: pointer; }
+.kf-tab:hover { background: var(--fill); }
+.kf-tab b { font: 600 10px var(--mono); padding: 1px 5px; border-radius: 4px; background: var(--fill); color: var(--text-2); }
+.kf { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: var(--kfh); display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--line); font: 12px var(--font); color: var(--text); user-select: none; }
+main.kf-open { --kfh: 250px; }
+main.kf-open .kf-tab { display: none; }
+main.kf-open { padding-bottom: var(--kfh); }
+.kf-head select#kf-fmt { width: 80px; }
+.kf-head select#kf-res { width: 64px; }
+.kf-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border-bottom: 1px solid var(--line); flex: none; }
+.kf-head button { height: 28px; border: 0; border-radius: 7px; background: var(--fill); color: var(--text); font: 500 12px var(--font); cursor: pointer; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; }
+.kf-head button.ic { width: 28px; padding: 0; justify-content: center; }
+.kf-head button:hover { background: var(--line); }
+.kf-head button.primary { background: var(--accent); color: var(--accent-text); }
+.kf-head .tm { font: 12px var(--mono); font-variant-numeric: tabular-nums; min-width: 92px; }
+.kf-head label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.kf-head input, .kf-head select { height: 28px; border: 0; border-radius: 7px; background: var(--fill); color: var(--text); font: 12px var(--mono); padding: 0 6px; }
+.kf-head input { width: 56px; }
+.kf-head > * { white-space: nowrap; flex: none; }
+.kf-head .sp { flex: 1; min-width: 0; }
+.kf-head { gap: 6px !important; }
+.kf-head input#kf-dur { width: 44px; }
+.kf-head .sp { flex: 1; }
+.kf-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 92px 1fr; }
+.kf-names { display: grid; grid-template-rows: 22px repeat(6, 1fr); border-right: 1px solid var(--line); color: var(--text-2); }
+.kf-names span { display: flex; align-items: center; padding: 0 12px; }
+.kf-area { position: relative; margin: 0 18px; touch-action: none; }
+.kf-ruler { position: absolute; left: 0; right: 0; top: 0; height: 22px; cursor: ew-resize; border-bottom: 1px solid var(--line); }
+.kf-ruler i { position: absolute; top: 12px; width: 1px; height: 9px; background: var(--line); }
+.kf-ruler i.s { top: 6px; height: 15px; background: var(--text-3); }
+.kf-ruler em { position: absolute; top: 2px; transform: translateX(4px); font: normal 9px var(--mono); color: var(--text-3); }
+.kf-rows { position: absolute; left: 0; right: 0; top: 22px; bottom: 0; display: grid; grid-template-rows: repeat(6, 1fr); }
+.kf-row { position: relative; cursor: ew-resize; }
+.kf-row::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); }
+.kf-row .seg { position: absolute; top: 50%; height: 1px; background: var(--text-3); }
+.kf-key { position: absolute; top: 50%; width: 11px; height: 11px; margin: -6px 0 0 -6px; transform: rotate(45deg); border: 1.5px solid var(--text-2); background: var(--surface); border-radius: 2px; cursor: grab; padding: 0; z-index: 1; }
+.kf-key:hover { border-color: var(--text); }
+.kf-key.sel { background: #A8A5EC; border-color: var(--text); }
+.kf-box { position: absolute; z-index: 3; pointer-events: none; border: 1px solid #7B52D4; background: rgb(123 82 212 / .12); border-radius: 2px; }
+.kf-ease { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; display: grid; place-items: center; padding: 0; border: 1.5px solid #A8A5EC; border-radius: 5px; background: var(--surface); color: var(--text); cursor: pointer; z-index: 1; }
+.kf-ease:hover { background: #E4DEFC; }
+.kf-ease svg, .kf-menu svg { display: block; }
+.kf-play { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px solid #8D8BC4; pointer-events: none; z-index: 2; }
+.kf-play::before { content: ''; position: absolute; top: 0; left: -6px; width: 11px; height: 9px; background: #8D8BC4; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.kf-menu { position: fixed; z-index: 50; min-width: 190px; padding: 6px; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgb(0 0 0 / .14); font: 13px var(--font); color: var(--text); }
+.kf-menu h4 { margin: 0; padding: 6px 10px 6px; font: 600 11px var(--font); color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+.kf-menu button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.kf-menu button:hover, .kf-menu button:focus-visible { background: var(--fill); outline: none; }
+.kf-menu button kbd { margin-left: auto; font: 11px var(--mono); color: var(--text-3); }
+.kf-menu button[aria-checked="true"] { background: #E4DEFC; color: #111111; }
+.kf-menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
 </style>
 </head>
 <body>
 <script src="../toolbar.js"></script>
+<script src="../vendor/mp4-muxer.js"></script>
 <div class="app">
   <main id="stage">
     <div class="view" id="view">
       <div class="frame" id="frame"><canvas id="cv" role="img" aria-label="La imagen en trama de semitono"></canvas></div>
       <div class="drop" id="drop" hidden>Soltá la imagen (SVG, PNG o JPG)</div>
       <div class="hud" id="stats"></div>
+      <button class="kf-tab" id="kf-tab" title="Línea de tiempo con keyframes de la trama, para hacer videos (I inserta un keyframe)"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h12" stroke="currentColor" stroke-width="1.2"/><rect x="3.2" y="4.7" width="4.6" height="4.6" transform="rotate(45 5.5 7)" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/></svg>Timeline <b id="kf-count" hidden></b></button>
+    </div>
+    <div class="kf" id="kf" hidden role="region" aria-label="Línea de tiempo de keyframes">
+      <div class="kf-head">
+        <button class="ic" id="kf-pp" title="Reproducir (barra espaciadora con la línea de tiempo abierta)" aria-label="Reproducir"></button>
+        <span class="tm" id="kf-tm">0.00 / 5.00 s</span>
+        <button id="kf-ins" title="Insertar keyframe (I)">◆ Keyframe</button>
+        <label>Duración <input id="kf-dur" type="number" min="0.5" max="120" step="0.5" value="5" aria-label="Duración en segundos"> s</label>
+        <span class="sp"></span>
+        <label>Cuadros <select id="kf-fps" aria-label="Cuadros por segundo"><option>12</option><option>15</option><option>24</option><option>30</option><option>60</option></select></label>
+        <select id="kf-res" aria-label="Resolución del video" title="Lado largo del video: 2K 2560 px, Full HD 1920 px"><option value="2k">2K</option><option value="hd">Full HD</option></select>
+        <button class="primary" id="kf-video" title="Exporta la animación de los keyframes como video MP4">Exportar MP4</button>
+        <button class="ic" id="kf-clear" title="Borrar todos los keyframes" aria-label="Borrar todos los keyframes"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h9M5.5 4V2.5h3V4M3.8 4l.6 8h5.2l.6-8"/></svg></button>
+        <button class="ic" id="kf-fold" title="Plegar la línea de tiempo" aria-label="Plegar la línea de tiempo"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg></button>
+      </div>
+      <div class="kf-body">
+        <div class="kf-names"><span></span><span>Celda</span><span>Ángulo</span><span>Puntos</span><span>Tono</span><span>Textura</span><span>Color</span></div>
+        <div class="kf-area" id="kf-area">
+          <div class="kf-ruler" id="kf-ruler"></div>
+          <div class="kf-rows" id="kf-rows"><div class="kf-row" data-track="cell"></div><div class="kf-row" data-track="angle"></div><div class="kf-row" data-track="dots"></div><div class="kf-row" data-track="tone"></div><div class="kf-row" data-track="tex"></div><div class="kf-row" data-track="color"></div></div>
+          <div class="kf-play" id="kf-play"></div>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -202,22 +278,29 @@ function sourceCanvas(W) {
 // leaves at rest are the very ones the cell's new size gives, and nothing changes when it settles)
 const fields = new Map();
 function readField(cell = S.cell) {
-  const key = [image && image.id, image && image.paper, S.width, cell, S.smooth].join('|');
+  // (keyed by the blur, in steps of an eighth of an octave (none under 0.3 px): the timeline eases the cell and
+  // Suavizado frame by frame, and a new field each frame would cost a blur of the whole picture; this way a stretch
+  // of the timeline uses a handful of them, kept)
+  const b0 = S.smooth * cell * .6, bq = b0 < .3 ? 0 : Math.round(2 ** (Math.round(Math.log2(b0) * 8) / 8) * 100) / 100;
+  const key = [image && image.id, image && image.paper, S.width, bq].join('|');
   if (fields.has(key)) return fields.get(key);
-  const src = sourceCanvas(Math.round(S.width)), W = src.width, H = src.height, b = document.createElement('canvas'); b.width = W; b.height = H;
-  const x = b.getContext('2d', { willReadFrequently: true }), blur = S.smooth * cell * .6;
+  const src = sourceOf(Math.round(S.width)), W = src.width, H = src.height, b = document.createElement('canvas'); b.width = W; b.height = H;
+  const x = b.getContext('2d', { willReadFrequently: true }), blur = bq;
   x.fillStyle = image && image.paper === 'black' ? '#000' : '#fff'; x.fillRect(0, 0, W, H); // (laid on its paper: white, or black under a light picture with transparency)
-  if (blur > .3) x.filter = `blur(${blur.toFixed(2)}px)`; x.drawImage(src, 0, 0); x.filter = 'none';
-  const d = x.getImageData(0, 0, W, H).data, n = W * H, rgb = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { rgb[i * 3] = d[i * 4] / 255; rgb[i * 3 + 1] = d[i * 4 + 1] / 255; rgb[i * 3 + 2] = d[i * 4 + 2] / 255; }
-  if (fields.size > 6) fields.delete(fields.keys().next().value);
+  if (blur > 0) x.filter = `blur(${blur.toFixed(2)}px)`; x.drawImage(src, 0, 0); x.filter = 'none';
+  // (the pixels as they come, RGBA bytes: read as tones in tone())
+  const rgb = x.getImageData(0, 0, W, H).data;
+  if (fields.size > 12) fields.delete(fields.keys().next().value);
   const field = { W, H, rgb }; fields.set(key, field); return field;
 }
-const at = (f, x, y) => { const i = (Math.min(f.H - 1, Math.max(0, Math.round(y))) * f.W + Math.min(f.W - 1, Math.max(0, Math.round(x)))) * 3; return i; };
+// the source drawn at the design's width, once (every field starts from it)
+let srcC = null, srcKey = '';
+function sourceOf(W) { const k = [image && image.id, W].join('|'); if (srcKey !== k) { srcC = sourceCanvas(W); srcKey = k; } return srcC; }
+const at = (f, x, y) => { const i = (Math.min(f.H - 1, Math.max(0, Math.round(y))) * f.W + Math.min(f.W - 1, Math.max(0, Math.round(x)))) * 4; return i; };
 // the tone (0 nothing … 1 full) of a channel at a point: 'k' the darkness (one colour), or C, M, Y, K (with Negro, how
 // much of the grey goes to the black ink: grey component replacement)
 function tone(f, ch, x, y) {
-  const i = at(f, x, y), r = f.rgb[i], g = f.rgb[i + 1], b = f.rgb[i + 2];
+  const i = at(f, x, y), r = f.rgb[i] / 255, g = f.rgb[i + 1] / 255, b = f.rgb[i + 2] / 255;
   if (ch === 'k') return 1 - (.2126 * r + .7152 * g + .0722 * b);
   const k = (1 - Math.max(r, g, b)) * S.gcr, s = 1 - k || 1;
   return ch === 'K' ? k : ch === 'C' ? (1 - r - k) / s : ch === 'M' ? (1 - g - k) / s : (1 - b - k) / s;
@@ -323,7 +406,7 @@ function draw() {
   const w = Math.round(plan.W * k), h = Math.round(plan.H * k);
   frame.style.width = w + 'px'; frame.style.height = h + 'px';
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  drawPlan(cv.getContext('2d'), k * dpr);
+  paintFrame(cv.getContext('2d'), k * dpr);
   const n = plan.layers.reduce((a, L) => a + L.dots.length / 3, 0);
   $('#stats').textContent = `${Math.round(n).toLocaleString('es')} puntos · celda ${(S.cell * 2 ** -sub).toFixed(1)} px · ${plan.W} × ${plan.H} px${S.mode === 'cmyk' ? ' · CMYK' : ''}`;
 }
@@ -380,7 +463,7 @@ for (const [key, d] of Object.entries(SLIDERS)) {
   const host = $('#sl-' + key); host.className = 'slider';
   host.innerHTML = `<label for="in-${key}">${d.label}</label><output id="out-${key}"></output><input type="range" id="in-${key}" min="${d.min}" max="${d.max}" step="${d.step}" title="Doble clic para restablecer">`;
   const input = host.querySelector('input');
-  input.addEventListener('input', () => { S[key] = +input.value; sync(); });
+  input.addEventListener('input', () => { if (key === 'cell') sub = subTo = 0; S[key] = +input.value; sync(); });
   input.addEventListener('dblclick', () => { S[key] = DEFAULTS[key]; sync(); });
 }
 document.querySelectorAll('.seg[data-key]').forEach(seg => seg.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S[seg.dataset.key] = b.dataset.v; sync(); } }));
@@ -400,6 +483,7 @@ function sync() {
   vis($('#cmyk-sec'), cmyk); vis($('#sl-angle'), !cmyk);
   $('#mode-hint').textContent = cmyk ? 'Cuatro tramas (cian, magenta, amarillo, negro), cada una a su ángulo, sobre #FAFAFA.' : (S.dark ? '#FAFAFA sobre #111111.' : '#111111 sobre #FAFAFA.') + ' El toggle de abajo a la derecha los da vuelta.';
   frame.style.background = cmyk || !S.dark ? WHITE : BLACK; syncTheme();
+  window.kfAuto?.(); // (the timeline: with the playhead on a key, the change rewrites it)
   schedule();
 }
 
@@ -443,6 +527,306 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) $('#drop').hidden = t
 addEventListener('drop', e => { e.preventDefault(); $('#drop').hidden = true; openFile(e.dataTransfer.files[0]); });
 addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])][0]; if (f) openFile(f); });
 
+// ---------- Timeline (as Pixel's): keyframes of the screen, for videos ----------
+// Tracks: Celda (Tamaño de la celda: between two keys the dots subdivide, or gather, as with the wheel), Ángulo (the
+// screen's, and CMYK's four), Puntos (Punto mínimo / máximo), Tono (Contraste, Brillo, Suavizado), Textura (Grano,
+// Desorden) and Color (Un color / CMYK, claro / oscuro, Invertir: one look fades into the other). Between two keys the
+// value eases on the curve of that stretch (its button in the middle: Suave, Lineal, Entrada suave, Salida suave,
+// Constante). I opens the menu to insert a key at the playhead with the screen as it is now; with the playhead on a
+// key, changing a value rewrites it. The video (MP4, 2K or Full HD) follows the timeline.
+const KF = { dur: 5, t: 0, cell: [], angle: [], dots: [], tone: [], tex: [], color: [], multi: new Set(), sel: null, playing: false, open: false };
+const KF_TRACKS = { cell: 'celda', angle: 'ángulo', dots: 'puntos', tone: 'tono', tex: 'textura', color: 'color' };
+const KF_FIELDS = { angle: ['angle', 'aC', 'aM', 'aY', 'aK'], dots: ['dotMin', 'dotMax'], tone: ['contrast', 'bright', 'smooth'], tex: ['grain', 'jitter'] };
+const EASES = [['inout', 'Suave', u => u * u * (3 - 2 * u)], ['linear', 'Lineal', u => u], ['in', 'Entrada suave', u => u * u * u], ['out', 'Salida suave', u => 1 - (1 - u) ** 3], ['hold', 'Constante', u => u < 1 ? 0 : 1]];
+const easeFn = k => (EASES.find(e => e[0] === k) || EASES[0])[2];
+const easeIcon = (k, s = 14) => {
+  const f = easeFn(k), pts = [];
+  for (let i = 0; i <= 16; i++) { const u = i / 16; pts.push(`${(2 + u * (s - 4)).toFixed(1)},${(s - 2 - f(u) * (s - 4)).toFixed(1)}`); }
+  const d = k === 'hold' ? `M2,${s - 2}H${s - 2}V2` : 'M' + pts.join('L');
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+};
+const kfCount = () => Object.keys(KF_TRACKS).reduce((n, tr) => n + KF[tr].length, 0);
+const kfAnimated = () => Object.keys(KF_TRACKS).some(k => KF[k].length > 1);
+const kfEl = $('#kf'), kfArea = $('#kf-area'), kfRuler = $('#kf-ruler'), kfPlay = $('#kf-play');
+// the stretch of a track at t: [a, b, e] (e on its curve), or a lone key [k, k, 0]
+function kfSpan(K, t) {
+  if (t <= K[0].t) return [K[0], K[0], 0];
+  const L = K[K.length - 1]; if (t >= L.t) return [L, L, 0];
+  let i = 0; while (K[i + 1].t < t) i++;
+  const a = K[i], b = K[i + 1]; return [a, b, easeFn(a.ease)((t - a.t) / ((b.t - a.t) || 1))];
+}
+// what each key holds: the screen as it is now (the cell as it is seen, the wheel's part way halvings counted in)
+const kfStateOf = tr => tr === 'cell' ? [S.cell * 2 ** -sub] : tr === 'color' ? { mode: S.mode, dark: S.dark, invert: S.invert } : KF_FIELDS[tr].map(f => S[f]);
+// The screen at time t, into S. Celda: from one key's cell to the next's by whole halvings, as the wheel (n of them:
+// the ratio's nearest power of two), every dot splitting into four (or four gathering into one) on the way, the cell
+// itself easing the rest of the way (by the ratio left over), so it lands on the next key's cell with nothing part way.
+let kfMix = null; // (Color part way: { a, b, e }, the two looks drawn one over the other)
+function kfApplyT(t) {
+  if (KF.cell.length) {
+    const [a, b, e] = kfSpan(KF.cell, t), A = a.v[0], B = b.v[0], n = Math.round(Math.log2(A / B)), r = B / (A * 2 ** -n);
+    S.cell = A * r ** e; sub = subTo = n * e;
+    if (Math.abs(sub - Math.round(sub)) < 1e-9) { S.cell *= 2 ** -Math.round(sub); sub = subTo = 0; } // (whole: as at rest)
+  }
+  for (const tr of Object.keys(KF_FIELDS)) {
+    if (!KF[tr].length) continue;
+    const [a, b, e] = kfSpan(KF[tr], t); KF_FIELDS[tr].forEach((f, j) => S[f] = a.v[j] + (b.v[j] - a.v[j]) * e);
+  }
+  kfMix = null;
+  if (KF.color.length) {
+    const [a, b, e] = kfSpan(KF.color, t), same = JSON.stringify(a.v) === JSON.stringify(b.v);
+    Object.assign(S, e >= 1 ? b.v : a.v);
+    if (!same && e > 0 && e < 1) kfMix = { a: a.v, b: b.v, e };
+  }
+}
+// a frame on a 2D context at scale k: the plan, or (Color part way) the two looks, the second over the first
+let kfOff = null;
+function paintFrame(x, k, noBg) {
+  if (!kfMix) { makePlan(); drawPlan(x, k, noBg); return; }
+  const keep = { mode: S.mode, dark: S.dark, invert: S.invert }, { a, b } = kfMix;
+  Object.assign(S, a); const A = makePlan(); drawPlan(x, k, noBg);
+  kfOff = kfOff || document.createElement('canvas');
+  if (kfOff.width !== x.canvas.width || kfOff.height !== x.canvas.height) { kfOff.width = x.canvas.width; kfOff.height = x.canvas.height; }
+  Object.assign(S, b);
+  // (one colour both ways, only claro / oscuro changing: the same dots in the other ink, on the other paper)
+  if (a.mode === 'mono' && b.mode === 'mono' && a.invert === b.invert) plan = { ...A, bg: b.dark ? BLACK : WHITE, layers: A.layers.map(L => ({ ...L, color: b.dark ? WHITE : BLACK })) };
+  else makePlan();
+  drawPlan(kfOff.getContext('2d'), k, noBg);
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = kfMix.e; x.drawImage(kfOff, 0, 0); x.globalAlpha = 1;
+  Object.assign(S, keep);
+}
+const KF_PLAY = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>';
+const KF_PAUSE = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="1.5" width="2.6" height="9" rx=".6" fill="currentColor"/><rect x="6.9" y="1.5" width="2.6" height="9" rx=".6" fill="currentColor"/></svg>';
+for (const t of ['pointerdown', 'pointermove', 'pointerup', 'click', 'dblclick', 'wheel']) kfEl.addEventListener(t, e => e.stopPropagation());
+function kfOpen(on) {
+  if (KF.playing) kfToggle();
+  KF.open = on; $('#stage').classList.toggle('kf-open', on); kfEl.hidden = !on;
+  if (on) kfDraw();
+}
+const kfX = t => t / KF.dur * 100 + '%';
+const kfAt = e => { const r = kfArea.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width) * KF.dur; };
+// where a time dragged to lands: with Shift, on the ruler's marks; otherwise on a key already set when within 8 px of
+// it (any track; not the key being dragged), else on a frame
+const kfStep = () => KF.dur > 20 ? 1 : KF.dur > 8 ? .5 : .25;
+function kfSnap(t, ticks, not) {
+  if (ticks) { const st = kfStep(); return clamp(Math.round(t / st) * st, 0, KF.dur); }
+  const px = kfArea.getBoundingClientRect().width / KF.dur; let best = null, bd = 8;
+  for (const tr of Object.keys(KF_TRACKS)) for (const k of KF[tr]) { if (k === not) continue; const d = Math.abs(k.t - t) * px; if (d < bd) { bd = d; best = k.t; } }
+  if (best !== null) return best;
+  const f = +$('#kf-fps').value; return Math.round(t * f) / f;
+}
+function kfTime() { $('#kf-tm').textContent = `${KF.t.toFixed(2)} / ${KF.dur.toFixed(2)} s`; kfPlay.style.left = kfX(KF.t); }
+function kfDraw() {
+  const n = kfCount(); $('#kf-count').hidden = !n; $('#kf-count').textContent = n;
+  if (!KF.open) return;
+  const step = kfStep(); let h = '';
+  for (let t = 0; t <= KF.dur + 1e-6; t += step) { const s = Math.abs(t - Math.round(t)) < 1e-6; h += `<i class="${s ? 's' : ''}" style="left:${kfX(t)}"></i>${s ? `<em style="left:${kfX(t)}">${Math.round(t)}s</em>` : ''}`; }
+  kfRuler.innerHTML = h;
+  for (const row of document.querySelectorAll('.kf-row')) {
+    const tr = row.dataset.track, K = KF[tr]; let html = '';
+    for (let i = 0; i + 1 < K.length; i++) {
+      html += `<div class="seg" style="left:${kfX(K[i].t)};width:${(K[i + 1].t - K[i].t) / KF.dur * 100}%"></div>`;
+      html += `<button class="kf-ease" data-i="${i}" style="left:${kfX((K[i].t + K[i + 1].t) / 2)}" title="Curva: ${(EASES.find(e => e[0] === K[i].ease) || EASES[0])[1]}" aria-label="Curva entre keyframes">${easeIcon(K[i].ease)}</button>`;
+    }
+    K.forEach((k, i) => { html += `<button class="kf-key${KF.multi.has(k) || (KF.sel && KF.sel.k === k) ? ' sel' : ''}" data-i="${i}" style="left:${kfX(k.t)}" title="Keyframe de ${KF_TRACKS[tr]} · ${k.t.toFixed(2)} s (arrastrá para moverlo, Supr lo borra)" aria-label="Keyframe de ${KF_TRACKS[tr]} en ${k.t.toFixed(2)} s"></button>`; });
+    row.innerHTML = html;
+  }
+  kfTime();
+  $('#kf-pp').innerHTML = KF.playing ? KF_PAUSE : KF_PLAY;
+}
+// go to time t: the screen of that moment (the panel shows it)
+let kfApplying = false;
+function kfSeek(t) {
+  KF.t = clamp(t, 0, KF.dur); kfTime();
+  if (!kfCount()) return;
+  kfApplyT(KF.t); kfApplying = true; sync(); kfApplying = false;
+  window.PerceptaDialPull?.(); // (the dials show the moment)
+}
+function kfInsert(track) {
+  const t = KF.t, K = KF[track], v = kfStateOf(track), same = K.find(k => Math.abs(k.t - t) < 1e-3);
+  if (same) same.v = v; else { K.push({ t, v, ease: 'inout' }); K.sort((a, b) => a.t - b.t); }
+  KF.sel = { tr: track, k: same || K.find(k => Math.abs(k.t - t) < 1e-3) }; KF.multi = new Set([KF.sel.k]);
+  if (!KF.open) kfOpen(true); else kfDraw();
+  toast(`Keyframe de ${KF_TRACKS[track]} en ${t.toFixed(2)} s`);
+}
+// With the playhead on a key, a change of the screen rewrites that key (whichever track changed)
+const kfNow = tr => KF[tr].find(k => Math.abs(k.t - KF.t) < 1e-3);
+function kfAutoKey() {
+  if (KF.playing || filming || kfApplying) return;
+  let changed = false;
+  for (const tr of Object.keys(KF_TRACKS)) {
+    const k = kfNow(tr); if (!k) continue;
+    const v = kfStateOf(tr);
+    if (JSON.stringify(v) !== JSON.stringify(k.v)) { k.v = v; changed = true; }
+  }
+  if (changed && KF.open) kfDraw();
+}
+// ---- menus (Insertar keyframe; the curve of a stretch)
+let kfMenuEl = null;
+function kfMenu(html, x, y, onPick) {
+  kfMenuClose();
+  const m = document.createElement('div'); m.className = 'kf-menu'; m.setAttribute('role', 'menu'); m.innerHTML = html; document.body.appendChild(m);
+  const r = m.getBoundingClientRect(); m.style.left = Math.min(innerWidth - r.width - 8, Math.max(8, x)) + 'px'; m.style.top = Math.min(innerHeight - r.height - 8, Math.max(8, y)) + 'px';
+  m.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) { kfMenuClose(); onPick(b.dataset.v); } });
+  kfMenuEl = m; m.querySelector('button')?.focus();
+}
+function kfMenuClose() { kfMenuEl?.remove(); kfMenuEl = null; }
+addEventListener('pointerdown', e => { if (kfMenuEl && !kfMenuEl.contains(e.target)) kfMenuClose(); }, true);
+let kfMouse = null;
+addEventListener('pointermove', e => { kfMouse = [e.clientX, e.clientY]; });
+function kfInsertMenu(x, y) {
+  const it = (v, label, key) => `<button role="menuitem" data-v="${v}" data-key="${key}">${label}<kbd>${key.toUpperCase()}</kbd></button>`;
+  kfMenu(`<h4>Insertar keyframe</h4>${it('cell', 'Celda (tamaño: se subdivide)', 'c')}${it('angle', 'Ángulo', 'a')}${it('dots', 'Puntos (mínimo y máximo)', 'p')}${it('tone', 'Tono (contraste, brillo, suavizado)', 'o')}${it('tex', 'Textura (grano y desorden)', 'x')}${it('color', 'Color (modo, claro / oscuro, invertir)', 'l')}<hr>${it('all', 'Todas las propiedades', 't')}`, x, y,
+    v => v === 'all' ? Object.keys(KF_TRACKS).forEach(kfInsert) : kfInsert(v));
+}
+addEventListener('keydown', e => {
+  if (kfMenuEl) {
+    const m = kfMenuEl, bs = [...m.querySelectorAll('button')], i = bs.indexOf(document.activeElement), hot = bs.find(b => b.dataset.key === e.key.toLowerCase());
+    if (e.key === 'Escape') kfMenuClose();
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length].focus();
+    else if (e.key === 'Enter' || e.key === ' ') { if (i >= 0) bs[i].click(); }
+    else if (hot) hot.click();
+    else if (e.key === 'Tab') return;
+    e.preventDefault(); e.stopImmediatePropagation(); return;
+  }
+  if (e.target.closest('input, textarea, select')) return;
+  if ((e.key === 'a' || e.key === 'A') && (e.metaKey || e.ctrlKey) && KF.open) { e.preventDefault(); KF.multi = new Set(Object.keys(KF_TRACKS).flatMap(tr => KF[tr])); kfDraw(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'i' || e.key === 'I') {
+    e.preventDefault();
+    const f = frame.getBoundingClientRect(), [x, y] = kfMouse && kfMouse[0] >= f.left && kfMouse[0] <= f.right && kfMouse[1] >= f.top && kfMouse[1] <= f.bottom ? kfMouse : [f.left + f.width / 2 - 95, f.top + f.height / 2 - 80];
+    kfInsertMenu(x, y);
+  } else if ((e.key === 'Delete' || e.key === 'Backspace') && (KF.multi.size || KF.sel) && KF.open) {
+    e.preventDefault(); const gone = new Set(KF.multi); if (KF.sel) gone.add(KF.sel.k);
+    for (const tr of Object.keys(KF_TRACKS)) KF[tr] = KF[tr].filter(k => !gone.has(k));
+    KF.sel = null; KF.multi.clear(); kfDraw(); toast(gone.size > 1 ? `${gone.size} keyframes borrados` : 'Keyframe borrado'); if (!KF.playing) kfSeek(KF.t);
+  } else if (e.key === 'Escape' && KF.open && KF.multi.size) { KF.multi.clear(); KF.sel = null; kfDraw();
+  } else if (e.key === ' ' && KF.open && kfCount()) { e.preventDefault(); kfToggle(); }
+}, true);
+// ---- playing (every frame drawn in full: the screen at that moment)
+let kfRaf = 0, kfT0 = 0;
+function kfToggle() {
+  if (KF.playing) { KF.playing = false; cancelAnimationFrame(kfRaf); kfSeek(KF.t); kfDraw(); return; }
+  if (!kfAnimated()) return toast('Agregá al menos dos keyframes en una pista (I) para animar.');
+  if (KF.t >= KF.dur - 1e-3) KF.t = 0;
+  KF.playing = true; kfT0 = performance.now() - KF.t * 1000; kfDraw();
+  const step = now => {
+    if (!KF.playing) return;
+    KF.t = ((now - kfT0) / 1000) % KF.dur; kfTime();
+    kfApplyT(KF.t); draw();
+    kfRaf = requestAnimationFrame(step);
+  };
+  kfRaf = requestAnimationFrame(step);
+}
+$('#kf-pp').addEventListener('click', kfToggle);
+$('#kf-tab').addEventListener('click', () => kfOpen(true));
+$('#kf-fold').addEventListener('click', () => kfOpen(false));
+$('#kf-ins').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); kfInsertMenu(r.left, r.top - 230); });
+$('#kf-clear').addEventListener('click', () => { if (!kfCount()) return; if (KF.playing) kfToggle(); for (const tr of Object.keys(KF_TRACKS)) KF[tr] = []; KF.sel = null; KF.multi.clear(); kfMix = null; S.cell *= 2 ** -sub; sub = subTo = 0; kfDraw(); schedule(); toast('Keyframes borrados.'); });
+$('#kf-dur').addEventListener('change', e => { KF.dur = clamp(+e.target.value || 5, .5, 120); e.target.value = KF.dur; KF.t = Math.min(KF.t, KF.dur); kfDraw(); });
+$('#kf-fps').value = '30';
+// scrub on the ruler or an empty stretch; drag keys (with the others selected); a box selects
+let kfDrag = null;
+const kfTrackOf = k => Object.keys(KF_TRACKS).find(tr => KF[tr].includes(k));
+kfArea.addEventListener('pointerdown', e => {
+  const key = e.target.closest('.kf-key'), ease = e.target.closest('.kf-ease');
+  if (ease) {
+    const tr = ease.closest('.kf-row').dataset.track, k = KF[tr][+ease.dataset.i], r = ease.getBoundingClientRect();
+    kfMenu(`<h4>Curva</h4>${EASES.map(([v, l]) => `<button role="menuitemradio" aria-checked="${k.ease === v}" data-v="${v}">${easeIcon(v, 16)}${l}</button>`).join('')}`, r.left - 80, r.top - 220, v => { k.ease = v; kfDraw(); if (!KF.playing) kfSeek(KF.t); });
+    return;
+  }
+  if (KF.playing) kfToggle();
+  kfArea.setPointerCapture(e.pointerId);
+  if (key) {
+    const tr = key.closest('.kf-row').dataset.track, k = KF[tr][+key.dataset.i];
+    if (e.shiftKey) { if (KF.multi.has(k)) KF.multi.delete(k); else KF.multi.add(k); }
+    else if (!KF.multi.has(k)) KF.multi = new Set([k]);
+    KF.sel = { tr, k };
+    const group = [...KF.multi].map(m => ({ k: m, tr: kfTrackOf(m), t0: m.t })).filter(g => g.tr);
+    kfDrag = { k, tr, x: e.clientX, t: k.t, moved: false, group }; kfDraw(); return;
+  }
+  if (e.target.closest('#kf-ruler')) { if (!e.shiftKey) { KF.multi.clear(); KF.sel = null; } kfDrag = { scrub: true }; kfSeek(kfSnap(kfAt(e), e.shiftKey)); kfDraw(); return; }
+  const r = kfArea.getBoundingClientRect(), el = document.createElement('div'); el.className = 'kf-box'; kfArea.appendChild(el);
+  kfDrag = { box: true, x0: e.clientX - r.left, y0: e.clientY - r.top, el, base: e.shiftKey ? new Set(KF.multi) : new Set(), moved: false };
+});
+kfArea.addEventListener('pointermove', e => {
+  if (!kfDrag) return;
+  if (kfDrag.scrub) return kfSeek(kfSnap(kfAt(e), e.shiftKey));
+  const r = kfArea.getBoundingClientRect();
+  if (kfDrag.box) {
+    const d = kfDrag, x = e.clientX - r.left, y = e.clientY - r.top;
+    if (Math.abs(x - d.x0) + Math.abs(y - d.y0) > 3) d.moved = true;
+    if (!d.moved) return;
+    const x0 = Math.min(d.x0, x), x1 = Math.max(d.x0, x), y0 = Math.min(d.y0, y), y1 = Math.max(d.y0, y);
+    Object.assign(d.el.style, { left: x0 + 'px', top: y0 + 'px', width: x1 - x0 + 'px', height: y1 - y0 + 'px' });
+    const inside = new Set(d.base);
+    for (const b of kfArea.querySelectorAll('.kf-key')) {
+      const q = b.getBoundingClientRect(), cx = q.left + q.width / 2 - r.left, cy = q.top + q.height / 2 - r.top;
+      if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) inside.add(KF[b.closest('.kf-row').dataset.track][+b.dataset.i]);
+    }
+    KF.multi = inside; KF.sel = null; kfDraw(); kfArea.appendChild(d.el); return;
+  }
+  const d = kfDrag, lead = d.group.find(g => g.k === d.k) || { t0: d.t };
+  if (Math.abs(e.clientX - d.x) > 2) d.moved = true;
+  if (!d.moved) return;
+  let nt = kfSnap(clamp(lead.t0 + (e.clientX - d.x) / r.width * KF.dur, 0, KF.dur), e.shiftKey, d.k), dt = nt - lead.t0;
+  const lo = Math.min(...d.group.map(g => g.t0)), hi = Math.max(...d.group.map(g => g.t0)); dt = clamp(dt, -lo, KF.dur - hi);
+  const moving = new Set(d.group.map(g => g.k));
+  if (d.group.some(g => KF[g.tr].some(o => !moving.has(o) && Math.abs(o.t - (g.t0 + dt)) < 1e-3))) return;
+  for (const g of d.group) g.k.t = g.t0 + dt;
+  for (const tr of new Set(d.group.map(g => g.tr))) KF[tr].sort((a, b) => a.t - b.t);
+  kfDraw();
+});
+kfArea.addEventListener('pointerup', e => {
+  const d = kfDrag; kfDrag = null; if (!d) return;
+  if (d.scrub) return;
+  if (d.box) { d.el.remove(); if (!d.moved) { if (!e.shiftKey) { KF.multi.clear(); KF.sel = null; } kfSeek(kfSnap(kfAt(e), e.shiftKey)); kfDraw(); } return; }
+  kfSeek(d.moved ? KF.t : d.k.t);
+});
+// ---- the video: every frame of the timeline drawn in full, on its background, as an MP4 (WebCodecs, as Pixel's)
+let filming = false;
+$('#kf-video').addEventListener('click', async () => {
+  if (!kfAnimated()) return toast('Agregá al menos dos keyframes en una pista (I) para exportar.');
+  if (!('VideoEncoder' in window) || !window.Mp4Muxer) return toast('Este navegador no puede exportar video: probá con Chrome, Edge o Safari.');
+  if (KF.playing) kfToggle();
+  const btn = $('#kf-video'), label = btn.textContent, fps = +$('#kf-fps').value, N = Math.max(1, Math.round(KF.dur * fps)), L = $('#kf-res').value === 'hd' ? 1920 : 2560;
+  makePlan();
+  const even = v => Math.max(2, Math.round(v / 2) * 2), W = even(plan.W >= plan.H ? L : L * plan.W / plan.H), H = even(plan.W >= plan.H ? L * plan.H / plan.W : L), k = W / plan.W;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  filming = true; btn.disabled = true;
+  try {
+    let config = null, kind = '';
+    const want = Math.round(W * H * fps * .5);
+    search: for (const br of [Math.min(200e6, want), Math.min(120e6, want), Math.min(80e6, want)])
+      for (const [codec, k2] of [['avc1.640034', 'avc'], ['avc1.640033', 'avc'], ['avc1.4d0033', 'avc'], ['avc1.42003e', 'avc'], ['vp09.00.51.08', 'vp9'], ['vp09.00.10.08', 'vp9']]) {
+        const cfg = { codec, width: W, height: H, bitrate: br, bitrateMode: 'variable', latencyMode: 'quality', framerate: fps };
+        if ((await VideoEncoder.isConfigSupported(cfg)).supported) { config = cfg; kind = k2; break search; }
+      }
+    if (!config) throw new Error('codec');
+    const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: kind, width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
+    let failed = null;
+    // (tagged sRGB, as Pixel's: players show #FAFAFA and #111111 as the page does)
+    const tag = meta => meta?.decoderConfig ? { ...meta, decoderConfig: { ...meta.decoderConfig, colorSpace: { matrix: 'bt709', fullRange: false, ...meta.decoderConfig.colorSpace, primaries: 'bt709', transfer: 'iec61966-2-1' } } } : meta;
+    const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, tag(meta)), error: e => failed = e });
+    enc.configure(config);
+    for (let i = 0; i < N; i++) {
+      if (failed) throw failed;
+      kfApplyT(i / fps); paintFrame(x, k, false);
+      const f = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+      enc.encode(f, { keyFrame: i % fps === 0 }); f.close();
+      btn.textContent = `Renderizando ${i + 1} / ${N}`;
+      while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 5));
+      await new Promise(r => setTimeout(r, 0));
+    }
+    await enc.flush(); enc.close();
+    if (failed) throw failed;
+    muxer.finalize();
+    download(`halftone-${imageName}-${KF.dur}s-${fps}fps.mp4`, new Blob([muxer.target.buffer], { type: 'video/mp4' }));
+  } catch (err) { console.error(err); toast('No se pudo exportar el video.'); }
+  finally { filming = false; btn.disabled = false; btn.textContent = label; kfSeek(KF.t); }
+});
+kfDraw();
+window.kfAuto = kfAutoKey;
+
 // ---------- download ----------
 function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
 // as Pixel: PNG the screen alone (transparent round it), JPG on its background, SVG vector without background
@@ -461,9 +845,9 @@ let toastT = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
 window.PERCEPTA_SLIDERS = SLIDERS;
 // (once the fonts are in, the text again in them)
-document.fonts && document.fonts.ready.then(() => { fields.clear(); schedule(); });
+document.fonts && document.fonts.ready.then(() => { fields.clear(); srcKey = ''; schedule(); });
 // the picture it starts with
-{ const el = new Image(); el.onload = () => { image = { el, w: el.naturalWidth, h: el.naturalHeight, id: 'default' }; fields.clear(); sync(); }; el.src = 'default.png'; }
+{ const el = new Image(); el.onload = () => { image = { el, w: el.naturalWidth, h: el.naturalHeight, id: 'default' }; fields.clear(); srcKey = ''; sync(); }; el.src = 'default.png'; }
 sync();
 </script>
 </body>

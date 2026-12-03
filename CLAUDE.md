@@ -75,7 +75,15 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   va ningún punto, ni el mínimo), Contraste, Brillo, Suavizado (el promedio de cada celda), Grano (cada punto un poco
   más grande o más chico), Desorden (un poco fuera de lugar), Semilla, Ancho del diseño, Invertir. **Exportar como en
   Pixel**: ×1 / ×2 / ×4, **PNG** (sin fondo), **JPG** (con fondo), **SVG** (vectorial, sin fondo); como toda descarga del
-  repo, recortada a su contenido (`toolbar.js`). No es la "Separaciones" descartada (esa usaba las tintas de la marca):
+  repo, recortada a su contenido (`toolbar.js`).
+  **Timeline** (la de Pixel, para videos): pistas **Celda** (entre dos keys los puntos se subdividen o se juntan como
+  con la rueda: tantas mitades enteras como la razón más cercana a una potencia de 2, y el resto de la razón lo hace la
+  celda misma, así llega a la key siguiente sin nada a medias), **Ángulo** (y los cuatro de CMYK), **Puntos** (mínimo y
+  máximo), **Tono** (Contraste, Brillo, Suavizado), **Textura** (Grano, Desorden) y **Color** (Un color / CMYK, claro /
+  oscuro, Invertir: un aspecto se funde en el otro; entre claro y oscuro, los mismos puntos con la otra tinta). Curvas
+  por tramo, I inserta, con el cabezal sobre una key cambiar un valor la reescribe, arrastrar / caja / Shift / Supr como
+  en Pixel. Exporta **MP4** 2K / Full HD (`kfApplyT`, `paintFrame`). El campo suavizado se guarda por desenfoque, en
+  octavos de octava (`readField`; antes, uno nuevo por cuadro: medio segundo cada uno). No es la "Separaciones" descartada (esa usaba las tintas de la marca):
   este CMYK lo pidieron así.
 - `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Transiciones · Halftone; sumar una herramienta: `EXPLORATIONS`;
   sin Home), paletas, toggle claro / oscuro, panel DialKit, presets compartidos entre mitades, etc. `photo-preset/`
