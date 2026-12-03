@@ -386,7 +386,7 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
 
       <section id="prism-sec">
         <h2>Partícula</h2>
-        <div class="seg" data-key="pType" aria-label="Partícula" title="Cómo se ve cada píxel de cerca. Plano: siempre un punto de color. Option A–D: de cerca, varios círculos; al alejarte se juntan en una sola partícula (las animaciones de Figma)"><button data-v="dot">Plano</button><button data-v="oa">Option A</button><button data-v="ob">Option B</button><button data-v="oc">Option C</button><button data-v="od">Option D</button></div>
+        <div class="seg" data-key="pType" aria-label="Partícula" title="Cómo se ve cada píxel de cerca. Plano: siempre un punto de color. Option A–D: de cerca, varios círculos; al alejarte se juntan en una sola partícula (las animaciones de Figma). Option E: la partícula subdividida, como en Halftone: cada cuatro puntos se juntan en uno"><button data-v="dot">Plano</button><button data-v="oa">Option A</button><button data-v="ob">Option B</button><button data-v="oc">Option C</button><button data-v="od">Option D</button><button data-v="oe">Option E</button></div>
         <div id="prism-rows">
           <div class="row" id="sl-pMode-row" style="grid-template-columns:56px 1fr" title="Cuándo cambia cada una: según su propio tamaño (las más grandes primero), todas a la vez según el zoom, o todas a la vez pero cada una un poco antes o después">
             <span>Cambio</span>
@@ -1302,7 +1302,7 @@ const sizeOf = p => S.size * lens() * dofK(p);
 // The change follows the zoom, continuously: at Prisma desde (in screen pixels: twice as many device pixels on a 2×
 // screen) the prism's nucleus fills it with the particle's colour, so it is still the flat dot; zooming in to Prisma
 // completo the nucleus draws back to its place and the rest of the prism comes in round it. Zooming out, the other way.
-const PTYPES = ['oa', 'ob', 'oc', 'od']; // (Orbs 'e', Caracteres 'g', Imágenes 'i': discarded, their code stays)
+const PTYPES = ['oa', 'ob', 'oc', 'od', 'oe']; // (Orbs 'e', Caracteres 'g', Imágenes 'i': discarded, their code stays)
 const prismOn = () => PTYPES.includes(S.pType);
 PrismSprite.loadPhotos('../particles/'); // (Imágenes: the photos)
 PrismSprite.onFont = () => schedule(); // (Caracteres: once its font is in)

@@ -737,6 +737,42 @@ void main() {
   for (const [x, y] of [[-58.5, 0], [58.5, 0], [0, -58], [0, 59]]) GRID.push([x, y, 47.5, 0]);
   for (const [x, y] of [[0, -117], [0, 118], [-117.5, 0], [117.5, 0], [-58.5, -58.5], [58.5, -58.5], [-58.5, 58.5], [58.5, 58.5]]) GRID.push([x, y, 35.5, 1]);
   for (const [x, y] of [[-58.5, -117.5], [58.5, -117.5], [-117.5, -58.5], [-117.5, 58.5], [-58.5, 117.5], [58.5, 117.5], [117.5, -58.5], [117.5, 58.5]]) GRID.push([x, y, 23, 2]);
+  // Option C's cluster (Figma 6247:10916): [x, y, diameter] from the middle
+  const CLUSTER_C = [[-62, 0, 54], [62, 0, 54], [0, -62, 54], [0, 62, 54], [-108, 0, 38], [108, 0, 38], [0, -108, 38], [0, 108, 38],
+    [-58.5, -58.5, 35], [58.5, -58.5, 35], [-58.5, 58.5, 35], [58.5, 58.5, 35],
+    [-58.5, -95.5, 23], [58.5, -95.5, 23], [-95.5, -58.5, 23], [-95.5, 58.5, 23], [-58.5, 95.5, 23], [58.5, 95.5, 23], [96.5, -58.5, 23], [96.5, 58.5, 23]];
+  // Option E: a quadtree over the disc of radius r (its square, 2r across). Level n: 2^n × 2^n cells; each cell's dot
+  // has the area of the part of the disc inside it (so level 0 is the disc itself), a little smaller the finer the grid
+  // (they would touch). Part way (sub between n and n + 1), each dot of level n splits into its four quarters, which
+  // leave its place for their own, sizes on a straight line: the same as Halftone's wheel.
+  const SUB_LEVELS = 4, subCache = new Map();
+  function subLevel(r, n) {
+    const key = r + '|' + n; let L = subCache.get(key); if (L) return L;
+    const m = 2 ** n, C = 2 * r / m, q = 12, out = new Float64Array(m * m * 3);
+    for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
+      const x0 = -r + i * C, y0 = -r + j * C; let inside = 0;
+      for (let a = 0; a < q; a++) for (let b = 0; b < q; b++) { const x = x0 + (a + .5) * C / q, y = y0 + (b + .5) * C / q; if (x * x + y * y <= r * r) inside++; }
+      const o = (i * m + j) * 3; out[o] = x0 + C / 2; out[o + 1] = y0 + C / 2; out[o + 2] = 2 * Math.sqrt(inside / (q * q) * C * C / Math.PI);
+    }
+    subCache.set(key, out); return out;
+  }
+  function subdivided(r, sub) {
+    sub = Math.max(0, Math.min(SUB_LEVELS, sub));
+    const n = Math.min(SUB_LEVELS - 1, Math.floor(sub)), fr = sub - n, P = subLevel(r, n), Q = subLevel(r, n + 1), m = 2 ** n, dots = [];
+    // (the gap between neighbours: none at the disc, 12 % of the dot at the finest grid)
+    const gap = 1 - .12 * Math.min(1, sub / 2);
+    for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
+      const o = (i * m + j) * 3;
+      if (fr === 0) { if (P[o + 2] * gap >= .5) dots.push([P[o], P[o + 1], P[o + 2] * gap]); continue; } // (whole: the level's own dot)
+      for (const a of [0, 1]) for (const b of [0, 1]) {
+        const c = ((2 * i + a) * 2 * m + 2 * j + b) * 3;
+        const d = P[o + 2] + (Q[c + 2] - P[o + 2]) * fr;
+        if (d * gap < .5) continue;
+        dots.push([P[o] + (Q[c] - P[o]) * fr, P[o + 1] + (Q[c + 1] - P[o + 1]) * fr, d * gap]);
+      }
+    }
+    return dots;
+  }
   const ORBIT = [[-88, 0, 64], [0, -88, 64], [88, 0, 64], [0, 88, 64], [-60, -60, 40], [-60, 60, 40], [60, -60, 40], [60, 60, 40]];
   // each option: the radius of its one disc at the end (the particle's own), and where everything is at time u (0–1,
   // the stretch of the Figma timeline where it changes): [[x, y, diameter], …] glossy, then the middle one's diameter,
@@ -750,8 +786,13 @@ void main() {
     // B: each goes to the middle as it shrinks (to 0.14), the ones nearest first (the next ring 10 % later, the outermost
     // 20 %); the middle grows from 68 to 272; the flat colour over the last 62.5 %
     ob: { end: 136, gloss: true, at: u => ({ dots: GRID.map(([x, y, d, ring]) => { const e = win(u, ring * .1, 1); return [x * (1 - e), y * (1 - e), d * (1 - .86 * e)]; }), mid: 68 + 204 * u, flat: win(u, .375, 1) }) },
-    // C: flat, one shape (a union): the middle grows from 74 to 290 and takes the others in
-    oc: { end: 145, gloss: false, at: u => ({ dots: GRID.map(([x, y, d]) => [x, y, d]), mid: 74 + 216 * u, flat: 0 }) },
+    // C (Figma 6247:10916, redone): a tight cluster of 20 round the middle, every one going straight into it at once,
+    // keeping its size, while the middle grows from 74 to 254 (in Figma all of it over the first half of the timeline)
+    oc: { end: 127, gloss: false, at: u => ({ dots: CLUSTER_C.map(([x, y, d]) => [x * (1 - u), y * (1 - u), d]), mid: 74 + 180 * u, flat: 0 }) },
+    // E: the particle subdivided, as in Halftone: up close a grid of small dots (four halvings of the disc's square: up
+    // to 16 × 16), each as large as the part of the disc its cell holds (by area); going away, every four gather into
+    // one, level by level, until one dot is the whole disc. No middle one.
+    oe: { end: 136, gloss: false, at: u => ({ dots: subdivided(136, SUB_LEVELS * (1 - u)), mid: 0, flat: 0 }) },
     // D: eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat colour
     // from 25 % to 75 %
     od: { end: 118, gloss: true, at: u => ({ dots: ORBIT.map(([x, y, d]) => [x * (1 - u), y * (1 - u), d]), mid: 96 + 140 * u, flat: win(u, .25, .75) }) },

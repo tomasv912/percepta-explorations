@@ -143,7 +143,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option A**, **B**, **C**, **D** (por defecto A). Cada píxel es un punto de color hasta **Morph desde**.
+  **Option A**, **B**, **C**, **D**, **E** (por defecto A). Cada píxel es un punto de color hasta **Morph desde**.
 - **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×17 por defecto:
   menos, son puntos) y **Morph hasta** (×285: enteras); entre los dos se reparte **toda** la animación de la partícula,
   pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
@@ -157,8 +157,12 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   `g` es su tiempo (0 los círculos … 1 el disco). **A**: grilla de 20 esferas con brillo + una central; las de afuera se
   achican en su lugar (al 15 %), la central crece de 72 a 272 y el color plano entra por opacidad. **B**: la misma grilla;
   cada una viaja al centro achicándose, escalonadas (las de adentro primero), la central crece. **C**: la misma grilla,
-  plana (una unión): solo crece la central y se traga a las demás. **D**: 8 esferas (4 de 64 y 4 de 40) entran al centro,
-  la central crece de 96 a 236. **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
+  plana: **rehecha** con la animación nueva (Figma 6247:10916): un racimo apretado de 20 (4 de 54, 4 de 38, 4 de 35, 8 de
+  23) que van todas a la vez derecho al centro sin cambiar de tamaño, mientras la central crece de 74 a 254 (`CLUSTER_C`). **D**: 8 esferas (4 de 64 y 4 de 40) entran al centro,
+  la central crece de 96 a 236. **E** (no viene de Figma): la partícula **subdividida, como en Halftone**: de cerca, una
+  grilla de puntos chicos (cuatro mitades del cuadrado del disco: hasta 16 × 16), cada uno con el área del pedazo de
+  disco que cae en su celda; al alejarte, cada cuatro se juntan en uno, nivel por nivel, hasta que un solo punto es el
+  disco entero (`subdivided`, `SUB_LEVELS`); sin central. **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
   sombras ni relieve (el shading de la marca, Figma 6263:850, `GLOSS` / `glossBall`, sigue en el código sin usarse). Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px
   del diseño; la central nunca), **mixto**: cada una con su cantidad, de casi nada a todo Cuánto (más con poco; el sello
