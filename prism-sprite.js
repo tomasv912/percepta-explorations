@@ -803,12 +803,38 @@ void main() {
   // w is the same for every dot, in the design's pixels: the edge is as sharp for a small dot as for the core.
   const sstep = t => (t = Math.min(1, Math.max(0, t))) * t * (3 - 2 * t);
   const META_GO = .78, META_T = .22; // (when the outermost leaves; how long a dot takes to go in)
+  // C's own grid: the same cell as A's finest level, but centred on the middle (a dot on it), so it is the same under
+  // every quarter turn and mirror. Each dot as large as the part of the disc its cell holds; its own size a little
+  // larger or smaller by a hash of its place up to symmetry (|i|, |j| in either order), so the jitter is symmetric too.
+  // The middle dot is the seed: the four next to it are left out, so it has room to be larger than any other (at least
+  // 1.25 times the largest, even where that means touching the next ones).
+  function metaBase(r) {
+    const key = [r, optSub.levels, optSub.rot, optSub.gap, optSub.size].join('|');
+    if (metaBase.key === key) return metaBase;
+    const cell = 2 * r / 2 ** Math.max(1, optSub.levels), n = Math.ceil(r / cell), f = (1 - optSub.gap) * optSub.size, q = 12;
+    const th = optSub.rot * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), base = [];
+    let big = 0, diag = 0;
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+      if (Math.abs(i) + Math.abs(j) <= 1) continue; // (the middle and the four next to it)
+      let inside = 0;
+      for (let a = 0; a < q; a++) for (let b = 0; b < q; b++) { const x = (i - .5 + (a + .5) / q) * cell, y = (j - .5 + (b + .5) / q) * cell; if (x * x + y * y <= r * r) inside++; }
+      const A = Math.abs(i), B = Math.abs(j), d = 2 * Math.sqrt(inside / (q * q) * cell * cell / Math.PI) * f * (.88 + .24 * hashU(Math.min(A, B), Math.max(A, B) + 17));
+      if (d < .5) continue;
+      const x = i * cell * cs - j * cell * sn, y = i * cell * sn + j * cell * cs;
+      base.push([x, y, d, Math.hypot(x, y)]); big = Math.max(big, d / 2); if (A === 1 && B === 1) diag = d / 2;
+    }
+    metaBase.base = base; metaBase.cell = cell; metaBase.key = key;
+    metaBase.seed = Math.max(Math.SQRT2 * cell - diag - optSub.gap * cell, 1.25 * big);
+    metaBase.top = Math.max(1e-9, ...base.map(t => t[3])); metaBase.area = base.reduce((t, b) => t + b[2] * b[2] / 4, 0);
+    return metaBase;
+  }
   function metaballs(r, u) {
-    const { base, cell } = gridBase(r), w = .35 * cell, seed = .22 * cell, balls = [];
-    if (metaballs.key !== gridBase.key) { metaballs.key = gridBase.key; metaballs.top = Math.max(1e-9, ...base.map(q => q[3])); metaballs.area = base.reduce((t, q) => t + q[2] * q[2], 0); }
-    const top = metaballs.top; let took = 0;
-    const go = base.map(([, , d, rho]) => { const t = (u - META_GO * rho / top) / META_T, tau = Math.min(1, Math.max(0, t)); took += d * d * sstep(tau); return tau; });
-    const rc = Math.sqrt(seed * seed + (r * r - seed * seed) * Math.min(1, took / metaballs.area));
+    const { base, cell, seed, top, area } = metaBase(r), w = .35 * cell, balls = [];
+    let took = 0;
+    const go = base.map(([, , d, rho]) => { const t = (u - META_GO * rho / top) / META_T, tau = Math.min(1, Math.max(0, t)); took += d * d / 4 * sstep(tau); return tau; });
+    // (the core's area: the seed's and what it has taken, scaled so that all of them make the whole disc; never smaller
+    // than the seed)
+    const rc = Math.sqrt(seed * seed + Math.max(0, r * r - seed * seed) * Math.min(1, took / area));
     base.forEach(([x, y, d, rho], i) => {
       const tau = go[i];
       if (tau <= 0) { balls.push([x, y, d, 0, i]); return; } // (waiting where it is)
@@ -819,7 +845,7 @@ void main() {
       if (p >= 1) return;
       balls.push([x * k, y * k, d * (1 - p), sstep(tau / .3) * (1 - p), i]);
     });
-    return { meta: true, core: rc, w, balls, dots: [], mid: 0, flat: 0 };
+    return { meta: true, core: Math.min(r, rc), w, balls, dots: [], mid: 0, flat: 0 };
   }
   function subdivided(r, sub) {
     const top = Math.max(1, optSub.levels); sub = Math.max(0, Math.min(top, sub));

@@ -184,7 +184,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   **G** (la que se ofrece como **Option C**, `metaballs`): una **metaball** con la misma grilla (mismos parámetros). Un punto
   chico en el medio crece **sumando** a los demás, los de adentro primero y los de afuera al final: cada uno sale de su
   lugar en su turno y entra cada vez más rápido, como una gota a otra más grande; el núcleo crece por el área que se
-  tragó (al final, el disco entero). Es un campo de verdad: cada punto suma ½·e^(−(distancia − radio)/w) y se dibuja
+  tragó (al final, el disco entero). **Simétrica**: su grilla va centrada en el medio (`metaBase`, la misma en cada cuarto de vuelta y espejo; el
+  ±12 % de tamaño, por lugar a menos de la simetría) y el punto del medio es la semilla, **siempre el más grande** (sin
+  los cuatro de al lado; al menos 1,25 veces el mayor). Es un campo de verdad: cada punto suma ½·e^(−(distancia − radio)/w) y se dibuja
   donde la suma pasa de ½ (`fieldSprite` sumados con 'lighter' y cortados por un filtro `url(#pmeta…)`, `metaCut`, de
   pendiente 2w: el borde mide ~1 px en todo tamaño, `drawMeta`); así crecen cuellos entre el núcleo y los que llegan, y
   entre los que viajan juntos. Los que esperan son solo su círculo (sin campo): quedan separados y nítidos. **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
