@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halftone</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+@font-face { font-family: "ABC Areal Mono"; src: url("../fonts/ABCArealMono-Regular.ttf") format("truetype"); font-display: swap; }
+:root {
+  --page: #f4f2ee;
+  --stage: #e9e6e0;
+  --surface: #fbfaf8;
+  --fill: #efece7;
+  --line: #dcd7cf;
+  --text: #1a1714;
+  --text-2: #5e5850;
+  --text-3: #8f887e;
+  --accent: #1a1714;
+  --accent-text: #fbfaf8;
+  --font: Inter, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #161513; --stage: #11100f; --surface: #1d1c1a; --fill: #282624; --line: #34312d;
+    --text: #eeeae4; --text-2: #b0a99f; --text-3: #7d776e; --accent: #eeeae4; --accent-text: #161513;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #161513; --stage: #11100f; --surface: #1d1c1a; --fill: #282624; --line: #34312d;
+  --text: #eeeae4; --text-2: #b0a99f; --text-3: #7d776e; --accent: #eeeae4; --accent-text: #161513;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--page); color: var(--text); font: 13px/1.4 var(--font); -webkit-font-smoothing: antialiased; }
+
+.app { display: grid; flex: 1; min-height: 0; grid-template-columns: 1fr 280px; }
+main { position: relative; display: grid; place-items: center; overflow: hidden; background: var(--stage); min-width: 0; min-height: 0; padding-bottom: 32px; }
+.frame { position: relative; box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 0 0 1px var(--line); touch-action: none; cursor: none; }
+.frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .15s ease-out; }
+.frame.busy #cv { opacity: .6; }
+.frame #ov { pointer-events: none; opacity: 0; transition: opacity .2s ease-out; }
+.frame.show-mask #ov { opacity: 1; }
+.cursor { position: absolute; left: 0; top: 0; pointer-events: none; border-radius: 50%; border: 1px solid #fff; mix-blend-mode: difference; transform: translate(-50%, -50%); }
+.cursor.erase { border-style: dashed; }
+.drop { position: absolute; inset: 12px; display: grid; place-items: center; border-radius: 12px; border: 1.5px dashed var(--text-2); background: color-mix(in srgb, var(--stage) 85%, transparent); color: var(--text); font-weight: 500; pointer-events: none; z-index: 2; }
+.hud { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; white-space: nowrap;
+  background: var(--surface); color: var(--text-2); border-radius: 8px; padding: 6px 12px; font-size: 12px; box-shadow: 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
+.hud kbd { font: 500 11px var(--mono); color: var(--text); }
+.hud .dim { color: var(--text-3); }
+
+aside { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-left: 1px solid var(--line); }
+.controls { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 24px; }
+section { display: flex; flex-direction: column; gap: 10px; }
+h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.hint { margin: 0; color: var(--text-3); font-size: 12px; }
+
+.seg { display: flex; background: var(--fill); border-radius: 8px; padding: 2px; gap: 2px; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--text-2); font: 500 12px var(--font); height: 26px; border-radius: 6px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px var(--line); }
+.seg button:focus-visible, .btn:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
+.slider label { color: var(--text-2); font-size: 12px; }
+.slider output { font: 12px var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
+.slider input { grid-column: 1 / -1; }
+.slider.emph label { color: var(--text); font-weight: 500; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; background: transparent; margin: 0; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(var(--text), var(--text)) 0 / var(--p, 50%) 100% no-repeat, var(--line); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--text); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--text); }
+input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--text); }
+
+.row { display: grid; grid-template-columns: 56px 1fr auto; gap: 8px; align-items: center; }
+.row > span { color: var(--text-2); font-size: 12px; }
+.btns { display: flex; gap: 6px; }
+.btns .btn { flex: 1; }
+.text { font: 12px var(--mono); height: 28px; min-width: 0; border-radius: 8px; border: 0; background: var(--fill); color: var(--text); padding: 0 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; border: 0; background: var(--fill);
+  color: var(--text); font: 500 12px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+.btn:hover { background: var(--line); }
+.btn.icon { width: 28px; padding: 0; }
+.btn.primary { background: var(--accent); color: var(--accent-text); box-shadow: none; }
+.btn.primary:hover { opacity: .9; }
+.btn.big { height: 40px; width: 100%; border-radius: 12px; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.swatch { position: relative; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 4px; border-radius: 8px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); font: 12px var(--mono); min-width: 0; }
+.swatch i { width: 20px; height: 20px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); flex: none; }
+.swatch input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.check { display: flex; gap: 8px; align-items: center; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.check input { accent-color: var(--text); margin: 0; }
+
+footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--text); padding: 6px 12px; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); font-size: 12px; z-index: 5; }
+[hidden] { display: none !important; }
+
+@media (max-width: 767px) {
+  html, body { height: auto; min-height: 100%; }
+  .app { flex: none; grid-template-columns: 1fr; grid-template-rows: minmax(300px, 55vh) auto; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+  .controls { overflow: visible; }
+  .hud .dim { display: none; }
+}
+.frame { cursor: default; }
+.view { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
+</style>
+</head>
+<body>
+<script src="../toolbar.js"></script>
+<div class="app">
+  <main id="stage">
+    <div class="view" id="view">
+      <div class="frame" id="frame"><canvas id="cv" role="img" aria-label="La imagen en trama de semitono"></canvas></div>
+      <div class="drop" id="drop" hidden>Soltá la imagen (SVG, PNG o JPG)</div>
+      <div class="hud" id="stats"></div>
+    </div>
+  </main>
+
+  <aside>
+    <div class="controls">
+      <section>
+        <h2>Fuente</h2>
+        <div class="seg" data-key="src" aria-label="Fuente"><button data-v="text">Texto</button><button data-v="image">Imagen</button></div>
+        <button class="btn" id="upload" title="SVG, PNG o JPG (también podés arrastrarlo o pegarlo)">Subir SVG o imagen</button>
+        <input type="file" id="file" accept="image/svg+xml,image/png,image/jpeg,image/webp,.svg" hidden>
+        <div class="row" id="text-row" style="grid-template-columns:56px 1fr"><span>Texto</span><input class="text" id="text" aria-label="Texto" title="Cada / es un salto de línea"></div>
+        <div class="row" id="font-row" style="grid-template-columns:56px 1fr"><span>Letra</span><label class="swatch"><select id="font" aria-label="Letra" style="border:0;background:none;font:inherit;color:inherit;width:100%"><option value="serif">Serif</option><option value="sans">Sans (Inter)</option><option value="mono">Mono (Areal)</option></select></label></div>
+        <p class="hint" id="src-hint">Escribí el texto; cada / es un salto de línea.</p>
+      </section>
+      <section>
+        <h2>Modo</h2>
+        <div class="seg" data-key="mode" aria-label="Modo"><button data-v="mono">Un color</button><button data-v="cmyk">CMYK</button></div>
+        <p class="hint" id="mode-hint"></p>
+        <label class="check" title="La trama va donde la fuente es clara, en vez de donde es oscura"><input type="checkbox" data-check="invert"> Invertir</label>
+      </section>
+      <section>
+        <h2>Trama</h2>
+        <div id="sl-cell"></div>
+        <div id="sl-angle"></div>
+        <div class="seg" data-key="shape" aria-label="Forma del punto"><button data-v="circle">Círculo</button><button data-v="square">Cuadrado</button><button data-v="diamond">Rombo</button><button data-v="line">Línea</button></div>
+        <div id="sl-dotMin"></div>
+        <div id="sl-dotMax"></div>
+        <div id="sl-contrast"></div>
+        <div id="sl-bright"></div>
+        <div id="sl-smooth"></div>
+        <div id="sl-grain"></div>
+        <div id="sl-jitter"></div>
+        <div id="sl-seed"></div>
+      </section>
+      <section id="cmyk-sec">
+        <h2>CMYK</h2>
+        <div id="sl-aC"></div>
+        <div id="sl-aM"></div>
+        <div id="sl-aY"></div>
+        <div id="sl-aK"></div>
+        <div id="sl-gcr"></div>
+      </section>
+    </div>
+    <footer>
+      <div id="sl-width"></div>
+      <div class="row" style="grid-template-columns:56px 1fr"><span>Escala</span><label class="swatch"><select id="scale" aria-label="Escala" style="border:0;background:none;font:inherit;color:inherit;width:100%"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label></div>
+      <div class="row" style="grid-template-columns:56px 1fr"><span>Formato</span><label class="swatch"><select id="fmt" aria-label="Formato" style="border:0;background:none;font:inherit;color:inherit;width:100%"><option value="png">PNG</option><option value="jpg">JPG</option><option value="svg">SVG (vector)</option></select></label></div>
+      <label class="check" id="transp-row" title="PNG o SVG: sin el fondo, solo la trama"><input type="checkbox" data-check="transparent"> Sin fondo</label>
+      <button class="btn big primary" id="download">Descargar</button>
+    </footer>
+  </aside>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+// Halftone: a picture (an SVG, a PNG / JPG, or text typed here) turned into a halftone screen, drawn as vector dots: one
+// colour (#FAFAFA on #111111 or the other way round) or the four process colours (CMYK, each screen at its own angle),
+// to download as PNG, JPG or SVG.
+const $ = s => document.querySelector(s);
+const WHITE = '#FAFAFA', BLACK = '#111111';
+// the process inks (on the light background, multiplied over each other as on paper)
+const INKS = { C: '#00A3E0', M: '#E5007E', Y: '#FFE500', K: '#111111' };
+const DEFAULTS = { src: 'text', text: 'Percepta is on a mission / to help enterprises in / critical industries / actualize AI transformation.', font: 'serif',
+  mode: 'mono', dark: true, invert: false, cell: 7, angle: 45, shape: 'circle', dotMin: .06, dotMax: .95, contrast: 1.15, bright: 0, smooth: .5,
+  grain: .22, jitter: .08, seed: 1, aC: 15, aM: 75, aY: 0, aK: 45, gcr: .7, width: 2000, scale: 2, fmt: 'png', transparent: false };
+const S = structuredClone(DEFAULTS);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+// a stable random number per screen cell (so a change of one setting doesn't reshuffle the grain)
+const hash = (i, j, k) => { let h = Math.imul(i * 374761393 + j * 668265263 + k * 1442695041 + S.seed * 974634, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+
+// ---------- the source, as a picture of the design's width ----------
+let image = null, imageName = 'halftone';
+const FONTS = { serif: 'Georgia, "Times New Roman", "DejaVu Serif", serif', sans: 'Inter, system-ui, sans-serif', mono: '"ABC Areal Mono", "JetBrains Mono", monospace' };
+// the source drawn black on transparent (text) or as it is (a picture), W wide; and its height
+function sourceCanvas(W) {
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  if (S.src === 'image' && image) {
+    const H = Math.max(1, Math.round(W * image.h / image.w)); c.width = W; c.height = H;
+    x.imageSmoothingQuality = 'high'; x.drawImage(image.el, 0, 0, W, H); return c;
+  }
+  // text: the longest line as wide as 92 % of it, the lines 1.12 apart, a margin round them
+  const lines = (S.text || ' ').split('/').map(l => l.trim()), probe = 100;
+  x.font = `400 ${probe}px ${FONTS[S.font]}`;
+  const wide = Math.max(1, ...lines.map(l => x.measureText(l).width)), F = W * .92 / wide * probe, lh = F * 1.12, pad = F * .45;
+  c.width = W; c.height = Math.max(1, Math.round(lines.length * lh + pad * 2));
+  x.font = `400 ${F}px ${FONTS[S.font]}`; x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  lines.forEach((l, i) => x.fillText(l, W / 2, pad + lh * (i + .5)));
+  return c;
+}
+// what the screens read: per pixel, how dark (one colour) or how much of each ink (CMYK), from the source softened
+// by Suavizado (a share of the cell: the dot takes the average of its own patch)
+let field = null, fieldKey = '';
+function readField() {
+  const key = [S.src, S.text, S.font, image && image.id, S.width, S.cell, S.smooth].join('|');
+  if (field && fieldKey === key) return field;
+  const src = sourceCanvas(Math.round(S.width)), W = src.width, H = src.height, b = document.createElement('canvas'); b.width = W; b.height = H;
+  const x = b.getContext('2d', { willReadFrequently: true }), blur = S.smooth * S.cell * .6;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); // (laid on white: transparent is paper)
+  if (blur > .3) x.filter = `blur(${blur.toFixed(2)}px)`; x.drawImage(src, 0, 0); x.filter = 'none';
+  const d = x.getImageData(0, 0, W, H).data, n = W * H, rgb = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { rgb[i * 3] = d[i * 4] / 255; rgb[i * 3 + 1] = d[i * 4 + 1] / 255; rgb[i * 3 + 2] = d[i * 4 + 2] / 255; }
+  fieldKey = key; return field = { W, H, rgb };
+}
+const at = (f, x, y) => { const i = (Math.min(f.H - 1, Math.max(0, Math.round(y))) * f.W + Math.min(f.W - 1, Math.max(0, Math.round(x)))) * 3; return i; };
+// the tone (0 nothing … 1 full) of a channel at a point: 'k' the darkness (one colour), or C, M, Y, K (with Negro, how
+// much of the grey goes to the black ink: grey component replacement)
+function tone(f, ch, x, y) {
+  const i = at(f, x, y), r = f.rgb[i], g = f.rgb[i + 1], b = f.rgb[i + 2];
+  if (ch === 'k') return 1 - (.2126 * r + .7152 * g + .0722 * b);
+  const k = (1 - Math.max(r, g, b)) * S.gcr, s = 1 - k || 1;
+  return ch === 'K' ? k : ch === 'C' ? (1 - r - k) / s : ch === 'M' ? (1 - g - k) / s : (1 - b - k) / s;
+}
+// ---------- the screens: dots on a grid at an angle, each as big as its tone (by area) ----------
+// [x, y, size] each, size the dot's diameter (or the line's thickness), in the design's pixels
+function screen(f, ch, angle, k) {
+  const out = [], c = S.cell, th = angle * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), cx = f.W / 2, cy = f.H / 2, n = Math.ceil(Math.hypot(f.W, f.H) / 2 / c) + 1;
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    let x = cx + i * c * cs - j * c * sn, y = cy + i * c * sn + j * c * cs;
+    if (x < -c || y < -c || x > f.W + c || y > f.H + c) continue;
+    let t = clamp((clamp(tone(f, ch, x, y)) - .5) * S.contrast + .5 + S.bright);
+    if (S.invert) t = 1 - t;
+    // (the smallest dot only where there is some tone, or everywhere with Punto mínimo: the speckle of the paper)
+    let s = t < .004 ? S.dotMin * .5 : S.dotMin + (S.dotMax - S.dotMin) * Math.sqrt(t);
+    // Grano: each dot a little bigger or smaller; Desorden: a little off its place
+    s *= 1 + S.grain * (hash(i, j, k) - .5) * 1.4;
+    if (s * c < .35) continue;
+    x += (hash(i, j, k + 11) - .5) * S.jitter * c; y += (hash(i, j, k + 23) - .5) * S.jitter * c;
+    out.push(x, y, s * c);
+  }
+  return { dots: out, th };
+}
+// what is drawn: [{ color, dots, th }] over a background, at the design's size
+let plan = null;
+function makePlan() {
+  const f = readField();
+  if (S.mode === 'cmyk') {
+    // (on the light background always: the inks multiply as on paper)
+    const layers = [['Y', S.aY, 3], ['M', S.aM, 2], ['C', S.aC, 1], ['K', S.aK, 4]].map(([ch, a, k]) => ({ color: INKS[ch], ...screen(f, ch, a, k * 101), ch }));
+    return plan = { W: f.W, H: f.H, bg: WHITE, layers, multiply: true };
+  }
+  const ink = S.dark ? WHITE : BLACK, bg = S.dark ? BLACK : WHITE;
+  return plan = { W: f.W, H: f.H, bg, layers: [{ color: ink, ...screen(f, 'k', S.angle, 7) }], multiply: false };
+}
+// a layer's dots into a path: circles, squares and diamonds turned with the screen, lines along it
+function layerPath(L, P) {
+  const d = L.dots, cs = Math.cos(L.th), sn = Math.sin(L.th), c = S.cell;
+  for (let q = 0; q < d.length; q += 3) {
+    const x = d[q], y = d[q + 1], s = d[q + 2], h = s / 2;
+    if (S.shape === 'circle') { P.moveTo(x + h, y); P.arc(x, y, h, 0, Math.PI * 2); continue; }
+    // the corners of a box half a by half b along the screen
+    const box = (a, b) => { P.moveTo(x + a * cs - b * sn, y + a * sn + b * cs); P.lineTo(x - a * cs - b * sn, y - a * sn + b * cs); P.lineTo(x - a * cs + b * sn, y - a * sn - b * cs); P.lineTo(x + a * cs + b * sn, y + a * sn - b * cs); P.closePath(); };
+    if (S.shape === 'square') box(h * .886, h * .886); // (as much ink as the circle of that size)
+    else if (S.shape === 'line') box(c * .52, h * .78);
+    else { const r = h * 1.253; P.moveTo(x + r * cs, y + r * sn); P.lineTo(x - r * sn, y + r * cs); P.lineTo(x - r * cs, y - r * sn); P.lineTo(x + r * sn, y - r * cs); P.closePath(); }
+  }
+}
+// the plan on a 2D canvas context, at a scale (k: canvas px per design px)
+function drawPlan(x, k, noBg) {
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  if (noBg) x.clearRect(0, 0, x.canvas.width, x.canvas.height); else { x.fillStyle = plan.bg; x.fillRect(0, 0, x.canvas.width, x.canvas.height); }
+  x.setTransform(k, 0, 0, k, 0, 0);
+  for (const L of plan.layers) {
+    const P = new Path2D(); layerPath(L, P);
+    x.globalCompositeOperation = plan.multiply && !noBg ? 'multiply' : 'source-over'; x.fillStyle = L.color; x.fill(P);
+  }
+  x.globalCompositeOperation = 'source-over';
+}
+// the plan as SVG (vector): each layer one path, circles as two arcs; CMYK layers multiplied
+function planSVG(noBg) {
+  const f = v => Math.round(v * 100) / 100, parts = [];
+  for (const L of plan.layers) {
+    let d = '';
+    if (S.shape === 'circle') { const p = L.dots; for (let q = 0; q < p.length; q += 3) { const h = p[q + 2] / 2; d += `M${f(p[q] - h)} ${f(p[q + 1])}a${f(h)} ${f(h)} 0 1 0 ${f(2 * h)} 0a${f(h)} ${f(h)} 0 1 0 ${f(-2 * h)} 0`; } }
+    else { const rec = { moveTo: (a, b) => d += `M${f(a)} ${f(b)}`, lineTo: (a, b) => d += `L${f(a)} ${f(b)}`, closePath: () => d += 'Z', arc() {} }; layerPath(L, rec); }
+    parts.push(`<path fill="${L.color}"${plan.multiply ? ' style="mix-blend-mode:multiply"' : ''} d="${d}"/>`);
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${plan.W}" height="${plan.H}" viewBox="0 0 ${plan.W} ${plan.H}">${noBg ? '' : `<rect width="100%" height="100%" fill="${plan.bg}"/>`}<g style="isolation:isolate">${parts.join('')}</g></svg>`;
+}
+
+// ---------- view ----------
+const cv = $('#cv'), frame = $('#frame'), view = $('#view');
+let raf = 0;
+const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
+function draw() {
+  makePlan();
+  const r = view.getBoundingClientRect(), dpr = devicePixelRatio || 1, k = Math.max(.01, Math.min((r.width - 48) / plan.W, (r.height - 48) / plan.H));
+  const w = Math.round(plan.W * k), h = Math.round(plan.H * k);
+  frame.style.width = w + 'px'; frame.style.height = h + 'px';
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  drawPlan(cv.getContext('2d'), k * dpr);
+  const n = plan.layers.reduce((a, L) => a + L.dots.length / 3, 0);
+  $('#stats').textContent = `${Math.round(n).toLocaleString('es')} puntos · ${plan.W} × ${plan.H} px${S.mode === 'cmyk' ? ' · CMYK' : ''}`;
+}
+new ResizeObserver(schedule).observe(view);
+
+// ---------- panel ----------
+const pct = v => Math.round(v * 100) + '%', deg = v => Math.round(v) + '°';
+const SLIDERS = {
+  cell: { label: 'Tamaño de la celda', min: 3, max: 60, step: .5, fmt: v => v.toFixed(1) + ' px' },
+  angle: { label: 'Ángulo', min: 0, max: 90, step: 1, fmt: deg },
+  dotMin: { label: 'Punto mínimo', min: 0, max: .6, step: .01, fmt: pct },
+  dotMax: { label: 'Punto máximo', min: .2, max: 1.6, step: .01, fmt: pct },
+  contrast: { label: 'Contraste', min: .3, max: 3, step: .01, fmt: v => v.toFixed(2) },
+  bright: { label: 'Brillo', min: -.5, max: .5, step: .01, fmt: v => (v > 0 ? '+' : '') + v.toFixed(2) },
+  smooth: { label: 'Suavizado', min: 0, max: 2, step: .05, fmt: pct },
+  grain: { label: 'Grano', min: 0, max: 1, step: .01, fmt: pct },
+  jitter: { label: 'Desorden', min: 0, max: 1, step: .01, fmt: pct },
+  seed: { label: 'Semilla', min: 1, max: 99, step: 1, fmt: v => Math.round(v) + '' },
+  aC: { label: 'Ángulo cian', min: 0, max: 90, step: 1, fmt: deg },
+  aM: { label: 'Ángulo magenta', min: 0, max: 90, step: 1, fmt: deg },
+  aY: { label: 'Ángulo amarillo', min: 0, max: 90, step: 1, fmt: deg },
+  aK: { label: 'Ángulo negro', min: 0, max: 90, step: 1, fmt: deg },
+  gcr: { label: 'Negro (gris al negro)', min: 0, max: 1, step: .01, fmt: pct },
+  width: { label: 'Ancho del diseño', min: 400, max: 4000, step: 50, fmt: v => Math.round(v) + ' px' },
+};
+for (const [key, d] of Object.entries(SLIDERS)) {
+  const host = $('#sl-' + key); host.className = 'slider';
+  host.innerHTML = `<label for="in-${key}">${d.label}</label><output id="out-${key}"></output><input type="range" id="in-${key}" min="${d.min}" max="${d.max}" step="${d.step}" title="Doble clic para restablecer">`;
+  const input = host.querySelector('input');
+  input.addEventListener('input', () => { S[key] = +input.value; sync(); });
+  input.addEventListener('dblclick', () => { S[key] = DEFAULTS[key]; sync(); });
+}
+document.querySelectorAll('.seg[data-key]').forEach(seg => seg.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S[seg.dataset.key] = b.dataset.v; sync(); } }));
+document.querySelectorAll('[data-check]').forEach(inp => inp.addEventListener('change', () => { S[inp.dataset.check] = inp.checked; sync(); }));
+$('#text').addEventListener('input', e => { S.text = e.target.value; sync(); });
+$('#text').addEventListener('change', e => { S.text = e.target.value; sync(); });
+$('#font').addEventListener('change', e => { S.font = e.target.value; sync(); });
+$('#scale').addEventListener('change', e => { S.scale = +e.target.value; });
+$('#fmt').addEventListener('change', e => { S.fmt = e.target.value; sync(); });
+const syncTheme = PerceptaTheme(view, () => S.dark, d => { S.dark = d; if (S.mode === 'cmyk') toast('CMYK va siempre sobre #FAFAFA'); sync(); });
+function sync() {
+  for (const key of Object.keys(SLIDERS)) {
+    const input = $('#in-' + key), d = SLIDERS[key];
+    if (+input.value !== S[key]) input.value = S[key];
+    input.style.setProperty('--p', ((S[key] - d.min) / (d.max - d.min) * 100) + '%');
+    $('#out-' + key).textContent = d.fmt(S[key]);
+  }
+  document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[seg.dataset.key])));
+  document.querySelectorAll('[data-check]').forEach(inp => inp.checked = S[inp.dataset.check]);
+  if ($('#text').value !== S.text) $('#text').value = S.text;
+  $('#font').value = S.font; $('#scale').value = S.scale; $('#fmt').value = S.fmt;
+  const vis = (el, on) => { if (el.hidden === on) el.hidden = !on; }, text = S.src === 'text', cmyk = S.mode === 'cmyk';
+  vis($('#text-row'), text); vis($('#font-row'), text); vis($('#upload'), !text); $('#src-hint').textContent = text ? 'Escribí el texto; cada / es un salto de línea.' : (image ? `${imageName}. También podés arrastrar o pegar otra.` : 'Subí un SVG, PNG o JPG (o arrastralo, o pegalo).');
+  vis($('#cmyk-sec'), cmyk); vis($('#sl-angle'), !cmyk); vis($('#transp-row'), S.fmt !== 'jpg');
+  $('#mode-hint').textContent = cmyk ? 'Cuatro tramas (cian, magenta, amarillo, negro), cada una a su ángulo, sobre #FAFAFA.' : (S.dark ? '#FAFAFA sobre #111111.' : '#111111 sobre #FAFAFA.') + ' El toggle de abajo a la derecha los da vuelta.';
+  frame.style.background = cmyk || !S.dark ? WHITE : BLACK; syncTheme();
+  schedule();
+}
+
+// ---------- input: an SVG, a PNG / JPG (pick, drop or paste) ----------
+async function openFile(file) {
+  if (!file) return;
+  const isSvg = /svg/.test(file.type) || /\.svg$/i.test(file.name);
+  let url;
+  if (isSvg) {
+    // (an SVG without a size of its own draws as nothing: given the size of its viewBox, or 1000 across)
+    let t = await file.text(); const doc = new DOMParser().parseFromString(t, 'image/svg+xml'), svg = doc.documentElement;
+    if (!svg || svg.nodeName.toLowerCase() !== 'svg') return toast('No se pudo leer el SVG.');
+    const vb = (svg.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number), w = parseFloat(svg.getAttribute('width')) || vb[2] || 1000, h = parseFloat(svg.getAttribute('height')) || vb[3] || 1000;
+    svg.setAttribute('width', w * 4); svg.setAttribute('height', h * 4); if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+  } else url = URL.createObjectURL(file);
+  const el = new Image();
+  el.onload = () => { image = { el, w: el.naturalWidth, h: el.naturalHeight, id: Math.random() }; imageName = file.name.replace(/\.[^.]+$/, '') || 'halftone'; S.src = 'image'; sync(); };
+  el.onerror = () => toast('No se pudo leer la imagen.');
+  el.src = url;
+}
+$('#upload').addEventListener('click', () => $('#file').click());
+$('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+addEventListener('dragover', e => { e.preventDefault(); $('#drop').hidden = false; });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('#drop').hidden = true; });
+addEventListener('drop', e => { e.preventDefault(); $('#drop').hidden = true; openFile(e.dataTransfer.files[0]); });
+addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])][0]; if (f) openFile(f); });
+
+// ---------- download ----------
+function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+$('#download').addEventListener('click', async () => {
+  makePlan();
+  const name = `${S.src === 'text' ? 'halftone' : imageName}-${S.mode === 'cmyk' ? 'cmyk' : S.dark ? 'claro-sobre-negro' : 'negro-sobre-claro'}`, noBg = S.transparent && S.fmt !== 'jpg';
+  if (S.fmt === 'svg') return download(name + '.svg', new Blob([planSVG(noBg)], { type: 'image/svg+xml' }));
+  const k = S.scale, c = document.createElement('canvas'); c.width = Math.round(plan.W * k); c.height = Math.round(plan.H * k);
+  drawPlan(c.getContext('2d'), k, noBg);
+  const blob = await new Promise(r => c.toBlob(r, S.fmt === 'jpg' ? 'image/jpeg' : 'image/png', .95));
+  download(`${name}.${S.fmt}`, blob); toast(`${c.width} × ${c.height} px`);
+});
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+window.PERCEPTA_SLIDERS = SLIDERS;
+// (once the fonts are in, the text again in them)
+document.fonts && document.fonts.ready.then(() => { fieldKey = ''; schedule(); });
+sync();
+</script>
+</body>
+</html>

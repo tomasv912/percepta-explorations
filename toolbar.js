@@ -5,6 +5,7 @@
     // (Prism is in Pixel: its Partícula; prism/ only sends old links there)
     { name: 'Pixel', path: '', also: ['pixel-model/', 'pixel-image/', 'prism/'] },
     { name: 'Transiciones', path: 'transiciones/' },
+    { name: 'Halftone', path: 'halftone/' },
   ];
   const script = document.currentScript;
   const root = new URL('./', script.src);
