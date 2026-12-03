@@ -760,6 +760,33 @@ void main() {
     }
     subCache.set(key, out); return out;
   }
+  function gathered(r, u) {
+    const key = [r, optSub.levels, optSub.rot, optSub.gap, optSub.size].join('|');
+    if (gathered.key !== key) {
+      const top = Math.max(1, optSub.levels), L = subLevel(r, top), m = 2 ** top, th = optSub.rot * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), f = (1 - optSub.gap) * optSub.size;
+      gathered.base = [];
+      for (let q = 0, i = 0; q < m * m * 3; q += 3, i++) {
+        // (each a little larger or smaller than its share, its own way)
+        const d = L[q + 2] * f * (.88 + .24 * hashU(i, 17)); if (d < .5) continue;
+        const x = L[q] * cs - L[q + 1] * sn, y = L[q] * sn + L[q + 1] * cs;
+        gathered.base.push([x, y, d, Math.hypot(x, y)]);
+      }
+      gathered.key = key; gathered.cell = 2 * r / m;
+    }
+    // The core's edge runs out from the middle at one pace (r·u; a little past r at the end, so the last ones are in by
+    // then). The dots it nears (within reach, a few cells) lean toward it, the nearer the more, and swell a little: drawn
+    // with the core as goo, so a neck grows between them and it, and they flow in. The rest wait where they are.
+    // (it all comes in over the first tenth: at 0 the grid as it is set, nothing leaning yet; the goo goes over the last
+    // tenth, the disc's edge clean at the end)
+    const core = (r + gathered.cell) * u, reach = 3 * gathered.cell, dots = [], on = Math.min(1, u / .1), off = Math.min(1, (1 - u) / .1);
+    for (const [x, y, d, rho] of gathered.base) {
+      const near = Math.min(1, Math.max(0, (core + reach - rho) / reach)) * on, e = near * near;
+      const to = rho - Math.max(0, rho - core) * .55 * e, k = rho > 0 ? to / rho : 0, dd = d * (1 + .35 * e);
+      if (u >= 1 || to + dd * .2 <= core) continue; // (mostly in the core: gone into it, the goo's neck covers the rest; all of them at the end)
+      dots.push([x * k, y * k, dd, near > 0]);
+    }
+    return { dots, mid: 2 * Math.min(r, core), flat: 0, goo: .3 * gathered.cell * on * off, gooOnly: true };
+  }
   function subdivided(r, sub) {
     const top = Math.max(1, optSub.levels); sub = Math.max(0, Math.min(top, sub));
     const n = Math.min(top - 1, Math.floor(sub)), fr = sub - n, P = subLevel(r, n), Q = subLevel(r, n + 1), m = 2 ** n, raw = [];
@@ -800,6 +827,12 @@ void main() {
     // to 16 × 16), each as large as the part of the disc its cell holds (by area); going away, every four gather into
     // one, level by level, until one dot is the whole disc. No middle one.
     oe: { end: 136, gloss: false, at: u => ({ dots: subdivided(136, optSub.levels * (1 - u)), mid: 0, flat: 0 }) },
+    // F (shown as "Option B"): the same grid flowing into the middle as a liquid. A core grows from the middle at one
+    // even pace (its radius r·u) and takes the dots in, the inner ones first, the outermost at the very end; meanwhile
+    // every dot swells and drifts toward the middle as fast as it swells (so its outer edge stays put: the outline
+    // stays the disc's), and they run into each other and into the core as goo (blurred and cut back to a hard edge:
+    // where two come close a neck grows between them). No levels, no steps: one motion from the grid to the disc.
+    of: { end: 136, gloss: false, at: u => gathered(136, u) },
     // D: eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat colour
     // from 25 % to 75 %
     od: { end: 118, gloss: true, at: u => ({ dots: ORBIT.map(([x, y, d]) => [x * (1 - u), y * (1 - u), d]), mid: 96 + 140 * u, flat: win(u, .25, .75) }) },
@@ -856,14 +889,19 @@ void main() {
     // GLOSS stay, unused)
     const R = (S / 2 - 3 * S / SIZE) / OPT_PAD, k = R / O.end, s = O.at(Math.min(1, Math.max(0, g))), flat = true;
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, S, S);
-    const stamp = (cx, cy, r, blur) => { if (r < .2) return; const b = ballSprite(m, r, blur, flat); x.drawImage(b.c, cx - b.o, cy - b.o); };
+    // (the goo: the dots drawn apart first, then laid blurred and cut back to a hard edge: url(#pgoo), in the page)
+    const goo = s.goo * k > .4 && gooReady(), dst = goo ? gooLayer(S) : x;
+    // (gooOnly: only the dots marked for it go through the goo; the others are drawn as they are)
+    const stamp = (cx, cy, r, blur, inGoo = true) => { if (r < .2) return; const b = ballSprite(m, r, blur, flat); (inGoo || !s.gooOnly ? dst : x).drawImage(b.c, cx - b.o, cy - b.o); };
     const amp = optWarp.on ? optWarp.amount * 24 * (1 - Math.min(1, Math.max(0, g))) : 0; // (design px; none at the flat dot)
-    s.dots.forEach(([dx, dy, d], i) => {
+    s.dots.forEach(([dx, dy, d, inGoo], i) => {
       // (mixed: of the ones out of focus, each its own amount, from barely to all of Cuánto, more of them a little)
       const blur = optBlur.on && hashU(variant * 31 + 7, i) < optBlur.share ? optBlur.amount * (.06 + .94 * Math.pow(hashU(variant * 31 + 9, i), 1.6)) * k : 0;
       if (amp) { const [wx, wy] = wander(variant, i, dx, dy); dx += wx * amp; dy += wy * amp; }
-      stamp(c + dx * k, c + dy * k, d / 2 * k, blur);
+      stamp(c + dx * k, c + dy * k, d / 2 * k, blur, inGoo !== false);
     });
+    if (goo && s.mid > 0) { dst.fillStyle = m; dst.beginPath(); dst.arc(c, c, s.mid / 2 * k, 0, Math.PI * 2); dst.fill(); s.mid = 0; } // (the core in the goo too: the dots neck into it)
+    if (goo) { x.filter = `blur(${(s.goo * k).toFixed(2)}px) url(#pgoo)`; x.drawImage(dst.canvas, 0, 0); x.filter = 'none'; }
     // (the middle one, growing to the whole particle: drawn as it is, not stamped: it takes every size on the way; it
     // wanders too, a little less)
     const rm = s.mid / 2 * k;
@@ -872,6 +910,19 @@ void main() {
     if (s.flat > 0) { x.globalAlpha = s.flat; x.fillStyle = m; x.beginPath(); x.arc(mx, my, rm, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
     return out;
   }
+  // the goo's cut: alpha × 24 − 11 (the edge where the blur is at about half), colour kept; one filter in the page
+  let gooOk = null; const gooLayers = new Map();
+  function gooReady() {
+    if (gooOk !== null) return gooOk;
+    gooOk = typeof document !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
+    if (gooOk && !document.getElementById('pgoo')) {
+      const d = document.createElement('div'); d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      d.innerHTML = '<svg width="0" height="0"><filter id="pgoo" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -11"/></filter></svg>';
+      document.body.appendChild(d);
+    }
+    return gooOk;
+  }
+  function gooLayer(S) { let c = gooLayers.get(S); if (!c) gooLayers.set(S, c = canvas(S)); const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S, S); return x; }
   // Desplazamiento turbulento (a toggle): every circle moves on its own along a turbulent flow, and stays a circle: its
   // centre is carried by two layers of value noise in space and time (where it is in the cluster, plus a place of its
   // own in the noise, so neighbours don't move together). Desplazamiento: how far (at 1, 24 px of the design); Escala:

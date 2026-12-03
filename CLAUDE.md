@@ -151,7 +151,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option E** (por defecto). **Por ahora solo se ofrece la E** (a pedido): A–D siguen en el código y en la barra, con `hidden`, y `PTYPES` es `['oe']`; un preset con otra abre la E. Cada píxel es un punto de color hasta **Morph desde**.
+  **Option A** (por defecto) y **Option B**. **Por ahora solo se ofrecen estas dos** (a pedido): la **A** es la que era E
+  (`'oe'`) y la **B** es nueva (`'of'`); las viejas A–D siguen en el código y en la barra, con `hidden` ("(vieja)"), y
+  `PTYPES` es `['oe', 'of']`; un preset con otra abre la A. Cada píxel es un punto de color hasta **Morph desde**.
 - **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×17 por defecto:
   menos, son puntos) y **Morph hasta** (×285: enteras); entre los dos se reparte **toda** la animación de la partícula,
   pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
@@ -172,7 +174,13 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   disco que cae en su celda; al alejarte, cada cuatro se juntan en uno, nivel por nivel, hasta que un solo punto es el
   disco entero (`subdivided`); sin central. Parámetros (solo E, `optSub`): **Subdivisiones** (1 a 5: hasta 32 × 32; 4
   por defecto), **Giro de la grilla** (45° por defecto: en rombo), **Espacio entre puntos** (12 %) y **Tamaño de los
-  puntos** (100 %: el área de su parte del disco); espacio y tamaño entran en la primera mitad, el disco entero no cambia. **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
+  puntos** (100 %: el área de su parte del disco); espacio y tamaño entran en la primera mitad, el disco entero no cambia.
+  **F** (la que se ofrece como **Option B**, `gathered`): la misma grilla (mismos cuatro parámetros) **se une hacia el
+  centro como un líquido, sin pausas**: un núcleo crece desde el medio a ritmo parejo (radio (r + celda)·u) y se traga los
+  puntos de adentro hacia afuera; los que tiene cerca (a 3 celdas) se inclinan hacia él y se hinchan un poco, y se dibujan
+  con él como **goo** (desenfoque + umbral, `url(#pgoo)`, `gooOnly`: solo esos; los demás esperan nítidos en su lugar), así
+  crece un cuello entre ellos y el núcleo. Cada punto un poco más grande o más chico (±12 %). Antes se probó que todos se
+  hincharan y fueran al centro a la vez: se fundían en el primer 10 % y después nada cambiaba (una pausa). **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
   sombras ni relieve (el shading de la marca, Figma 6263:850, `GLOSS` / `glossBall`, sigue en el código sin usarse). Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px
   del diseño; la central nunca), **mixto**: cada una con su cantidad, de casi nada a todo Cuánto (más con poco; el sello
