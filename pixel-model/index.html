@@ -393,8 +393,22 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
             <label class="swatch bg-pick"><select id="pMode" aria-label="Cambio"><option value="size">Por tamaño</option><option value="zoom">Todas a la vez</option><option value="stagger">Escalonado</option></select></label>
           </div>
           <div id="sl-pSpread"></div>
+          <div class="row" id="morphby-row" style="grid-template-columns:56px 1fr" title="Por tiempo: al cruzar Morph desde, el morph se reproduce solo en Duración del morph (al acercarte, de punto a partícula; al alejarte, al revés). Por zoom: sigue al zoom, de Morph desde a Morph hasta">
+            <span>Morph</span>
+            <label class="swatch bg-pick"><select id="morphBy" aria-label="Morph"><option value="time">Por tiempo</option><option value="zoom">Por zoom</option></select></label>
+          </div>
           <div id="sl-pFrom"></div>
           <div id="sl-pTo"></div>
+          <div id="sl-mDur"></div>
+          <div id="opt-rows">
+            <label class="check" title="Algunas bolas, al azar, desenfocadas"><input type="checkbox" data-check="oBlur"> Desenfoque</label>
+            <div id="sl-oBlurShare"></div>
+            <div id="sl-oBlurAmt"></div>
+            <label class="check" title="Una turbulencia que deforma las bolas y las anima suavemente"><input type="checkbox" data-check="oWarp"> Desplazamiento turbulento</label>
+            <div id="sl-oWarpAmt"></div>
+            <div id="sl-oWarpScale"></div>
+            <div id="sl-oWarpSpeed"></div>
+          </div>
           <div id="glass-rows">
             <div id="sl-gRefr"></div>
             <div id="sl-gDepth"></div>
@@ -511,7 +525,7 @@ const DEFAULTS = {
   count: 40000, size: 3, sizeMin: .6, sizeMax: 3, contrast: 1, threshold: 0, edge: .8, jitter: 1, seed: 1,
   anim: 'none', fps: 8, boil: .35, floatAmp: 6, floatSpeed: .4, floatScale: 1, hoverRadius: 140, hoverForce: 1,
   ttDur: 6, ttFps: '24', ttDir: '1', ttFixed: true, turn: false, vidFmt: 'mp4',
-  monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'oa', gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'zoom', pSpread: .5, pFrom: 100, pTo: 260, gRows: 15, gSize: 1, gTrans: 'blur', pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
+  monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'oa', gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'zoom', pSpread: .5, pFrom: 100, pTo: 260, gRows: 15, gSize: 1, morphBy: 'time', mDur: .8, oBlur: false, oBlurShare: .4, oBlurAmt: 10, oWarp: false, oWarpAmt: .3, oWarpScale: 1, oWarpSpeed: .5, gTrans: 'blur', pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
   rlDepth: 0, rlCut: 0, pbType: 'auto', mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
   paintRate: 2500, paintDur: 1.4, paintRand: true, revDir: 'up', revSoft: .12, revOrg: .7, revScale: true, revHold: .25, ease: 'inOut', entDir: 'left', entSpread: .5, entStagger: .6, entInf: false, entStay: .6,
 };
@@ -1307,7 +1321,27 @@ let prismT = 0, prismSeen = false, prismRaf = 0, prismClock = 0, prismBusy = fal
 let viewQ = 1, kfQ = 1; // (kfQ: Previsualización, 1 / 2 / 3 / 4)
 const prismCss = () => (frame.getBoundingClientRect().width || 1000) / AW; // screen px per artboard px, as in the view (exports too)
 // how far its nucleus has grown, from its size on screen (css px): 1 the flat dot … 0 the whole prism; −1: flat, no prism
+// Morph por tiempo: once the particles are as big as Morph desde (the largest, or each its own with Por tamaño … see
+// below), the change plays by itself over Duración del morph, as the animation in Figma does; going back under it, it
+// plays back. One clock for all (morphM: 0 the flat dot … 1 the whole particle), stepped by the frames' own time (so a
+// video plays it the same: frame by frame).
+let morphM = 0, morphAt = -1, morphGoing = false;
+function morphStep(sz) {
+  const target = sz >= S.pFrom ? 1 : 0; let dt = prismClock - morphAt;
+  // (the clock gone back: a video starting, frame by frame from its own 0: there it is as it should be; a long gap since
+  // the last frame (nothing was moving): it starts playing now, from where it is)
+  if (morphAt < 0 || dt < 0) { morphM = target; dt = 0; } else if (dt > .25) dt = 1 / 60;
+  morphM = target > morphM ? Math.min(1, morphM + dt / Math.max(.05, S.mDur)) : Math.max(0, morphM - dt / Math.max(.05, S.mDur));
+  morphAt = prismClock; morphGoing = morphM !== target;
+}
 function prismGrow(p, css) {
+  if (S.morphBy === 'time') {
+    if (morphM <= 0) return -1;
+    let m = morphM;
+    // (Escalonado: each a little before or after the others, within the same time)
+    if (S.pMode === 'stagger') { const d = nHash((p.id ?? p._pi) | 0, 41, 7), sp = S.pSpread * .8; m = Math.min(1, Math.max(0, (m * (1 + sp) - d * sp))); }
+    return 1 - m;
+  }
   let sz = S.pMode === 'size' ? css : prismZoomS, from = S.pFrom, to = Math.max(from + 1, S.pTo);
   if (S.pMode === 'stagger') { const k = 1 + S.pSpread * (nHash((p.id ?? p._pi) | 0, 41, 7) - .5) * 1.4; from *= k; to *= k; }
   if (sz < from) return -1;
@@ -1325,7 +1359,7 @@ function prismColor(c) {
 function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   kfColorPrep(list); themePrep(list);
   if (gridded()) list = snapList(list);
-  if (prismOn()) { list.forEach((p, i) => { p._pi = i; }); prismZoomS = S.sizeMax * lens() * prismCss(); }
+  if (prismOn()) { list.forEach((p, i) => { p._pi = i; }); prismZoomS = S.sizeMax * lens() * prismCss(); if (S.morphBy === 'time') morphStep(prismZoomS); }
   const groups = new Map(), T = ctx.getTransform(), dev = Math.hypot(T.a, T.b), prisms = [], fades = [], CW = ctx.canvas.width, CH = ctx.canvas.height;
   for (const p of list) { const c = colorOf(p); let l = groups.get(c); if (!l) groups.set(c, l = []); l.push(p); }
   for (const [c, l] of groups) {
@@ -1354,7 +1388,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   ctx.save();
   for (const [c, x, y, z, a] of fades) { ctx.globalAlpha = a; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, z / 2, 0, Math.PI * 2); ctx.fill(); }
   const pal = palNow(S), anim = S.pMove > 0 ? { t: prismT, move: S.pMove, speed: S.pSpeed, turb: S.pTurb } : null;
-  PrismSprite.style = PTYPES.includes(S.pType) ? S.pType : 'oa'; PrismSprite.glyphRows = S.gRows; PrismSprite.glyphSize = S.gSize; PrismSprite.glyphTrans = S.gTrans; PrismSprite.frame(); PrismSprite.seed = S.seed; PrismSprite.setGlass({ refraction: S.gRefr, depth: S.gDepth, dispersion: S.gDisp, light: S.gLight, blur: S.gBlur }); const ex = PrismSprite.extent(); // (B's drawing is larger: its glow)
+  PrismSprite.style = PTYPES.includes(S.pType) ? S.pType : 'oa'; PrismSprite.time = prismT; PrismSprite.setOpt({ blur: { on: S.oBlur, share: S.oBlurShare, amount: S.oBlurAmt }, warp: { on: S.oWarp, amount: S.oWarpAmt, scale: S.oWarpScale, speed: S.oWarpSpeed } }); PrismSprite.glyphRows = S.gRows; PrismSprite.glyphSize = S.gSize; PrismSprite.glyphTrans = S.gTrans; PrismSprite.frame(); PrismSprite.seed = S.seed; PrismSprite.setGlass({ refraction: S.gRefr, depth: S.gDepth, dispersion: S.gDisp, light: S.gLight, blur: S.gBlur }); const ex = PrismSprite.extent(); // (B's drawing is larger: its glow)
   const vOf = p => Math.floor((p.pick ?? .5) * 997) % PrismSprite.VARIANTS;
   // moving: every drawing this frame needs, made at once (one sheet on the graphics card, copied out once)
   if (anim) PrismSprite.prepare(pal, anim, prisms.map(([c, , , z, , p, g]) => [prismColor(c), vOf(p), z * ex * dev, g]));
@@ -1438,8 +1472,14 @@ const SLIDERS = {
   paintRate: { label: 'Ritmo', min: 200, max: 30000, step: 100, fmt: v => v.toLocaleString('es') + '/s' },
   paintDur: { label: 'Vuelo', min: .1, max: 3, step: .05, fmt: v => v.toFixed(2).replace('.', ',') + ' s' },
   revHold: { label: 'Quieto al final', min: 0, max: .8, step: .01, fmt: pct },
-  pFrom: { label: 'Prisma desde', min: 2, max: 400, step: 1, fmt: v => v + ' px' },
-  pTo: { label: 'Prisma completo', min: 4, max: 900, step: 1, fmt: v => v + ' px' },
+  pFrom: { label: 'Morph desde', min: 2, max: 400, step: 1, fmt: v => v + ' px' },
+  pTo: { label: 'Morph hasta', min: 4, max: 900, step: 1, fmt: v => v + ' px' },
+  mDur: { label: 'Duración del morph', min: .1, max: 4, step: .05, fmt: v => v.toFixed(2) + ' s' },
+  oBlurShare: { label: 'Cuántas', min: 0, max: 1, step: .01, fmt: pct },
+  oBlurAmt: { label: 'Cuánto', min: 1, max: 40, step: .5, fmt: v => v.toFixed(1) + ' px' },
+  oWarpAmt: { label: 'Desplazamiento', min: 0, max: 1, step: .01, fmt: pct },
+  oWarpScale: { label: 'Escala', min: .2, max: 3, step: .05, fmt: v => v.toFixed(2) },
+  oWarpSpeed: { label: 'Velocidad', min: 0, max: 3, step: .05, fmt: v => '×' + v.toFixed(2) },
   gRows: { label: 'Líneas de caracteres', min: 4, max: 40, step: 1, fmt: v => Math.round(v) + '' },
   gSize: { label: 'Tamaño de los caracteres', min: .2, max: 2.5, step: .01, fmt: v => '×' + v.toFixed(2) },
   gRefr: { label: 'Refracción', min: 0, max: 2, step: .05, fmt: v => v.toFixed(2) },
@@ -1602,7 +1642,11 @@ function sync(fast) {
   $('#relief-controls').hidden = preset !== 'relief' || modelName.includes('.');
   if (S.pType !== 'dot' && !PTYPES.includes(S.pType)) S.pType = 'oa'; // (a preset of a particle that is gone shows Option A)
   if ($('#pMode').value !== S.pMode) $('#pMode').value = S.pMode; { const h = S.pMode !== 'stagger'; if ($('#sl-pSpread').hidden !== h) $('#sl-pSpread').hidden = h; }
-  { const off = !prismOn(), ng = S.pType !== 'e', nglass = ng && S.pType !== 'i'; if ($('#prism-rows').hidden !== off) $('#prism-rows').hidden = off; if ($('#glass-rows').hidden !== nglass) $('#glass-rows').hidden = nglass; /* (Imágenes: the orbs' glass, a photo inside) */ if ($('#sl-pTurb').hidden !== ng) $('#sl-pTurb').hidden = ng; const nr = S.pType !== 'g', nt = S.pType !== 'g'; if ($('#sl-gRows').hidden !== nr) $('#sl-gRows').hidden = nr; if ($('#sl-gSize').hidden !== nr) $('#sl-gSize').hidden = nr; if ($('#gtrans-row').hidden !== nt) $('#gtrans-row').hidden = nt; if ($('#gTrans').value !== S.gTrans) $('#gTrans').value = S.gTrans; for (const id of ['#sl-pMove', '#sl-pSpeed']) { const h = PTYPES.includes(S.pType); if ($(id).hidden !== h) $(id).hidden = h; } /* (Options: still, as in Figma) */ }
+  { const off = !prismOn(), ng = S.pType !== 'e', nglass = ng && S.pType !== 'i'; if ($('#prism-rows').hidden !== off) $('#prism-rows').hidden = off; if ($('#glass-rows').hidden !== nglass) $('#glass-rows').hidden = nglass; /* (Imágenes: the orbs' glass, a photo inside) */ if ($('#sl-pTurb').hidden !== ng) $('#sl-pTurb').hidden = ng; const nr = S.pType !== 'g', nt = S.pType !== 'g'; if ($('#sl-gRows').hidden !== nr) $('#sl-gRows').hidden = nr; if ($('#sl-gSize').hidden !== nr) $('#sl-gSize').hidden = nr; if ($('#gtrans-row').hidden !== nt) $('#gtrans-row').hidden = nt; if ($('#gTrans').value !== S.gTrans) $('#gTrans').value = S.gTrans; for (const id of ['#sl-pMove', '#sl-pSpeed']) { const h = PTYPES.includes(S.pType); if ($(id).hidden !== h) $(id).hidden = h; } /* (Options: still, as in Figma) */
+    { const vis = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; }, tm = S.morphBy === 'time';
+      vis('#sl-mDur', tm); vis('#sl-pTo', !tm); if ($('#morphBy').value !== S.morphBy) $('#morphBy').value = S.morphBy;
+      vis('#opt-rows', PTYPES.includes(S.pType)); vis('#sl-oBlurShare', S.oBlur); vis('#sl-oBlurAmt', S.oBlur);
+      for (const id of ['#sl-oWarpAmt', '#sl-oWarpScale', '#sl-oWarpSpeed']) vis(id, S.oWarp); } }
   { const lk = rotLocked(); for (const id of ['#sl-yaw', '#sl-pitch', '#turn']) if ($(id).hidden !== lk) $(id).hidden = lk; }
   $('#upload').hidden = preset === 'relief' && !modelName.includes('.'); // with Imagen: only Subir imagen
   if (preset && !modelName.includes('.') && presetSeed !== presetSig()) loadPreset();
@@ -1685,7 +1729,8 @@ function render() {
   drawB(ctx, list); viewQ = 1;
   // moving bubbles: the picture is drawn again every frame while prisms show
   if (prismOn() && PrismSprite.pending && !filming) prismBusy = true; // (some drawings left for the next frame)
-  cancelAnimationFrame(prismRaf); if (prismOn() && ((S.pMove > 0 && prismSeen) || prismBusy) && !filming) prismRaf = requestAnimationFrame(prismTick); // (and while some are turning)
+  if (prismOn() && (morphGoing || (S.oWarp && S.oWarpAmt > 0 && prismSeen))) prismBusy = true; // (Options: playing their morph, or warping: every frame)
+  cancelAnimationFrame(prismRaf); if (prismOn() && prismBusy && !filming) prismRaf = requestAnimationFrame(prismTick); // (and while some are turning)
   $('#stats').textContent = `${list.length.toLocaleString('es')} píxeles · ${modelName} · arrastrá para girar, con Shift para mover (doble clic: centrar)`;
 }
 new ResizeObserver(() => pts && schedule()).observe(stage);
@@ -3099,6 +3144,7 @@ PerceptaShared.init({ S, names: { one: 'ink', pal: 'pal', mono: 'mono', orig: 'o
 PerceptaHandoff.on('model-file', f => openFile(f));
 loadPreset();
 $('#pMode').addEventListener('change', e => { S.pMode = e.target.value; sync(); });
+$('#morphBy').addEventListener('change', e => { S.morphBy = e.target.value; sync(); });
 $('#gTrans').addEventListener('change', e => { S.gTrans = e.target.value; sync(); });
 window.PERCEPTA_SLIDERS = SLIDERS; // for the panel (DialKit): the sliders with uneven stops
 sync();

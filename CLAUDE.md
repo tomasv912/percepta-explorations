@@ -119,7 +119,12 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option A**, **B**, **C**, **D** (por defecto A). Cada píxel es un punto de color hasta **Prisma desde** (100 px en pantalla).
+  **Option A**, **B**, **C**, **D** (por defecto A). Cada píxel es un punto de color hasta **Morph desde** (100 px en pantalla).
+- **Morph** (cómo pasa de punto a partícula): **Por tiempo** (por defecto): al cruzar Morph desde (el tamaño en pantalla de
+  la más grande), la animación se reproduce sola en **Duración del morph** (0,8 s por defecto); al alejarte, al revés.
+  Un solo reloj para todas (`morphM`, `morphStep`), que avanza con el tiempo de cada cuadro (en un video, cuadro a
+  cuadro); tras una pausa arranca desde donde estaba, y al empezar un video parte de su estado. Escalonado reparte las
+  partículas dentro de ese tiempo. **Por zoom**: sigue al zoom de Morph desde a Morph hasta (lo de antes).
 - **Option A–D** (`OPTS`, `buildOpt` en `prism-sprite.js`): de cerca, varios círculos; al alejarte se juntan en una sola
   partícula, el punto plano. Son las animaciones "Zoom Out" de Figma (página "> Exploration R5": 6235:9619 A, 6235:9749 B,
   6247:10916 C, 6251:11410 D), hechas de nuevo con sus capas, posiciones, tamaños, comienzos y curvas (`cubic-bezier`);
@@ -127,10 +132,15 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   achican en su lugar (al 15 %), la central crece de 72 a 272 y el color plano entra por opacidad. **B**: la misma grilla;
   cada una viaja al centro achicándose, escalonadas (las de adentro primero), la central crece. **C**: la misma grilla,
   plana (una unión): solo crece la central y se traga a las demás. **D**: 8 esferas (4 de 64 y 4 de 40) entran al centro,
-  la central crece de 96 a 236. Esferas con brillo: degradé radial de tres tonos desde arriba del centro y dos sombras
-  interiores (oscura ancha, clara fina); los tonos de Figma para celeste, amarillo y lila, los shades para el resto. Sin
-  movimiento (quietas, como en Figma: Movimiento y Velocidad no aparecen). Se dibujan en 2D, en cada cuadro mientras
-  están a mitad de camino (sin pasos); el racimo pasa un poco del disco final (`OPT_PAD`).
+  la central crece de 96 a 236. **Esferas** con el shading de la marca (Figma 6263:850, "Color": una por color de la
+  paleta, `GLOSS`): degradé radial de tres tonos desde arriba del centro y dos sombras interiores en proporción a cada
+  bola (oscura de 16 y clara de 5,1 sobre 24); otro color, sus shades. Cada bola se dibuja una vez por tamaño y desenfoque
+  y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px
+  del diseño; la central nunca); cada partícula (8 variantes) a su manera. **Desplazamiento turbulento** (toggle): la
+  partícula deformada por una turbulencia que fluye, como el Turbulent Displace de After Effects (`FS_W`, en WebGL:
+  ruido de valor en dos capas; **Desplazamiento**, **Escala**, **Velocidad**), cada variante su parte del ruido. Sin
+  Movimiento propio. Se dibujan en cada cuadro mientras están a mitad de camino o con turbulencia, todas en una hoja
+  2D y, con turbulencia, por la placa de video una vez (`_prepareOpt`); el racimo pasa un poco del disco final (`OPT_PAD`).
 - **Transición por zoom, continua** (sin tiempo): en Prisma desde, el **núcleo** de la partícula la llena con su color
   (se ve igual que el punto plano); acercándote hasta **Prisma completo** (260 px), el núcleo vuelve a su lugar y el
   resto aparece alrededor. Alejándote, al revés. **Cambio**: **todas a la vez** (por la más grande; por defecto), por tamaño (cada
@@ -165,7 +175,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   con Movimiento y Velocidad, la foto se mece detrás del vidrio (dos senos lentos, cada foto a su ritmo; ~0,09 del
   radio con el Movimiento por defecto), más en el centro que en el borde, como una esfera que rota (`photoPan`, `uPan`);
   el vidrio, su luz y su borde quedan quietos. La foto va un poco más grande que el círculo (×1,22) para no acabarse.
-- Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) y la transición por tiempo (Duración).
+- Se sacaron a pedido las partículas A (prisma), B (brillo), C y D (átomos) (no confundir con Option A–D). La transición
+  por tiempo se sacó y después volvió a pedido, como Morph Por tiempo.
 - **Performance:** con movimiento, los prismas de Orbs de cada cuadro se dibujan juntos en una sola hoja
   (`PrismSprite.prepare`) a 30 pasos por segundo y del tamaño en que se ven (con 2 px vacíos entre uno y otro: sin eso, un resto de la hoja
   dibujaba una línea de 1 px abajo); el cuadro se redibuja solo cuando cambian.

@@ -768,12 +768,13 @@ void main() {
   };
   const isOpt = st => st in OPTS;
   const OPT_PAD = 1.1; // (the cluster reaches a little past the one disc: drawn with that much room round it)
-  // A glossy circle as in the designs: a radial gradient of three tones from a light spot above the middle (at 10 %
-  // left, 51 % up of its radius, out to 1.77 radii), and two inner shadows (no offset): the dark one wide (blur 12 in
-  // the design), the light one narrow (3.8). The tones: the design's own for celeste, yellow and lila; for the others,
-  // the brand's shades of the colour.
-  const GLOSS = { '#84bfff': ['#84bfff', '#4ca2ff', '#0075f5', '#0075f5', '#84bfff'], '#f5b921': ['#f8e2a8', '#f5b921', '#f5a421', '#f0b61b', '#f8e2a8'],
-    '#b386ff': ['#c6a9ff', '#b386ff', '#6434ae', '#480cfd', '#e684ff'] };
+  // A glossy ball, as the brand's shading (Figma 6263:850, "Color": one ball per palette colour): a radial gradient of
+  // three tones from a light spot above the middle (10 % left, 51 % up of its radius, out to 1.77 radii) and two inner
+  // shadows with no offset, a dark one wide (blur 16 on a ball of 24) and a light one narrow (5.1 on 24), so in
+  // proportion to each ball. The tones are the design's for each palette colour; another colour takes its shades.
+  const GLOSS = { '#84bfff': ['#84bfff', '#4ca2ff', '#0075f5', '#0075f5', '#84bfff'], '#f5b921': ['#ffd15b', '#f5b921', '#c18d0a', '#c18d0a', '#fecf57'],
+    '#7b52d4': ['#a87cfe', '#7b52d4', '#6434ae', '#6434ae', '#a87cfe'], '#b386ff': ['#c6a9ff', '#b386ff', '#895bd0', '#895bd0', '#c6a9ff'],
+    '#6bcdae': ['#6bcdae', '#40bf97', '#26735b', '#26735b', '#6bcdae'], '#e3dcfd': ['#f6eeff', '#e3dcfd', '#c2b3fa', '#c2b3fa', '#f6eeff'] };
   const glossOf = m => GLOSS[m] || [shade(m, 1), m, shade(m, -2), shade(m, -2), shade(m, 1)];
   const erfc = x => { const t = 1 / (1 + .3275911 * x); return (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x); };
   function innerShadow(x, cx, cy, r, blur, col) {
@@ -783,32 +784,79 @@ void main() {
     g.addColorStop(0, `rgba(${R},${G},${B},0)`);
     x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
   }
-  function glossBall(x, cx, cy, r, tones, k) {
-    if (r < .2) return;
+  function glossBall(x, cx, cy, r, tones) {
     const [l, m, d, sd, sl] = tones, g = x.createRadialGradient(cx - .1 * r, cy - .512 * r, 0, cx - .1 * r, cy - .512 * r, 1.77 * r);
     g.addColorStop(0, l); g.addColorStop(.5, m); g.addColorStop(1, d);
     x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
-    innerShadow(x, cx, cy, r, 12 * k, sd); innerShadow(x, cx, cy, r, 3.825 * k, sl);
+    innerShadow(x, cx, cy, r, 2 * r * 16 / 24, sd); innerShadow(x, cx, cy, r, 2 * r * 5.1 / 24, sl);
   }
+  // A ball, drawn once at its size (to a quarter pixel) and blur and stamped: a drawing has up to 21 of them and many
+  // drawings are made every frame. flat: one plain colour (Option C).
+  const balls = new Map();
+  function ballSprite(m, r, blur, flat) {
+    r = Math.max(.25, Math.round(r * 4) / 4); blur = Math.round(blur * 2) / 2;
+    const k = m + '|' + r + '|' + blur + '|' + (flat ? 1 : 0); let b = balls.get(k); if (b) return b;
+    if (balls.size > 900) balls.clear();
+    const pad = Math.ceil(blur * 2.5) + 2, n = Math.ceil(2 * r) + 2 * pad, c = canvas(n), x = c.getContext('2d'), o = n / 2;
+    if (blur > 0) {
+      const t = canvas(n), tx = t.getContext('2d');
+      if (flat) { tx.fillStyle = m; tx.beginPath(); tx.arc(o, o, r, 0, Math.PI * 2); tx.fill(); } else glossBall(tx, o, o, r, glossOf(m));
+      x.filter = `blur(${blur}px)`; x.drawImage(t, 0, 0); x.filter = 'none';
+    } else if (flat) { x.fillStyle = m; x.beginPath(); x.arc(o, o, r, 0, Math.PI * 2); x.fill(); }
+    else glossBall(x, o, o, r, glossOf(m));
+    balls.set(k, b = { c, o }); return b;
+  }
+  // Desenfoque (a toggle): some of the balls, at random (by the particle's variant: each particle its own), out of
+  // focus: share, how many (0–1); amount, how much (in the design's pixels, the most; each one between 40 % and all of it).
+  // The middle one never: it is the one that becomes the flat dot.
+  let optBlur = { on: false, share: .4, amount: 10 }, optSig = '';
+  const hashU = (a, b) => { let h = Math.imul(a * 374761393 + b * 668265263 + 1013904223, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
   // the drawing of an option at g (target: a canvas to draw on again, or a new one)
-  function buildOpt(st, m, S, g, target) {
+  function buildOpt(st, m, S, g, target, variant = 0) {
     const out = target && target.width === S ? target : canvas(S), x = out.getContext('2d'), c = S / 2, O = OPTS[st];
-    const R = (S / 2 - 3 * S / SIZE) / OPT_PAD, k = R / O.end, s = O.at(Math.min(1, Math.max(0, g))), tones = glossOf(m.toLowerCase());
+    const R = (S / 2 - 3 * S / SIZE) / OPT_PAD, k = R / O.end, s = O.at(Math.min(1, Math.max(0, g))), flat = !O.gloss;
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, S, S);
-    if (O.gloss) {
-      for (const [dx, dy, d] of s.dots) glossBall(x, c + dx * k, c + dy * k, d / 2 * k, tones, k);
-      glossBall(x, c, c, s.mid / 2 * k, tones, k);
-      if (s.flat > 0) { x.globalAlpha = s.flat; x.fillStyle = m; x.beginPath(); x.arc(c, c, s.mid / 2 * k, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
-    } else {
-      x.fillStyle = m; x.beginPath();
-      for (const [dx, dy, d] of s.dots) { x.moveTo(c + dx * k + d / 2 * k, c + dy * k); x.arc(c + dx * k, c + dy * k, d / 2 * k, 0, Math.PI * 2); }
-      x.moveTo(c + s.mid / 2 * k, c); x.arc(c, c, s.mid / 2 * k, 0, Math.PI * 2); x.fill('nonzero');
-    }
+    const stamp = (cx, cy, r, blur) => { if (r < .2) return; const b = ballSprite(m, r, blur, flat); x.drawImage(b.c, cx - b.o, cy - b.o); };
+    s.dots.forEach(([dx, dy, d], i) => {
+      const blur = optBlur.on && hashU(variant * 31 + 7, i) < optBlur.share ? optBlur.amount * (.4 + .6 * hashU(variant * 31 + 9, i)) * k : 0;
+      stamp(c + dx * k, c + dy * k, d / 2 * k, blur);
+    });
+    // (the middle one, growing to the whole particle: drawn as it is, not stamped: it takes every size on the way)
+    const rm = s.mid / 2 * k;
+    if (flat) { x.fillStyle = m; x.beginPath(); x.arc(c, c, rm, 0, Math.PI * 2); x.fill(); } else glossBall(x, c, c, rm, glossOf(m.toLowerCase()));
+    if (s.flat > 0) { x.globalAlpha = s.flat; x.fillStyle = m; x.beginPath(); x.arc(c, c, rm, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
     return out;
   }
-  const optPool = []; let optUsed = 0; // (this frame's drawings of options part way: canvases used again frame after frame)
+  // Desplazamiento turbulento (a toggle): the drawing warped by a turbulent noise that flows, smooth (as After Effects'
+  // Turbulent Displace): each pixel read from a little way off, the way given by two layers of value noise moving with
+  // time. Amount: how far (a share of the drawing); scale: how fine the turbulence; speed. Each particle (variant) its
+  // own part of the noise. On the graphics card, every drawing of a frame on one sheet at once.
+  let optWarp = { on: false, amount: .3, scale: 1, speed: .5 };
+  const FS_W = `precision highp float;
+uniform sampler2D uTex; uniform vec2 uRes, uOff; uniform vec4 uCell; uniform float uT, uAmt, uFreq; uniform vec2 uSeed;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
+float fbm(vec2 p) { return n(p) * .6 + n(p * 2.03 + 7.1) * .3 + n(p * 4.1 + 3.3) * .1; }
+void main() {
+  vec2 uv = (gl_FragCoord.xy - uOff) / uRes, p = uv * uFreq + uSeed;
+  vec2 d = vec2(fbm(p + vec2(uT * .35, uT * .2)), fbm(p + vec2(5.2 - uT * .25, 1.3 + uT * .3))) - .5;
+  vec2 s = uv + d * uAmt;
+  float inside = step(0., s.x) * step(s.x, 1.) * step(0., s.y) * step(s.y, 1.);
+  gl_FragColor = texture2D(uTex, uCell.xy + s * uCell.zw) * inside;
+}`;
+  let progW = null, locW = null, wTex = null;
+  function warpInit() {
+    if (progW) return true; if (!glInit()) return false;
+    const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+    progW = gl.createProgram(); gl.attachShader(progW, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(progW, sh(gl.FRAGMENT_SHADER, FS_W)); gl.bindAttribLocation(progW, 0, 'p'); gl.linkProgram(progW);
+    locW = {}; for (const n of ['uTex', 'uRes', 'uOff', 'uCell', 'uT', 'uAmt', 'uFreq', 'uSeed']) locW[n] = gl.getUniformLocation(progW, n);
+    wTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, wTex);
+    for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+    return true;
+  }
+  const optPool = [], oSheets = []; let optUsed = 0; // (this frame's drawings of options part way: canvases used again frame after frame)
   function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1, g = 0, pool = null) {
-    if (isOpt(style)) return buildOpt(style, cols[0], S, g, pool);
+    if (isOpt(style)) return buildOpt(style, cols[0], S, g, pool, variant);
     if (style === 'i') return glInit() ? buildPhotoE(cols[0], variant, S, g, t, move) : buildPhoto(cols[0], variant, S);
     if (style === 'g') return buildGlyphs(cols[0], variant, t, move, S, g, seed, pool);
     const balls = layout(cols[0], variant, t, move, turb, style, seed);
@@ -831,7 +879,7 @@ void main() {
   const accentOf = (m, others, variant, style) => style === 'b' ? shade(m, 2) : others.length ? others[(variant * 3 + 1) % others.length] : shade(m, 2);
   window.PrismSprite = {
     // how many different drawings of a colour (E, built anew each: more of them)
-    get VARIANTS() { return this.style === 'e' ? 16 : this.style === 'i' ? 7 : isOpt(this.style) ? 1 : 6; },
+    get VARIANTS() { return this.style === 'e' ? 16 : this.style === 'i' ? 7 : isOpt(this.style) ? 8 : 6; }, // (Options: 8, each its own random blur and its own part of the turbulence)
     loadPhotos, // (Imágenes: where its pictures are)
     // the bubbles' motion as a loop of this many seconds at this speed (0: off), for a video that loops without a seam
     setLoop(seconds, speed) { const v = seconds > 0 ? seconds * speed : 0; if (v !== loopTau) { loopTau = v; live = new Map(); liveKey = ''; } },
@@ -947,19 +995,22 @@ void main() {
     // Drawn for each frame while part way through the change, not from drawings kept by steps: Imágenes always, Orbs
     // standing still (moving, every step of the movement is drawn anew already: _live). With 24 kept steps, and a
     // frame's budget for new ones, the change went in jumps: it read as framed against the smooth zoom.
-    _changing(anim, g) { return isOpt(this.style) ? g > 0 && g < 1 : !(anim && anim.move > 0) && (this.style === 'i' ? g > 0 : this.style === 'e' && g > 0 && g < 1); }, // (moving: every step is drawn anew already, _live)
+    _changing(anim, g) { return isOpt(this.style) ? (g > 0 && g < 1) || (optWarp.on && optWarp.amount > 0 && g < 1) : !(anim && anim.move > 0) && (this.style === 'i' ? g > 0 : this.style === 'e' && g > 0 && g < 1); }, // (moving: every step is drawn anew already, _live)
     // a prism in its change: the drawing's size (as big as it shows) and its step (fine: 512 across the change, so it
     // reads as continuous), and its key
     _photo(main, palette, variant, px, g) {
       const res = LIVE_RES.find(r => r >= px) || LIVE_RES[LIVE_RES.length - 1], m = main.toLowerCase(), gq = Math.round(g * 512) / 512, st = this.style;
       const cols = colsOf(m, (palette || []).map(x => x.toLowerCase()).filter(x => x !== m), variant, st, palette), sd = st === 'e' ? this.seed : 0;
-      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq, m, cols, sd, res, gq };
+      // (Options, warped: its moment too, 30 steps a second, and how they look)
+      const tw = isOpt(st) && optWarp.on ? '|' + Math.round(this.time * 30) / 30 + '|' + optSig : isOpt(st) ? '|' + optSig : '';
+      return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + tw, m, cols, sd, res, gq };
     },
-    _drawChange(q, variant) { if (isOpt(this.style)) { if (optUsed > 400) optUsed = 0; const c = optPool[optUsed] || (optPool[optUsed] = canvas(q.res)); optUsed++; return buildOpt(this.style, q.m, q.res, q.gq, c); } if (this.style === 'i') return buildPhotoE(q.m, variant, q.res, q.gq); eQ = 1; return build(q.cols, variant, 0, 0, 1, q.res, 'e', q.sd, q.gq); },
+    _drawChange(q, variant) { if (isOpt(this.style)) { if (optUsed > 400) optUsed = 0; const c = optPool[optUsed] || (optPool[optUsed] = canvas(q.res)); optUsed++; return buildOpt(this.style, q.m, q.res, q.gq, c, variant); } if (this.style === 'i') return buildPhotoE(q.m, variant, q.res, q.gq); eQ = 1; return build(q.cols, variant, 0, 0, 1, q.res, 'e', q.sd, q.gq); },
     // Before drawing a frame: the drawings of the prisms part way through their change, made at once on sheets (each
     // its own square, 2 px apart), copied out once a sheet. Every frame anew: they change with the zoom.
     prepareChange(palette, anim, reqs) {
       pLive = new Map(); optUsed = 0; // (Options: drawn as asked, in frames, on the canvases of the last frame)
+      if (isOpt(this.style)) return this._prepareOpt(palette, anim, reqs);
       if (!(this.style === 'i' || this.style === 'e') || !glInit()) return;
       const want = new Map();
       for (const [main, variant, px, g] of reqs) { if (!this._changing(anim, g)) continue; const q = this._photo(main, palette, variant, px, g); if (!want.has(q.k)) want.set(q.k, [q, variant]); }
@@ -984,6 +1035,57 @@ void main() {
         const sx = sheet.getContext('2d'); sx.clearRect(0, 0, sheet.width, sheet.height); sx.drawImage(glCv, 0, 0, w, h, 0, 0, w, h);
         for (const [[q], px0, py0] of put) pLive.set(q.k, [sheet, 1, px0, py0, q.res]);
       }
+    },
+    // Options in a frame: each drawing needed (part way through the change, or warped) drawn on a 2D sheet; warped, the
+    // sheet goes to the graphics card once and every drawing on it is warped there into its square, and copied out once.
+    _prepareOpt(palette, anim, reqs) {
+      const want = new Map();
+      for (const [main, variant, px, g] of reqs) { if (!this._changing(anim, g)) continue; const q = this._photo(main, palette, variant, px, g); if (!want.has(q.k)) want.set(q.k, [q, variant]); }
+      if (!want.size) return;
+      const warp = optWarp.on && optWarp.amount > 0 && warpInit(), GAP = 2, list = [...want.values()].sort((a, b) => b[0].res - a[0].res);
+      let used = 0;
+      while (list.length) {
+        const put = []; let x = 0, y = 0, shelf = 0, w = 0;
+        for (let i = 0; i < list.length;) {
+          const r = list[i][0].res; if (x + r > ATLAS) { x = 0; y += shelf + GAP; shelf = 0; }
+          if (y + r > ATLAS) break;
+          put.push([list[i], x, y]); x += r + GAP; shelf = Math.max(shelf, r); w = Math.max(w, x); list.splice(i, 1);
+        }
+        if (!put.length) break;
+        const h = y + shelf, flat = oSheets[used] || (oSheets[used] = canvas(2));
+        if (flat.width < w || flat.height < h) { flat.width = Math.max(flat.width, w); flat.height = Math.max(flat.height, h); }
+        const fx = flat.getContext('2d'); fx.clearRect(0, 0, flat.width, flat.height);
+        for (const [[q, variant], px0, py0] of put) { const d = buildOpt(this.style, q.m, q.res, q.gq, optPool[0]?.width === q.res ? optPool[0] : (optPool[0] = canvas(q.res)), variant); fx.drawImage(d, px0, py0); }
+        if (!warp) { used++; for (const [[q], px0, py0] of put) pLive.set(q.k, [flat, 1, px0, py0, q.res]); continue; }
+        // the warp: the sheet as a texture (bottom row first, premultiplied, as the canvas is), each square through FS_W
+        if (glCv.width < w || glCv.height < h) { glCv.width = Math.max(glCv.width, w); glCv.height = Math.max(glCv.height, h); }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, glCv.width, glCv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.useProgram(progW); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, wTex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, flat);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.uniform1i(locW.uTex, 0);
+        const FW = flat.width, FH = flat.height, T = this.time * optWarp.speed;
+        for (const [[q, variant], px0, py0] of put) {
+          const oy = glCv.height - py0 - q.res; gl.viewport(px0, oy, q.res, q.res);
+          gl.uniform2f(locW.uOff, px0, oy); gl.uniform2f(locW.uRes, q.res, q.res);
+          gl.uniform4f(locW.uCell, px0 / FW, 1 - (py0 + q.res) / FH, q.res / FW, q.res / FH);
+          gl.uniform1f(locW.uT, T); gl.uniform1f(locW.uAmt, optWarp.amount * .14); gl.uniform1f(locW.uFreq, 1.5 + optWarp.scale * 2.5);
+          gl.uniform2f(locW.uSeed, variant * 17.3 + 3.1, variant * 9.7 + 1.7);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        const sheet = pSheets[used] || (pSheets[used] = canvas(2)); used++;
+        if (sheet.width < w || sheet.height < h) { sheet.width = Math.max(sheet.width, w); sheet.height = Math.max(sheet.height, h); }
+        const sx = sheet.getContext('2d'); sx.clearRect(0, 0, sheet.width, sheet.height); sx.drawImage(glCv, 0, 0, w, h, 0, 0, w, h);
+        for (const [[q], px0, py0] of put) pLive.set(q.k, [sheet, 1, px0, py0, q.res]);
+      }
+    },
+    // the moment (seconds) the warp of Options is drawn at (the page sets it every frame)
+    time: 0,
+    // Options' Desenfoque and Desplazamiento turbulento: { blur: { on, share, amount }, warp: { on, amount, scale, speed } }
+    setOpt(o) {
+      if (o.blur) optBlur = { ...optBlur, ...o.blur }; if (o.warp) optWarp = { ...optWarp, ...o.warp };
+      const sg = JSON.stringify(optBlur); if (sg !== optSig) { optSig = sg; for (const k of [...cache.keys()]) if (k.startsWith('o')) cache.delete(k); }
     },
     prepare(palette, anim, reqs) {
       if (!anim || !(anim.move > 0) || this.style === 'g' || isOpt(this.style) || !glInit()) return;
