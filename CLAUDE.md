@@ -60,6 +60,11 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   blanco), va sobre papel negro, con Invertir y en oscuro (#FAFAFA sobre #111111); si es **oscuro**, sobre papel blanco,
   sin Invertir y en claro: nunca queda vacía (antes, un SVG blanco sobre el papel blanco no daba ningún punto). Después
   se puede cambiar a mano (`lookOf`, `image.paper`).
+  **La rueda subdivide**: hacia abajo, cada punto se parte en cuatro (sus cuartos de celda: la celda a la mitad), que
+  salen de su lugar al de cada uno y toman su propio tamaño; hacia arriba, cada cuatro se juntan en uno. Sigue a la
+  rueda (suavizado) y al soltarla se asienta en la mitad o el doble entero: Tamaño de la celda queda en ese valor (2 a
+  120 px). Las celdas van centradas en (i + ½) de celda desde el medio, así los cuartos de una son las celdas de la
+  grilla de la mitad; grano y desorden por nivel, siempre los mismos (`sub`, `screen`).
   **Un color**: #FAFAFA sobre #111111 o al revés (el toggle claro / oscuro); **CMYK**: cuatro tramas (cian, magenta,
   amarillo, negro, multiplicadas sobre #FAFAFA), cada una a su ángulo, con **Negro** (cuánto del gris va a la tinta
   negra). Parámetros: Tamaño de la celda, Ángulo, Forma (Círculo, Cuadrado, Rombo, Línea), Punto mínimo / máximo (el

@@ -221,20 +221,39 @@ function tone(f, ch, x, y) {
 }
 // ---------- the screens: dots on a grid at an angle, each as big as its tone (by area) ----------
 // [x, y, size] each, size the dot's diameter (or the line's thickness), in the design's pixels
+// The grid's cells are centred at (i + ½) of a cell from the middle, so a cell's four quarters are the cells of the grid
+// at half its size: subdividing (the wheel, `sub`) each dot splits into the four of its quarters, which leave its place
+// for their own, each growing or shrinking to its own tone; going back, the four gather into one. sub: how many halvings
+// from Tamaño de la celda (whole at rest; part way while the wheel turns).
+let sub = 0, subTo = 0;
 function screen(f, ch, angle, k) {
-  const out = [], c = S.cell, th = angle * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), cx = f.W / 2, cy = f.H / 2, n = Math.ceil(Math.hypot(f.W, f.H) / 2 / c) + 1;
-  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
-    let x = cx + i * c * cs - j * c * sn, y = cy + i * c * sn + j * c * cs;
-    if (x < -c || y < -c || x > f.W + c || y > f.H + c) continue;
+  const out = [], n = Math.floor(sub + 1e-9), fr = sub - n, C = S.cell * 2 ** -n, e = fr * fr * (3 - 2 * fr);
+  const th = angle * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), cx = f.W / 2, cy = f.H / 2, N = Math.ceil(Math.hypot(f.W, f.H) / 2 / C) + 1;
+  // a dot of the grid of cell c (level L: its own grain and place, the same at whatever moment it shows), at grid
+  // position (u, v): [x, y, size]
+  const dot = (u, v, c, i, j, L) => {
+    let x = cx + u * cs - v * sn, y = cy + u * sn + v * cs;
     let t = clamp((clamp(tone(f, ch, x, y)) - .5) * S.contrast + .5 + S.bright);
     if (S.invert) t = 1 - t;
     // (the smallest dot only where there is some tone, or everywhere with Punto mínimo: the speckle of the paper)
     let s = t < .004 ? S.dotMin * .5 : S.dotMin + (S.dotMax - S.dotMin) * Math.sqrt(t);
     // Grano: each dot a little bigger or smaller; Desorden: a little off its place
-    s *= 1 + S.grain * (hash(i, j, k) - .5) * 1.4;
-    if (s * c < .35) continue;
-    x += (hash(i, j, k + 11) - .5) * S.jitter * c; y += (hash(i, j, k + 23) - .5) * S.jitter * c;
-    out.push(x, y, s * c);
+    const kk = k + L * 977;
+    s *= 1 + S.grain * (hash(i, j, kk) - .5) * 1.4;
+    x += (hash(i, j, kk + 11) - .5) * S.jitter * c; y += (hash(i, j, kk + 23) - .5) * S.jitter * c;
+    return [x, y, Math.max(0, s * c)];
+  };
+  const push = (x, y, d) => { if (d >= .35 && x > -d && y > -d && x < f.W + d && y < f.H + d) out.push(x, y, d); };
+  for (let i = -N; i < N; i++) for (let j = -N; j < N; j++) {
+    const u = (i + .5) * C, v = (j + .5) * C;
+    if (Math.abs(u) > N * C + C || Math.abs(v) > N * C + C) continue;
+    const P = dot(u, v, C, i, j, n);
+    if (fr < 1e-4) { push(P[0], P[1], P[2]); continue; }
+    // the four quarters, out of the dot's place to their own (on a smooth step)
+    for (const a of [0, 1]) for (const b of [0, 1]) {
+      const Q = dot(u + (a - .5) * C / 2, v + (b - .5) * C / 2, C / 2, 2 * i + a, 2 * j + b, n + 1);
+      push(P[0] + (Q[0] - P[0]) * e, P[1] + (Q[1] - P[1]) * e, P[2] + (Q[2] - P[2]) * e);
+    }
   }
   return { dots: out, th };
 }
@@ -298,14 +317,35 @@ function draw() {
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   drawPlan(cv.getContext('2d'), k * dpr);
   const n = plan.layers.reduce((a, L) => a + L.dots.length / 3, 0);
-  $('#stats').textContent = `${Math.round(n).toLocaleString('es')} puntos · ${plan.W} × ${plan.H} px${S.mode === 'cmyk' ? ' · CMYK' : ''}`;
+  $('#stats').textContent = `${Math.round(n).toLocaleString('es')} puntos · celda ${(S.cell * 2 ** -sub).toFixed(1)} px · ${plan.W} × ${plan.H} px${S.mode === 'cmyk' ? ' · CMYK' : ''}`;
 }
 new ResizeObserver(schedule).observe(view);
+// The wheel: down, each dot splits in four (the cell halves); up, every four gather into one. It follows the wheel (the
+// drawing eases after it) and, once the wheel stops, settles on the nearest whole halving: the cell is then
+// Tamaño de la celda's new value. (2 to 120 px.)
+let subRaf = 0, subIdle = 0;
+function subTick() {
+  const d = subTo - sub; sub = Math.abs(d) < .002 ? subTo : sub + d * .22;
+  draw();
+  const idle = performance.now() - subIdle > 160;
+  if (idle && !Number.isInteger(subTo)) subTo = Math.round(subTo); // (the wheel stopped: to the nearest whole halving)
+  else if (idle && sub === subTo) {
+    if (subTo !== 0) { S.cell = clamp(S.cell * 2 ** -subTo, 2, 120); sub = subTo = 0; sync(); }
+    subRaf = 0; return;
+  }
+  subRaf = requestAnimationFrame(subTick);
+}
+view.addEventListener('wheel', e => {
+  e.preventDefault();
+  const lo = Math.log2(S.cell / 120), hi = Math.log2(S.cell / 2);
+  subTo = clamp(subTo + e.deltaY * .004, lo, hi); subIdle = performance.now();
+  if (!subRaf) subRaf = requestAnimationFrame(subTick);
+}, { passive: false });
 
 // ---------- panel ----------
 const pct = v => Math.round(v * 100) + '%', deg = v => Math.round(v) + '°';
 const SLIDERS = {
-  cell: { label: 'Tamaño de la celda', min: 3, max: 60, step: .5, fmt: v => v.toFixed(1) + ' px' },
+  cell: { label: 'Tamaño de la celda', min: 2, max: 120, step: .5, fmt: v => v.toFixed(1) + ' px' },
   angle: { label: 'Ángulo', min: 0, max: 90, step: 1, fmt: deg },
   dotMin: { label: 'Punto mínimo', min: 0, max: .6, step: .01, fmt: pct },
   dotMax: { label: 'Punto máximo', min: .2, max: 1.6, step: .01, fmt: pct },
