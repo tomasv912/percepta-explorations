@@ -760,19 +760,25 @@ void main() {
     }
     subCache.set(key, out); return out;
   }
-  function gathered(r, u) {
+  // the grid of B and C: the finest level of A's quadtree, turned, each dot a little larger or smaller than its share
+  // ([x, y, diameter, distance from the middle]), built once for each setting
+  function gridBase(r) {
     const key = [r, optSub.levels, optSub.rot, optSub.gap, optSub.size].join('|');
-    if (gathered.key !== key) {
+    if (gridBase.key !== key) {
       const top = Math.max(1, optSub.levels), L = subLevel(r, top), m = 2 ** top, th = optSub.rot * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), f = (1 - optSub.gap) * optSub.size;
-      gathered.base = [];
+      gridBase.base = [];
       for (let q = 0, i = 0; q < m * m * 3; q += 3, i++) {
         // (each a little larger or smaller than its share, its own way)
         const d = L[q + 2] * f * (.88 + .24 * hashU(i, 17)); if (d < .5) continue;
         const x = L[q] * cs - L[q + 1] * sn, y = L[q] * sn + L[q + 1] * cs;
-        gathered.base.push([x, y, d, Math.hypot(x, y)]);
+        gridBase.base.push([x, y, d, Math.hypot(x, y)]);
       }
-      gathered.key = key; gathered.cell = 2 * r / m;
+      gridBase.key = key; gridBase.cell = 2 * r / m;
     }
+    return gridBase;
+  }
+  function gathered(r, u) {
+    gathered.base = gridBase(r).base; gathered.cell = gridBase.cell;
     // The core's edge runs out from the middle at one pace (r·u; a little past r at the end, so the last ones are in by
     // then). The dots it nears (within reach, a few cells) lean toward it, the nearer the more, and swell a little: drawn
     // with the core as goo, so a neck grows between them and it, and they flow in. The rest wait where they are.
@@ -786,6 +792,34 @@ void main() {
       dots.push([x * k, y * k, dd, near > 0]);
     }
     return { dots, mid: 2 * Math.min(r, core), flat: 0, goo: .3 * gathered.cell * on * off, gooOnly: true };
+  }
+  // G (shown as "Option C"): a metaball. A small dot in the middle (in the room between the four nearest) grows by
+  // taking the others in, the nearest first, the outermost at the very end: each leaves its place at its turn and is
+  // drawn into it, faster and faster, as a drop into a larger one; the core grows by what it has taken (its area is the
+  // seed's plus theirs, scaled so that all of them make the whole disc). Every dot is a field
+  // (½·e^(−(distance − its radius)/w), so alone it is exactly its circle) and the drawing is where the fields add up
+  // past ½: a dot on its way and the core, or two on their way side by side, grow a neck between them and run into
+  // each other. The ones still waiting are drawn as their own circles only (no field: they stay apart and crisp).
+  // w is the same for every dot, in the design's pixels: the edge is as sharp for a small dot as for the core.
+  const sstep = t => (t = Math.min(1, Math.max(0, t))) * t * (3 - 2 * t);
+  const META_GO = .78, META_T = .22; // (when the outermost leaves; how long a dot takes to go in)
+  function metaballs(r, u) {
+    const { base, cell } = gridBase(r), w = .35 * cell, seed = .22 * cell, balls = [];
+    if (metaballs.key !== gridBase.key) { metaballs.key = gridBase.key; metaballs.top = Math.max(1e-9, ...base.map(q => q[3])); metaballs.area = base.reduce((t, q) => t + q[2] * q[2], 0); }
+    const top = metaballs.top; let took = 0;
+    const go = base.map(([, , d, rho]) => { const t = (u - META_GO * rho / top) / META_T, tau = Math.min(1, Math.max(0, t)); took += d * d * sstep(tau); return tau; });
+    const rc = Math.sqrt(seed * seed + (r * r - seed * seed) * Math.min(1, took / metaballs.area));
+    base.forEach(([x, y, d, rho], i) => {
+      const tau = go[i];
+      if (tau <= 0) { balls.push([x, y, d, 0, i]); return; } // (waiting where it is)
+      if (tau >= 1) return; // (in)
+      // (drawn in, faster and faster, to well inside the core; it shrinks as it goes under the core's edge)
+      const to = rho + (.4 * rc - rho) * tau * tau, k = rho > 0 ? to / rho : 0, ri = d / 2;
+      const p = Math.max(sstep((rc - to) / (ri + 2 * w)), sstep((tau - .8) / .2));
+      if (p >= 1) return;
+      balls.push([x * k, y * k, d * (1 - p), sstep(tau / .3) * (1 - p), i]);
+    });
+    return { meta: true, core: rc, w, balls, dots: [], mid: 0, flat: 0 };
   }
   function subdivided(r, sub) {
     const top = Math.max(1, optSub.levels); sub = Math.max(0, Math.min(top, sub));
@@ -833,6 +867,7 @@ void main() {
     // stays the disc's), and they run into each other and into the core as goo (blurred and cut back to a hard edge:
     // where two come close a neck grows between them). No levels, no steps: one motion from the grid to the disc.
     of: { end: 136, gloss: false, at: u => gathered(136, u) },
+    og: { end: 136, gloss: false, at: u => metaballs(136, u) },
     // D: eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat colour
     // from 25 % to 75 %
     od: { end: 118, gloss: true, at: u => ({ dots: ORBIT.map(([x, y, d]) => [x * (1 - u), y * (1 - u), d]), mid: 96 + 140 * u, flat: win(u, .25, .75) }) },
@@ -894,6 +929,7 @@ void main() {
     // (gooOnly: only the dots marked for it go through the goo; the others are drawn as they are)
     const stamp = (cx, cy, r, blur, inGoo = true) => { if (r < .2) return; const b = ballSprite(m, r, blur, flat); (inGoo || !s.gooOnly ? dst : x).drawImage(b.c, cx - b.o, cy - b.o); };
     const amp = optWarp.on ? optWarp.amount * 24 * (1 - Math.min(1, Math.max(0, g))) : 0; // (design px; none at the flat dot)
+    if (s.meta) return drawMeta(out, x, s, m, S, k, c, amp, variant);
     s.dots.forEach(([dx, dy, d, inGoo], i) => {
       // (mixed: of the ones out of focus, each its own amount, from barely to all of Cuánto, more of them a little)
       const blur = optBlur.on && hashU(variant * 31 + 7, i) < optBlur.share ? optBlur.amount * (.06 + .94 * Math.pow(hashU(variant * 31 + 9, i), 1.6)) * k : 0;
@@ -909,6 +945,60 @@ void main() {
     if (flat) { x.fillStyle = m; x.beginPath(); x.arc(mx, my, rm, 0, Math.PI * 2); x.fill(); } else glossBall(x, mx, my, rm, glossOf(m.toLowerCase()));
     if (s.flat > 0) { x.globalAlpha = s.flat; x.fillStyle = m; x.beginPath(); x.arc(mx, my, rm, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
     return out;
+  }
+  // Option C's drawing: the fields added on a layer (white, 'lighter'), cut at ½ (url(#pmeta…), its slope set so the
+  // edge is about a pixel wide at this size), each dot's own circle over it, then all of it in the particle's colour
+  function drawMeta(out, x, s, m, S, k, c, amp, variant) {
+    const w = s.w * k, at = (i, dx, dy) => { if (!amp) return [c + dx * k, c + dy * k]; const [wx, wy] = wander(variant, i, dx, dy); return [c + (dx + wx * amp) * k, c + (dy + wy * amp) * k]; };
+    let mx = c, my = c; if (amp) { const [wx, wy] = wander(variant, 99, 0, 0); mx += wx * amp * .5 * k; my += wy * amp * .5 * k; }
+    const rc = s.core * k;
+    if (w > .15 && gooReady()) {
+      const L = gooLayer(S); L.globalCompositeOperation = 'lighter';
+      for (const [dx, dy, d, a, i] of s.balls) {
+        if (a < .004 || d * k < .3) continue;
+        const [cx, cy] = at(i, dx, dy), b = fieldSprite(d / 2 * k, w);
+        L.globalAlpha = a; L.drawImage(b.c, cx - b.o, cy - b.o);
+      }
+      if (rc > 0) { L.globalAlpha = 1; L.fillStyle = fieldFill(L, mx, my, rc, w); L.beginPath(); L.arc(mx, my, rc + FIELD_OUT * w, 0, Math.PI * 2); L.fill(); }
+      L.globalAlpha = 1; L.globalCompositeOperation = 'source-over';
+      x.filter = `url(#${metaCut(2 * w)})`; x.drawImage(L.canvas, 0, 0); x.filter = 'none';
+    } else if (rc > 0) { x.fillStyle = '#fff'; x.beginPath(); x.arc(mx, my, rc, 0, Math.PI * 2); x.fill(); }
+    x.fillStyle = '#fff';
+    for (const [dx, dy, d, , i] of s.balls) { const r = d / 2 * k; if (r < .2) continue; const [cx, cy] = at(i, dx, dy); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); }
+    x.globalCompositeOperation = 'source-in'; x.fillStyle = m; x.fillRect(0, 0, S, S); x.globalCompositeOperation = 'source-over';
+    return out;
+  }
+  // a dot's field, ½·e^(−(d − r)/w), as a radial gradient (1 inside, out to where it is under a 255th): stops close
+  // enough that the straight lines between them keep the ½ line where it is
+  const FIELD_OUT = Math.log(127.5);
+  function fieldFill(x, cx, cy, r, w) {
+    const R = r + FIELD_OUT * w, in0 = Math.max(0, r - w * Math.LN2), g = x.createRadialGradient(cx, cy, 0, cx, cy, R);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    for (let j = 0; j <= 24; j++) { const d = in0 + (R - in0) * j / 24; g.addColorStop(Math.min(1, d / R), `rgba(255,255,255,${Math.min(1, .5 * Math.exp(-(d - r) / w)).toFixed(4)})`); }
+    return g;
+  }
+  const fields = new Map();
+  function fieldSprite(r, w) {
+    r = Math.round(r * 4) / 4; w = Math.round(w * 10) / 10;
+    const key = r + '|' + w; let b = fields.get(key); if (b) return b;
+    if (fields.size > 1500) fields.clear();
+    const R = r + FIELD_OUT * w, n = Math.ceil(2 * R) + 2, cv = canvas(n), x = cv.getContext('2d'), o = n / 2;
+    x.fillStyle = fieldFill(x, o, o, r, w); x.beginPath(); x.arc(o, o, R, 0, Math.PI * 2); x.fill();
+    fields.set(key, b = { c: cv, o }); return b;
+  }
+  // the cut at ½ with slope K (alpha × K − (K − 1)/2: the field's slope at ½ is 1/(2w) a pixel, so K = 2w makes the edge
+  // a pixel wide): one filter in the page per K, K rounded to 3 %
+  const cuts = new Set();
+  function metaCut(K) {
+    K = Math.max(1, K); K = K < 4 ? Math.round(K * 4) / 4 : +Math.exp(Math.round(Math.log(K) * 33) / 33).toFixed(2);
+    const id = 'pmeta' + String(K).replace('.', '_');
+    if (!cuts.has(id)) {
+      cuts.add(id);
+      const d = document.createElement('div'); d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      d.innerHTML = `<svg width="0" height="0"><filter id="${id}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 ${K} ${(.5 - .5 * K).toFixed(4)}"/></filter></svg>`;
+      document.body.appendChild(d);
+    }
+    return id;
   }
   // the goo's cut: alpha × 24 − 11 (the edge where the blur is at about half), colour kept; one filter in the page
   let gooOk = null; const gooLayers = new Map();

@@ -151,9 +151,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option A** (por defecto) y **Option B**. **Por ahora solo se ofrecen estas dos** (a pedido): la **A** es la que era E
-  (`'oe'`) y la **B** es nueva (`'of'`); las viejas A–D siguen en el código y en la barra, con `hidden` ("(vieja)"), y
-  `PTYPES` es `['oe', 'of']`; un preset con otra abre la A. Cada píxel es un punto de color hasta **Morph desde**.
+  **Option A** (por defecto), **Option B** y **Option C**. **Por ahora solo se ofrecen estas tres** (a pedido): la **A** es la que era E
+  (`'oe'`), la **B** (`'of'`) y la **C** (`'og'`, metaball) son nuevas; las viejas A–D siguen en el código y en la barra, con `hidden` ("(vieja)"), y
+  `PTYPES` es `['oe', 'of', 'og']`; un preset con otra abre la A. Cada píxel es un punto de color hasta **Morph desde**.
 - **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×17 por defecto:
   menos, son puntos) y **Morph hasta** (×285: enteras); entre los dos se reparte **toda** la animación de la partícula,
   pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
@@ -180,7 +180,14 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   puntos de adentro hacia afuera; los que tiene cerca (a 3 celdas) se inclinan hacia él y se hinchan un poco, y se dibujan
   con él como **goo** (desenfoque + umbral, `url(#pgoo)`, `gooOnly`: solo esos; los demás esperan nítidos en su lugar), así
   crece un cuello entre ellos y el núcleo. Cada punto un poco más grande o más chico (±12 %). Antes se probó que todos se
-  hincharan y fueran al centro a la vez: se fundían en el primer 10 % y después nada cambiaba (una pausa). **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
+  hincharan y fueran al centro a la vez: se fundían en el primer 10 % y después nada cambiaba (una pausa).
+  **G** (la que se ofrece como **Option C**, `metaballs`): una **metaball** con la misma grilla (mismos parámetros). Un punto
+  chico en el medio crece **sumando** a los demás, los de adentro primero y los de afuera al final: cada uno sale de su
+  lugar en su turno y entra cada vez más rápido, como una gota a otra más grande; el núcleo crece por el área que se
+  tragó (al final, el disco entero). Es un campo de verdad: cada punto suma ½·e^(−(distancia − radio)/w) y se dibuja
+  donde la suma pasa de ½ (`fieldSprite` sumados con 'lighter' y cortados por un filtro `url(#pmeta…)`, `metaCut`, de
+  pendiente 2w: el borde mide ~1 px en todo tamaño, `drawMeta`); así crecen cuellos entre el núcleo y los que llegan, y
+  entre los que viajan juntos. Los que esperan son solo su círculo (sin campo): quedan separados y nítidos. **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
   sombras ni relieve (el shading de la marca, Figma 6263:850, `GLOSS` / `glossBall`, sigue en el código sin usarse). Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px
   del diseño; la central nunca), **mixto**: cada una con su cantidad, de casi nada a todo Cuánto (más con poco; el sello
