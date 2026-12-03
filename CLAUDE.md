@@ -54,15 +54,16 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   perfecta, quedan puntos sueltos y todo llega exacto a su lugar; los dos tramos suman un solo ángulo (si se superponen, el giro sigue parejo; por defecto, Entrada
   suave y Salida suave: un solo giro, más rápido de canto); después **Imagen**. Cada transición guarda sus tramos (`SETS`, `S.phAll`); **Ctrl / ⌘ Z** deshace y Ctrl Shift Z / Ctrl Y rehace. Exporta MP4 2K / Full HD. (No es la
   "Transition" descartada: esta la pidieron así.)
-- `halftone/` — **Halftone**: una imagen (SVG, PNG o JPG: subir, arrastrar o pegar) o un **texto** escrito ahí (cada /
-  es un salto de línea; letra Serif, Sans o Mono) en trama de semitono, **vectorial** (cada punto es una figura).
+- `halftone/` — **Halftone**: una **imagen** (SVG, PNG o JPG: subir, arrastrar o pegar; **nunca texto**, se sacó a pedido)
+  en trama de semitono, **vectorial** (cada punto es una figura). Arranca con la lupa (`halftone/default.png`).
   **Un color**: #FAFAFA sobre #111111 o al revés (el toggle claro / oscuro); **CMYK**: cuatro tramas (cian, magenta,
   amarillo, negro, multiplicadas sobre #FAFAFA), cada una a su ángulo, con **Negro** (cuánto del gris va a la tinta
   negra). Parámetros: Tamaño de la celda, Ángulo, Forma (Círculo, Cuadrado, Rombo, Línea), Punto mínimo / máximo (el
   punto crece por área con el tono), Contraste, Brillo, Suavizado (el promedio de cada celda), Grano (cada punto un poco
-  más grande o más chico), Desorden (un poco fuera de lugar), Semilla, Invertir. Descarga PNG / JPG (1×, 2×, 4×) o SVG,
-  con o sin fondo; como toda descarga del repo, recortada a su contenido (`toolbar.js`). No es la "Separaciones"
-  descartada (esa usaba las tintas de la marca): este CMYK lo pidieron así.
+  más grande o más chico), Desorden (un poco fuera de lugar), Semilla, Ancho del diseño, Invertir. **Exportar como en
+  Pixel**: ×1 / ×2 / ×4, **PNG** (sin fondo), **JPG** (con fondo), **SVG** (vectorial, sin fondo); como toda descarga del
+  repo, recortada a su contenido (`toolbar.js`). No es la "Separaciones" descartada (esa usaba las tintas de la marca):
+  este CMYK lo pidieron así.
 - `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Transiciones · Halftone; sumar una herramienta: `EXPLORATIONS`;
   sin Home), paletas, toggle claro / oscuro, panel DialKit, presets compartidos entre mitades, etc. `photo-preset/`
   sigue, sin enlaces: se abre por su dirección.

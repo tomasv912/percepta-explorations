@@ -6,7 +6,6 @@
 <title>Halftone</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-@font-face { font-family: "ABC Areal Mono"; src: url("../fonts/ABCArealMono-Regular.ttf") format("truetype"); font-display: swap; }
 :root {
   --page: #f4f2ee;
   --stage: #e9e6e0;
@@ -125,13 +124,10 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
   <aside>
     <div class="controls">
       <section>
-        <h2>Fuente</h2>
-        <div class="seg" data-key="src" aria-label="Fuente"><button data-v="text">Texto</button><button data-v="image">Imagen</button></div>
+        <h2>Imagen</h2>
         <button class="btn" id="upload" title="SVG, PNG o JPG (también podés arrastrarlo o pegarlo)">Subir SVG o imagen</button>
         <input type="file" id="file" accept="image/svg+xml,image/png,image/jpeg,image/webp,.svg" hidden>
-        <div class="row" id="text-row" style="grid-template-columns:56px 1fr"><span>Texto</span><input class="text" id="text" aria-label="Texto" title="Cada / es un salto de línea"></div>
-        <div class="row" id="font-row" style="grid-template-columns:56px 1fr"><span>Letra</span><label class="swatch"><select id="font" aria-label="Letra" style="border:0;background:none;font:inherit;color:inherit;width:100%"><option value="serif">Serif</option><option value="sans">Sans (Inter)</option><option value="mono">Mono (Areal)</option></select></label></div>
-        <p class="hint" id="src-hint">Escribí el texto; cada / es un salto de línea.</p>
+        <p class="hint" id="src-hint">Subí un SVG, PNG o JPG (o arrastralo, o pegalo).</p>
       </section>
       <section>
         <h2>Modo</h2>
@@ -152,6 +148,7 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
         <div id="sl-grain"></div>
         <div id="sl-jitter"></div>
         <div id="sl-seed"></div>
+        <div id="sl-width"></div>
       </section>
       <section id="cmyk-sec">
         <h2>CMYK</h2>
@@ -163,56 +160,47 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
       </section>
     </div>
     <footer>
-      <div id="sl-width"></div>
-      <div class="row" style="grid-template-columns:56px 1fr"><span>Escala</span><label class="swatch"><select id="scale" aria-label="Escala" style="border:0;background:none;font:inherit;color:inherit;width:100%"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label></div>
-      <div class="row" style="grid-template-columns:56px 1fr"><span>Formato</span><label class="swatch"><select id="fmt" aria-label="Formato" style="border:0;background:none;font:inherit;color:inherit;width:100%"><option value="png">PNG</option><option value="jpg">JPG</option><option value="svg">SVG (vector)</option></select></label></div>
-      <label class="check" id="transp-row" title="PNG o SVG: sin el fondo, solo la trama"><input type="checkbox" data-check="transparent"> Sin fondo</label>
-      <button class="btn big primary" id="download">Descargar</button>
+      <div class="seg" data-key="expScale" aria-label="Resolución al exportar" title="Resolución de PNG y JPG">
+        <button data-v="1">×1</button><button data-v="2">×2</button><button data-v="4">×4</button>
+      </div>
+      <button class="btn primary big" id="png" title="Sin fondo: solo la trama">Exportar PNG</button>
+      <button class="btn big" id="jpg" title="Con el fondo">Exportar JPG</button>
+      <button class="btn big" id="svg" title="Vectorial, sin fondo">Exportar SVG</button>
     </footer>
   </aside>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
-// Halftone: a picture (an SVG, a PNG / JPG, or text typed here) turned into a halftone screen, drawn as vector dots: one
+// Halftone: a picture (an SVG, a PNG or a JPG; it starts with a magnifying glass) turned into a halftone screen, drawn as vector dots: one
 // colour (#FAFAFA on #111111 or the other way round) or the four process colours (CMYK, each screen at its own angle),
 // to download as PNG, JPG or SVG.
 const $ = s => document.querySelector(s);
 const WHITE = '#FAFAFA', BLACK = '#111111';
 // the process inks (on the light background, multiplied over each other as on paper)
 const INKS = { C: '#00A3E0', M: '#E5007E', Y: '#FFE500', K: '#111111' };
-const DEFAULTS = { src: 'text', text: 'Percepta is on a mission / to help enterprises in / critical industries / actualize AI transformation.', font: 'serif',
+const DEFAULTS = {
   mode: 'mono', dark: true, invert: false, cell: 7, angle: 45, shape: 'circle', dotMin: .06, dotMax: .95, contrast: 1.15, bright: 0, smooth: .5,
-  grain: .22, jitter: .08, seed: 1, aC: 15, aM: 75, aY: 0, aK: 45, gcr: .7, width: 2000, scale: 2, fmt: 'png', transparent: false };
+  grain: .22, jitter: .08, seed: 1, aC: 15, aM: 75, aY: 0, aK: 45, gcr: .7, width: 2000, expScale: '2' };
 const S = structuredClone(DEFAULTS);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 // a stable random number per screen cell (so a change of one setting doesn't reshuffle the grain)
 const hash = (i, j, k) => { let h = Math.imul(i * 374761393 + j * 668265263 + k * 1442695041 + S.seed * 974634, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 
 // ---------- the source, as a picture of the design's width ----------
-let image = null, imageName = 'halftone';
-const FONTS = { serif: 'Georgia, "Times New Roman", "DejaVu Serif", serif', sans: 'Inter, system-ui, sans-serif', mono: '"ABC Areal Mono", "JetBrains Mono", monospace' };
-// the source drawn black on transparent (text) or as it is (a picture), W wide; and its height
+let image = null, imageName = 'lupa';
+// the picture, W wide (its height in proportion); none yet: a blank sheet
 function sourceCanvas(W) {
   const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
-  if (S.src === 'image' && image) {
-    const H = Math.max(1, Math.round(W * image.h / image.w)); c.width = W; c.height = H;
-    x.imageSmoothingQuality = 'high'; x.drawImage(image.el, 0, 0, W, H); return c;
-  }
-  // text: the longest line as wide as 92 % of it, the lines 1.12 apart, a margin round them
-  const lines = (S.text || ' ').split('/').map(l => l.trim()), probe = 100;
-  x.font = `400 ${probe}px ${FONTS[S.font]}`;
-  const wide = Math.max(1, ...lines.map(l => x.measureText(l).width)), F = W * .92 / wide * probe, lh = F * 1.12, pad = F * .45;
-  c.width = W; c.height = Math.max(1, Math.round(lines.length * lh + pad * 2));
-  x.font = `400 ${F}px ${FONTS[S.font]}`; x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  lines.forEach((l, i) => x.fillText(l, W / 2, pad + lh * (i + .5)));
-  return c;
+  if (!image) { c.width = W; c.height = Math.round(W * .6); return c; }
+  const H = Math.max(1, Math.round(W * image.h / image.w)); c.width = W; c.height = H;
+  x.imageSmoothingQuality = 'high'; x.drawImage(image.el, 0, 0, W, H); return c;
 }
 // what the screens read: per pixel, how dark (one colour) or how much of each ink (CMYK), from the source softened
 // by Suavizado (a share of the cell: the dot takes the average of its own patch)
 let field = null, fieldKey = '';
 function readField() {
-  const key = [S.src, S.text, S.font, image && image.id, S.width, S.cell, S.smooth].join('|');
+  const key = [image && image.id, S.width, S.cell, S.smooth].join('|');
   if (field && fieldKey === key) return field;
   const src = sourceCanvas(Math.round(S.width)), W = src.width, H = src.height, b = document.createElement('canvas'); b.width = W; b.height = H;
   const x = b.getContext('2d', { willReadFrequently: true }), blur = S.smooth * S.cell * .6;
@@ -343,11 +331,6 @@ for (const [key, d] of Object.entries(SLIDERS)) {
 }
 document.querySelectorAll('.seg[data-key]').forEach(seg => seg.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S[seg.dataset.key] = b.dataset.v; sync(); } }));
 document.querySelectorAll('[data-check]').forEach(inp => inp.addEventListener('change', () => { S[inp.dataset.check] = inp.checked; sync(); }));
-$('#text').addEventListener('input', e => { S.text = e.target.value; sync(); });
-$('#text').addEventListener('change', e => { S.text = e.target.value; sync(); });
-$('#font').addEventListener('change', e => { S.font = e.target.value; sync(); });
-$('#scale').addEventListener('change', e => { S.scale = +e.target.value; });
-$('#fmt').addEventListener('change', e => { S.fmt = e.target.value; sync(); });
 const syncTheme = PerceptaTheme(view, () => S.dark, d => { S.dark = d; if (S.mode === 'cmyk') toast('CMYK va siempre sobre #FAFAFA'); sync(); });
 function sync() {
   for (const key of Object.keys(SLIDERS)) {
@@ -358,11 +341,9 @@ function sync() {
   }
   document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[seg.dataset.key])));
   document.querySelectorAll('[data-check]').forEach(inp => inp.checked = S[inp.dataset.check]);
-  if ($('#text').value !== S.text) $('#text').value = S.text;
-  $('#font').value = S.font; $('#scale').value = S.scale; $('#fmt').value = S.fmt;
-  const vis = (el, on) => { if (el.hidden === on) el.hidden = !on; }, text = S.src === 'text', cmyk = S.mode === 'cmyk';
-  vis($('#text-row'), text); vis($('#font-row'), text); vis($('#upload'), !text); $('#src-hint').textContent = text ? 'Escribí el texto; cada / es un salto de línea.' : (image ? `${imageName}. También podés arrastrar o pegar otra.` : 'Subí un SVG, PNG o JPG (o arrastralo, o pegalo).');
-  vis($('#cmyk-sec'), cmyk); vis($('#sl-angle'), !cmyk); vis($('#transp-row'), S.fmt !== 'jpg');
+  const vis = (el, on) => { if (el.hidden === on) el.hidden = !on; }, cmyk = S.mode === 'cmyk';
+  $('#src-hint').textContent = image ? `${imageName}. Subí, arrastrá o pegá otra (SVG, PNG o JPG).` : 'Subí un SVG, PNG o JPG (o arrastralo, o pegalo).';
+  vis($('#cmyk-sec'), cmyk); vis($('#sl-angle'), !cmyk);
   $('#mode-hint').textContent = cmyk ? 'Cuatro tramas (cian, magenta, amarillo, negro), cada una a su ángulo, sobre #FAFAFA.' : (S.dark ? '#FAFAFA sobre #111111.' : '#111111 sobre #FAFAFA.') + ' El toggle de abajo a la derecha los da vuelta.';
   frame.style.background = cmyk || !S.dark ? WHITE : BLACK; syncTheme();
   schedule();
@@ -382,7 +363,7 @@ async function openFile(file) {
     url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
   } else url = URL.createObjectURL(file);
   const el = new Image();
-  el.onload = () => { image = { el, w: el.naturalWidth, h: el.naturalHeight, id: Math.random() }; imageName = file.name.replace(/\.[^.]+$/, '') || 'halftone'; S.src = 'image'; sync(); };
+  el.onload = () => { image = { el, w: el.naturalWidth, h: el.naturalHeight, id: Math.random() }; imageName = file.name.replace(/\.[^.]+$/, '') || 'halftone'; sync(); };
   el.onerror = () => toast('No se pudo leer la imagen.');
   el.src = url;
 }
@@ -395,20 +376,25 @@ addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])][0
 
 // ---------- download ----------
 function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-$('#download').addEventListener('click', async () => {
+// as Pixel: PNG the screen alone (transparent round it), JPG on its background, SVG vector without background
+const fileName = () => `halftone-${imageName}-${S.mode === 'cmyk' ? 'cmyk' : S.dark ? 'claro-sobre-negro' : 'negro-sobre-claro'}${S.expScale === '1' ? '' : '@' + S.expScale + 'x'}`;
+async function raster(type, noBg) {
   makePlan();
-  const name = `${S.src === 'text' ? 'halftone' : imageName}-${S.mode === 'cmyk' ? 'cmyk' : S.dark ? 'claro-sobre-negro' : 'negro-sobre-claro'}`, noBg = S.transparent && S.fmt !== 'jpg';
-  if (S.fmt === 'svg') return download(name + '.svg', new Blob([planSVG(noBg)], { type: 'image/svg+xml' }));
-  const k = S.scale, c = document.createElement('canvas'); c.width = Math.round(plan.W * k); c.height = Math.round(plan.H * k);
+  const k = +S.expScale, c = document.createElement('canvas'); c.width = Math.round(plan.W * k); c.height = Math.round(plan.H * k);
   drawPlan(c.getContext('2d'), k, noBg);
-  const blob = await new Promise(r => c.toBlob(r, S.fmt === 'jpg' ? 'image/jpeg' : 'image/png', .95));
-  download(`${name}.${S.fmt}`, blob); toast(`${c.width} × ${c.height} px`);
-});
+  const blob = await new Promise(r => c.toBlob(r, type, .95));
+  blob ? download(`${fileName()}.${type === 'image/png' ? 'png' : 'jpg'}`, blob) : toast('No se pudo generar la imagen.');
+}
+$('#png').addEventListener('click', () => raster('image/png', true));
+$('#jpg').addEventListener('click', () => raster('image/jpeg', false));
+$('#svg').addEventListener('click', () => { makePlan(); download(fileName().replace(/@\dx$/, '') + '.svg', new Blob([planSVG(true)], { type: 'image/svg+xml' })); });
 let toastT = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
 window.PERCEPTA_SLIDERS = SLIDERS;
 // (once the fonts are in, the text again in them)
 document.fonts && document.fonts.ready.then(() => { fieldKey = ''; schedule(); });
+// the picture it starts with
+{ const el = new Image(); el.onload = () => { image = { el, w: el.naturalWidth, h: el.naturalHeight, id: 'default' }; fieldKey = ''; sync(); }; el.src = 'default.png'; }
 sync();
 </script>
 </body>
