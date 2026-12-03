@@ -724,7 +724,91 @@ void main() {
     } else { x.fillStyle = m; x.fillRect(0, 0, S, S); }
     return out;
   }
+  // ---------- Option A–D: many dots that become one (Figma, "Exploration R5": 6235:9619 A, 6235:9749 B, 6247:10916 C,
+  // 6251:11410 D, each a "Zoom Out" animation). Up close, a cluster of circles; going away, they gather into one disc
+  // of the particle's colour, its flat dot. The change follows each animation as it is in Figma: its layers, their
+  // start, their curve (cubic-bezier), their sizes and places (in the design's pixels, from the middle of the cluster),
+  // with g (0 the cluster … 1 the flat dot) for its time. Drawn on a 2D canvas, every frame while part way (as the
+  // other changes: no steps).
+  const bezier = (x1, y1, x2, y2) => t => {
+    if (t <= 0) return 0; if (t >= 1) return 1;
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    let u = t; // (u where x(u) = t: Newton, then halving if it strays)
+    for (let i = 0; i < 8; i++) { const x = ((ax * u + bx) * u + cx) * u - t, d = (3 * ax * u + 2 * bx) * u + cx; if (Math.abs(x) < 1e-6) break; if (Math.abs(d) < 1e-6) { u = -1; break; } u -= x / d; }
+    if (!(u >= 0 && u <= 1)) { let a = 0, b = 1; u = t; for (let i = 0; i < 30; i++) { const x = ((ax * u + bx) * u + cx) * u; if (x < t) a = u; else b = u; u = (a + b) / 2; } }
+    return ((ay * u + by) * u + cy) * u;
+  };
+  const win = (u, a, b) => Math.min(1, Math.max(0, (u - a) / (b - a)));
+  // the cluster of A, B and C: a grid 58.5 apart, the circles smaller away from the middle ([x, y, diameter, ring]:
+  // ring 0 the four next to the middle, 1 the eight beyond, 2 the eight outermost)
+  const GRID = [];
+  for (const [x, y] of [[-58.5, 0], [58.5, 0], [0, -58], [0, 59]]) GRID.push([x, y, 47.5, 0]);
+  for (const [x, y] of [[0, -117], [0, 118], [-117.5, 0], [117.5, 0], [-58.5, -58.5], [58.5, -58.5], [-58.5, 58.5], [58.5, 58.5]]) GRID.push([x, y, 35.5, 1]);
+  for (const [x, y] of [[-58.5, -117.5], [58.5, -117.5], [-117.5, -58.5], [-117.5, 58.5], [-58.5, 117.5], [58.5, 117.5], [117.5, -58.5], [117.5, 58.5]]) GRID.push([x, y, 23, 2]);
+  const ORBIT = [[-88, 0, 64], [0, -88, 64], [88, 0, 64], [0, 88, 64], [-60, -60, 40], [-60, 60, 40], [60, -60, 40], [60, 60, 40]];
+  // each option: the radius of its one disc at the end (the particle's own), and where everything is at time u (0–1,
+  // the stretch of the Figma timeline where it changes): [[x, y, diameter], …] glossy, then the middle one's diameter,
+  // and how much of the flat colour is over it
+  const B_A = bezier(1, 0, .58, 1), B_B = bezier(.42, 0, 0, 1), B_B2 = bezier(.5, 0, .5, 1), B_C = bezier(1, 0, .789, 1);
+  const OPTS = {
+    // A (2 s of 5): the others shrink where they are (to 0.15), the middle grows from 72 to 272 over them; the flat colour
+    // comes in from 37.5 % (cubic-bezier .715 0 .243 1)
+    oa: { end: 136, gloss: true, at: u => { const e = B_A(u); return { dots: GRID.map(([x, y, d]) => [x, y, d * (1 - .85 * e)]), mid: 72 + 200 * e, flat: bezier(.715, 0, .243, 1)(win(u, .375, 1)) }; } },
+    // B (2 s of 6): each goes to the middle as it shrinks (to 0.14), the ones nearest first (the next ring 10 % later,
+    // the outermost 20 %); the middle grows from 68 to 272 (its width and its scale on two curves); the flat colour from
+    // 37.5 % (cubic-bezier .816 0 .293 1)
+    ob: { end: 136, gloss: true, at: u => {
+      const dots = GRID.map(([x, y, d, ring]) => { const e = B_B(win(u, ring * .1, 1)); return [x * (1 - e), y * (1 - e), d * (1 - .86 * e)]; });
+      return { dots, mid: (485.714 + (272 - 485.714) * B_B(u)) * (.14 + .86 * B_B2(u)), flat: bezier(.816, 0, .293, 1)(win(u, .375, 1)) }; } },
+    // C (3 s of 6): flat, one shape (a union): the middle grows from 74 to 290 and takes the others in
+    oc: { end: 145, gloss: false, at: u => ({ dots: GRID.map(([x, y, d]) => [x, y, d]), mid: 74 + 216 * B_C(u), flat: 0 }) },
+    // D (2 s of 6): eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat
+    // colour from 25 % to 75 % (cubic-bezier .5 0 .5 1)
+    od: { end: 118, gloss: true, at: u => { const e = B_B(u); return { dots: ORBIT.map(([x, y, d]) => [x * (1 - e), y * (1 - e), d]), mid: 96 + 140 * e, flat: bezier(.5, 0, .5, 1)(win(u, .25, .75)) }; } },
+  };
+  const isOpt = st => st in OPTS;
+  const OPT_PAD = 1.1; // (the cluster reaches a little past the one disc: drawn with that much room round it)
+  // A glossy circle as in the designs: a radial gradient of three tones from a light spot above the middle (at 10 %
+  // left, 51 % up of its radius, out to 1.77 radii), and two inner shadows (no offset): the dark one wide (blur 12 in
+  // the design), the light one narrow (3.8). The tones: the design's own for celeste, yellow and lila; for the others,
+  // the brand's shades of the colour.
+  const GLOSS = { '#84bfff': ['#84bfff', '#4ca2ff', '#0075f5', '#0075f5', '#84bfff'], '#f5b921': ['#f8e2a8', '#f5b921', '#f5a421', '#f0b61b', '#f8e2a8'],
+    '#b386ff': ['#c6a9ff', '#b386ff', '#6434ae', '#480cfd', '#e684ff'] };
+  const glossOf = m => GLOSS[m] || [shade(m, 1), m, shade(m, -2), shade(m, -2), shade(m, 1)];
+  const erfc = x => { const t = 1 / (1 + .3275911 * x); return (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x); };
+  function innerShadow(x, cx, cy, r, blur, col) {
+    // (Figma's inner shadow: half strength at the edge, falling off inward as a gaussian of sigma blur / 2)
+    const s = Math.max(.3, blur / 2), g = x.createRadialGradient(cx, cy, 0, cx, cy, r), [R, G, B] = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16));
+    for (let i = 0; i <= 8; i++) { const d = 3 * s * i / 8; if (d > r) continue; g.addColorStop(1 - d / r, `rgba(${R},${G},${B},${(.5 * erfc(d / s * Math.SQRT1_2)).toFixed(3)})`); }
+    g.addColorStop(0, `rgba(${R},${G},${B},0)`);
+    x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+  }
+  function glossBall(x, cx, cy, r, tones, k) {
+    if (r < .2) return;
+    const [l, m, d, sd, sl] = tones, g = x.createRadialGradient(cx - .1 * r, cy - .512 * r, 0, cx - .1 * r, cy - .512 * r, 1.77 * r);
+    g.addColorStop(0, l); g.addColorStop(.5, m); g.addColorStop(1, d);
+    x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+    innerShadow(x, cx, cy, r, 12 * k, sd); innerShadow(x, cx, cy, r, 3.825 * k, sl);
+  }
+  // the drawing of an option at g (target: a canvas to draw on again, or a new one)
+  function buildOpt(st, m, S, g, target) {
+    const out = target && target.width === S ? target : canvas(S), x = out.getContext('2d'), c = S / 2, O = OPTS[st];
+    const R = (S / 2 - 3 * S / SIZE) / OPT_PAD, k = R / O.end, s = O.at(Math.min(1, Math.max(0, g))), tones = glossOf(m.toLowerCase());
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, S, S);
+    if (O.gloss) {
+      for (const [dx, dy, d] of s.dots) glossBall(x, c + dx * k, c + dy * k, d / 2 * k, tones, k);
+      glossBall(x, c, c, s.mid / 2 * k, tones, k);
+      if (s.flat > 0) { x.globalAlpha = s.flat; x.fillStyle = m; x.beginPath(); x.arc(c, c, s.mid / 2 * k, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
+    } else {
+      x.fillStyle = m; x.beginPath();
+      for (const [dx, dy, d] of s.dots) { x.moveTo(c + dx * k + d / 2 * k, c + dy * k); x.arc(c + dx * k, c + dy * k, d / 2 * k, 0, Math.PI * 2); }
+      x.moveTo(c + s.mid / 2 * k, c); x.arc(c, c, s.mid / 2 * k, 0, Math.PI * 2); x.fill('nonzero');
+    }
+    return out;
+  }
+  const optPool = []; let optUsed = 0; // (this frame's drawings of options part way: canvases used again frame after frame)
   function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1, g = 0, pool = null) {
+    if (isOpt(style)) return buildOpt(style, cols[0], S, g, pool);
     if (style === 'i') return glInit() ? buildPhotoE(cols[0], variant, S, g, t, move) : buildPhoto(cols[0], variant, S);
     if (style === 'g') return buildGlyphs(cols[0], variant, t, move, S, g, seed, pool);
     const balls = layout(cols[0], variant, t, move, turb, style, seed);
@@ -738,7 +822,7 @@ void main() {
   function colsOf(m, others, variant, style, palette) {
     if (style === 'c') { const dark = (palette || []).some(x => x.toLowerCase() === YELLOW); return [BLUE, VIOLET, LILA, dark ? YELLOW : GREEN]; }
     if (style === 'd') return [m, m, m, m];
-    if (style === 'g' || style === 'i') return [m];
+    if (style === 'g' || style === 'i' || isOpt(style)) return [m];
     // E: the colour, and whether its design's yellow touches may show (not on the light background, unless it is yellow)
     if (style === 'e') return [m, m === YELLOW || (palette || []).some(x => x.toLowerCase() === YELLOW) ? 'y' : 'n'];
     const a = accentOf(m, others, variant, style); return [m, a, m, m];
@@ -747,7 +831,7 @@ void main() {
   const accentOf = (m, others, variant, style) => style === 'b' ? shade(m, 2) : others.length ? others[(variant * 3 + 1) % others.length] : shade(m, 2);
   window.PrismSprite = {
     // how many different drawings of a colour (E, built anew each: more of them)
-    get VARIANTS() { return this.style === 'e' ? 16 : this.style === 'i' ? 7 : 6; },
+    get VARIANTS() { return this.style === 'e' ? 16 : this.style === 'i' ? 7 : isOpt(this.style) ? 1 : 6; },
     loadPhotos, // (Imágenes: where its pictures are)
     // the bubbles' motion as a loop of this many seconds at this speed (0: off), for a video that loops without a seam
     setLoop(seconds, speed) { const v = seconds > 0 ? seconds * speed : 0; if (v !== loopTau) { loopTau = v; live = new Map(); liveKey = ''; } },
@@ -798,7 +882,7 @@ void main() {
     seed: 1, // (C / D: each seed builds other atoms)
     // how much bigger than the particle a drawing is (B's glow reaches out of its sphere)
     // (E, Caracteres: the sphere as big as the particle's flat dot, so the change from one to the other doesn't jump)
-    extent() { return this.style === 'b' ? 1 / B_SPHERE : this.style === 'e' || this.style === 'g' || this.style === 'i' ? 1 / (1 - 6 / SIZE) : 1; },
+    extent() { return isOpt(this.style) ? OPT_PAD / (1 - 6 / SIZE) : this.style === 'b' ? 1 / B_SPHERE : this.style === 'e' || this.style === 'g' || this.style === 'i' ? 1 / (1 - 6 / SIZE) : 1; },
     // the glass's settings (as the Figma Glass effect: refraction, depth, dispersion, light, and its blur); a change
     // draws every prism again
     setGlass(o) { Object.assign(GLASS, o); const sg = JSON.stringify(GLASS); if (sg !== glassSig) { glassSig = sg; cache.clear(); live = new Map(); liveKey = ''; } },
@@ -828,6 +912,7 @@ void main() {
     // Moving: the prism drawn again for this moment (30 steps a second, the prisms in use only), never a blend of two
     // drawings (a blend of two semi-transparent glasses is dimmer than either: the prisms pulsed with it).
     frames(main, palette, variant = 0, anim = null, px = 0, g = 0) {
+      if (isOpt(this.style)) anim = null; // (Options: still, as in Figma)
       // part way through the change (Imágenes; Orbs standing still): drawn for this frame (prepareChange)
       if (this._changing(anim, g) && glInit()) {
         const q = this._photo(main, palette, variant, px, g); let s = pLive.get(q.k);
@@ -862,7 +947,7 @@ void main() {
     // Drawn for each frame while part way through the change, not from drawings kept by steps: Imágenes always, Orbs
     // standing still (moving, every step of the movement is drawn anew already: _live). With 24 kept steps, and a
     // frame's budget for new ones, the change went in jumps: it read as framed against the smooth zoom.
-    _changing(anim, g) { return !(anim && anim.move > 0) && (this.style === 'i' ? g > 0 : this.style === 'e' && g > 0 && g < 1); }, // (moving: every step is drawn anew already, _live)
+    _changing(anim, g) { return isOpt(this.style) ? g > 0 && g < 1 : !(anim && anim.move > 0) && (this.style === 'i' ? g > 0 : this.style === 'e' && g > 0 && g < 1); }, // (moving: every step is drawn anew already, _live)
     // a prism in its change: the drawing's size (as big as it shows) and its step (fine: 512 across the change, so it
     // reads as continuous), and its key
     _photo(main, palette, variant, px, g) {
@@ -870,11 +955,11 @@ void main() {
       const cols = colsOf(m, (palette || []).map(x => x.toLowerCase()).filter(x => x !== m), variant, st, palette), sd = st === 'e' ? this.seed : 0;
       return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq, m, cols, sd, res, gq };
     },
-    _drawChange(q, variant) { if (this.style === 'i') return buildPhotoE(q.m, variant, q.res, q.gq); eQ = 1; return build(q.cols, variant, 0, 0, 1, q.res, 'e', q.sd, q.gq); },
+    _drawChange(q, variant) { if (isOpt(this.style)) { if (optUsed > 400) optUsed = 0; const c = optPool[optUsed] || (optPool[optUsed] = canvas(q.res)); optUsed++; return buildOpt(this.style, q.m, q.res, q.gq, c); } if (this.style === 'i') return buildPhotoE(q.m, variant, q.res, q.gq); eQ = 1; return build(q.cols, variant, 0, 0, 1, q.res, 'e', q.sd, q.gq); },
     // Before drawing a frame: the drawings of the prisms part way through their change, made at once on sheets (each
     // its own square, 2 px apart), copied out once a sheet. Every frame anew: they change with the zoom.
     prepareChange(palette, anim, reqs) {
-      pLive = new Map();
+      pLive = new Map(); optUsed = 0; // (Options: drawn as asked, in frames, on the canvases of the last frame)
       if (!(this.style === 'i' || this.style === 'e') || !glInit()) return;
       const want = new Map();
       for (const [main, variant, px, g] of reqs) { if (!this._changing(anim, g)) continue; const q = this._photo(main, palette, variant, px, g); if (!want.has(q.k)) want.set(q.k, [q, variant]); }
@@ -901,7 +986,7 @@ void main() {
       }
     },
     prepare(palette, anim, reqs) {
-      if (!anim || !(anim.move > 0) || this.style === 'g' || !glInit()) return;
+      if (!anim || !(anim.move > 0) || this.style === 'g' || isOpt(this.style) || !glInit()) return;
       const want = new Map();
       for (const [main, variant, px, g] of reqs) { const q = this._live(main, palette, variant, anim, px, g); if (!live.has(q.k) && !want.has(q.k)) want.set(q.k, [q, variant]); }
       if (want.size < 2) return;

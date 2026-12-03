@@ -118,8 +118,19 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 
 ## Prism (la Partícula de Pixel)
 
-- Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color),
-  **Orbs** (por defecto; antes "Círculos" y antes "E"), **Caracteres** e **Imágenes**. Cada píxel es un punto de color hasta **Prisma desde** (100 px en pantalla).
+- Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
+  **Option A**, **B**, **C**, **D** (por defecto A). Cada píxel es un punto de color hasta **Prisma desde** (100 px en pantalla).
+- **Option A–D** (`OPTS`, `buildOpt` en `prism-sprite.js`): de cerca, varios círculos; al alejarte se juntan en una sola
+  partícula, el punto plano. Son las animaciones "Zoom Out" de Figma (página "> Exploration R5": 6235:9619 A, 6235:9749 B,
+  6247:10916 C, 6251:11410 D), hechas de nuevo con sus capas, posiciones, tamaños, comienzos y curvas (`cubic-bezier`);
+  `g` es su tiempo (0 los círculos … 1 el disco). **A**: grilla de 20 esferas con brillo + una central; las de afuera se
+  achican en su lugar (al 15 %), la central crece de 72 a 272 y el color plano entra por opacidad. **B**: la misma grilla;
+  cada una viaja al centro achicándose, escalonadas (las de adentro primero), la central crece. **C**: la misma grilla,
+  plana (una unión): solo crece la central y se traga a las demás. **D**: 8 esferas (4 de 64 y 4 de 40) entran al centro,
+  la central crece de 96 a 236. Esferas con brillo: degradé radial de tres tonos desde arriba del centro y dos sombras
+  interiores (oscura ancha, clara fina); los tonos de Figma para celeste, amarillo y lila, los shades para el resto. Sin
+  movimiento (quietas, como en Figma: Movimiento y Velocidad no aparecen). Se dibujan en 2D, en cada cuadro mientras
+  están a mitad de camino (sin pasos); el racimo pasa un poco del disco final (`OPT_PAD`).
 - **Transición por zoom, continua** (sin tiempo): en Prisma desde, el **núcleo** de la partícula la llena con su color
   (se ve igual que el punto plano); acercándote hasta **Prisma completo** (260 px), el núcleo vuelve a su lugar y el
   resto aparece alrededor. Alejándote, al revés. **Cambio**: **todas a la vez** (por la más grande; por defecto), por tamaño (cada
@@ -170,6 +181,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - Zoom hasta que la partícula mida ~450 px. Sin profundidad de campo (se probó y se sacó).
 
 ## Descartado
+
+- **Orbs, Caracteres e Imágenes** (partículas de Pixel): se mandaron a descartes a pedido, reemplazadas por Option A–D.
+  Su código sigue (`style` 'e', 'g', 'i' en `prism-sprite.js`; lo de abajo, en Prism, las describe) pero no se ofrecen; un
+  preset con una de ellas abre Option A.
 
 - **Transition** (transiciones de una foto a sus píxeles, con plantillas de barrido, radial, por luz, etc.): se hizo y
   se borró a pedido porque no funcionó. No volver a ofrecerlo igual.
