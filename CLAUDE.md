@@ -135,8 +135,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
   **Option A**, **B**, **C**, **D** (por defecto A). Cada píxel es un punto de color hasta **Morph desde**.
-- **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×80 por defecto:
-  menos, son puntos) y **Morph hasta** (×200: enteras); entre los dos se reparte **toda** la animación de la partícula,
+- **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×17 por defecto:
+  menos, son puntos) y **Morph hasta** (×285: enteras); entre los dos se reparte **toda** la animación de la partícula,
   pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
   píxel o ventana ("un poco random"). En un video, el tiempo lo da la pista de Zoom. Cambio: todas a la vez, por tamaño
   (cada una por su parte del tamaño de la más grande) o escalonado. Se probaron y se sacaron: un morph por tiempo
