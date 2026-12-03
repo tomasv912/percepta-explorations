@@ -56,6 +56,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   "Transition" descartada: esta la pidieron así.)
 - `halftone/` — **Halftone**: una **imagen** (SVG, PNG o JPG: subir, arrastrar o pegar; **nunca texto**, se sacó a pedido)
   en trama de semitono, **vectorial** (cada punto es una figura). Arranca con la lupa (`halftone/default.png`).
+  Una imagen **con transparencia** (SVG, PNG recortado) se ve por su forma: si lo que se ve es **claro** (un logo
+  blanco), va sobre papel negro, con Invertir y en oscuro (#FAFAFA sobre #111111); si es **oscuro**, sobre papel blanco,
+  sin Invertir y en claro: nunca queda vacía (antes, un SVG blanco sobre el papel blanco no daba ningún punto). Después
+  se puede cambiar a mano (`lookOf`, `image.paper`).
   **Un color**: #FAFAFA sobre #111111 o al revés (el toggle claro / oscuro); **CMYK**: cuatro tramas (cian, magenta,
   amarillo, negro, multiplicadas sobre #FAFAFA), cada una a su ángulo, con **Negro** (cuánto del gris va a la tinta
   negra). Parámetros: Tamaño de la celda, Ángulo, Forma (Círculo, Cuadrado, Rombo, Línea), Punto mínimo / máximo (el

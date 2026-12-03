@@ -200,11 +200,11 @@ function sourceCanvas(W) {
 // by Suavizado (a share of the cell: the dot takes the average of its own patch)
 let field = null, fieldKey = '';
 function readField() {
-  const key = [image && image.id, S.width, S.cell, S.smooth].join('|');
+  const key = [image && image.id, image && image.paper, S.width, S.cell, S.smooth].join('|');
   if (field && fieldKey === key) return field;
   const src = sourceCanvas(Math.round(S.width)), W = src.width, H = src.height, b = document.createElement('canvas'); b.width = W; b.height = H;
   const x = b.getContext('2d', { willReadFrequently: true }), blur = S.smooth * S.cell * .6;
-  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); // (laid on white: transparent is paper)
+  x.fillStyle = image && image.paper === 'black' ? '#000' : '#fff'; x.fillRect(0, 0, W, H); // (laid on its paper: white, or black under a light picture with transparency)
   if (blur > .3) x.filter = `blur(${blur.toFixed(2)}px)`; x.drawImage(src, 0, 0); x.filter = 'none';
   const d = x.getImageData(0, 0, W, H).data, n = W * H, rgb = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { rgb[i * 3] = d[i * 4] / 255; rgb[i * 3 + 1] = d[i * 4 + 1] / 255; rgb[i * 3 + 2] = d[i * 4 + 2] / 255; }
@@ -363,9 +363,24 @@ async function openFile(file) {
     url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
   } else url = URL.createObjectURL(file);
   const el = new Image();
-  el.onload = () => { image = { el, w: el.naturalWidth, h: el.naturalHeight, id: Math.random() }; imageName = file.name.replace(/\.[^.]+$/, '') || 'halftone'; sync(); };
+  el.onload = () => {
+    image = { el, w: el.naturalWidth, h: el.naturalHeight, id: Math.random(), paper: 'white' }; imageName = file.name.replace(/\.[^.]+$/, '') || 'halftone';
+    // A picture with transparency (an SVG, a PNG cut out) is seen by its shape: a light one (a white logo) would be white
+    // on the white paper, nothing to screen. So: light, on the black paper, inverted (the screen where it is light),
+    // light on the dark; dark, on the white, the dark on the light. Either way the shape shows. (A photo: as it is.)
+    const look = lookOf(el);
+    if (look.clear) { const light = look.lum > .5; image.paper = light ? 'black' : 'white'; S.dark = light; S.invert = light; if (S.mode === 'cmyk' && light) S.mode = 'mono'; }
+    sync();
+  };
   el.onerror = () => toast('No se pudo leer la imagen.');
   el.src = url;
+}
+// whether a picture has transparency, and how light what shows of it is (by its opaque pixels)
+function lookOf(el) {
+  const n = 96, c = document.createElement('canvas'); c.width = n; c.height = n; const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(el, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data; let a = 0, l = 0, clear = false;
+  for (let i = 0; i < d.length; i += 4) { const al = d[i + 3] / 255; if (al < .98) clear = true; a += al; l += al * (.2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]) / 255; }
+  return { clear, lum: a ? l / a : 0 };
 }
 $('#upload').addEventListener('click', () => $('#file').click());
 $('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
