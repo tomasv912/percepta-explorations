@@ -727,17 +727,9 @@ void main() {
   // ---------- Option A–D: many dots that become one (Figma, "Exploration R5": 6235:9619 A, 6235:9749 B, 6247:10916 C,
   // 6251:11410 D, each a "Zoom Out" animation). Up close, a cluster of circles; going away, they gather into one disc
   // of the particle's colour, its flat dot. The change follows each animation as it is in Figma: its layers, their
-  // start, their curve (cubic-bezier), their sizes and places (in the design's pixels, from the middle of the cluster),
+  // start, their sizes and places (in the design's pixels, from the middle of the cluster), but not its curves,
   // with g (0 the cluster … 1 the flat dot) for its time. Drawn on a 2D canvas, every frame while part way (as the
   // other changes: no steps).
-  const bezier = (x1, y1, x2, y2) => t => {
-    if (t <= 0) return 0; if (t >= 1) return 1;
-    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
-    let u = t; // (u where x(u) = t: Newton, then halving if it strays)
-    for (let i = 0; i < 8; i++) { const x = ((ax * u + bx) * u + cx) * u - t, d = (3 * ax * u + 2 * bx) * u + cx; if (Math.abs(x) < 1e-6) break; if (Math.abs(d) < 1e-6) { u = -1; break; } u -= x / d; }
-    if (!(u >= 0 && u <= 1)) { let a = 0, b = 1; u = t; for (let i = 0; i < 30; i++) { const x = ((ax * u + bx) * u + cx) * u; if (x < t) a = u; else b = u; u = (a + b) / 2; } }
-    return ((ay * u + by) * u + cy) * u;
-  };
   const win = (u, a, b) => Math.min(1, Math.max(0, (u - a) / (b - a)));
   // the cluster of A, B and C: a grid 58.5 apart, the circles smaller away from the middle ([x, y, diameter, ring]:
   // ring 0 the four next to the middle, 1 the eight beyond, 2 the eight outermost)
@@ -749,22 +741,20 @@ void main() {
   // each option: the radius of its one disc at the end (the particle's own), and where everything is at time u (0–1,
   // the stretch of the Figma timeline where it changes): [[x, y, diameter], …] glossy, then the middle one's diameter,
   // and how much of the flat colour is over it
-  const B_A = bezier(1, 0, .58, 1), B_B = bezier(.42, 0, 0, 1), B_B2 = bezier(.5, 0, .5, 1), B_C = bezier(1, 0, .789, 1);
+  // (no curves of their own: within an option everything runs straight, in the order and at the shares of its time that
+  // Figma gives each layer; the curve is the timeline's, on its Reveal keys, or the zoom)
   const OPTS = {
-    // A (2 s of 5): the others shrink where they are (to 0.15), the middle grows from 72 to 272 over them; the flat colour
-    // comes in from 37.5 % (cubic-bezier .715 0 .243 1)
-    oa: { end: 136, gloss: true, at: u => { const e = B_A(u); return { dots: GRID.map(([x, y, d]) => [x, y, d * (1 - .85 * e)]), mid: 72 + 200 * e, flat: bezier(.715, 0, .243, 1)(win(u, .375, 1)) }; } },
-    // B (2 s of 6): each goes to the middle as it shrinks (to 0.14), the ones nearest first (the next ring 10 % later,
-    // the outermost 20 %); the middle grows from 68 to 272 (its width and its scale on two curves); the flat colour from
-    // 37.5 % (cubic-bezier .816 0 .293 1)
-    ob: { end: 136, gloss: true, at: u => {
-      const dots = GRID.map(([x, y, d, ring]) => { const e = B_B(win(u, ring * .1, 1)); return [x * (1 - e), y * (1 - e), d * (1 - .86 * e)]; });
-      return { dots, mid: (485.714 + (272 - 485.714) * B_B(u)) * (.14 + .86 * B_B2(u)), flat: bezier(.816, 0, .293, 1)(win(u, .375, 1)) }; } },
-    // C (3 s of 6): flat, one shape (a union): the middle grows from 74 to 290 and takes the others in
-    oc: { end: 145, gloss: false, at: u => ({ dots: GRID.map(([x, y, d]) => [x, y, d]), mid: 74 + 216 * B_C(u), flat: 0 }) },
-    // D (2 s of 6): eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat
-    // colour from 25 % to 75 % (cubic-bezier .5 0 .5 1)
-    od: { end: 118, gloss: true, at: u => { const e = B_B(u); return { dots: ORBIT.map(([x, y, d]) => [x * (1 - e), y * (1 - e), d]), mid: 96 + 140 * e, flat: bezier(.5, 0, .5, 1)(win(u, .25, .75)) }; } },
+    // A: the others shrink where they are (to 0.15), the middle grows from 72 to 272 over them; the flat colour comes in
+    // over the last 62.5 %
+    oa: { end: 136, gloss: true, at: u => ({ dots: GRID.map(([x, y, d]) => [x, y, d * (1 - .85 * u)]), mid: 72 + 200 * u, flat: win(u, .375, 1) }) },
+    // B: each goes to the middle as it shrinks (to 0.14), the ones nearest first (the next ring 10 % later, the outermost
+    // 20 %); the middle grows from 68 to 272; the flat colour over the last 62.5 %
+    ob: { end: 136, gloss: true, at: u => ({ dots: GRID.map(([x, y, d, ring]) => { const e = win(u, ring * .1, 1); return [x * (1 - e), y * (1 - e), d * (1 - .86 * e)]; }), mid: 68 + 204 * u, flat: win(u, .375, 1) }) },
+    // C: flat, one shape (a union): the middle grows from 74 to 290 and takes the others in
+    oc: { end: 145, gloss: false, at: u => ({ dots: GRID.map(([x, y, d]) => [x, y, d]), mid: 74 + 216 * u, flat: 0 }) },
+    // D: eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat colour
+    // from 25 % to 75 %
+    od: { end: 118, gloss: true, at: u => ({ dots: ORBIT.map(([x, y, d]) => [x * (1 - u), y * (1 - u), d]), mid: 96 + 140 * u, flat: win(u, .25, .75) }) },
   };
   const isOpt = st => st in OPTS;
   const OPT_PAD = 1.3; // (the cluster reaches a little past the one disc, and a ball out of focus further: drawn with that much room round it)
