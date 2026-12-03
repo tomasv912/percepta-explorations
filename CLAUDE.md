@@ -68,7 +68,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   **Un color**: #FAFAFA sobre #111111 o al revés (el toggle claro / oscuro); **CMYK**: cuatro tramas (cian, magenta,
   amarillo, negro, multiplicadas sobre #FAFAFA), cada una a su ángulo, con **Negro** (cuánto del gris va a la tinta
   negra). Parámetros: Tamaño de la celda, Ángulo, Forma (Círculo, Cuadrado, Rombo, Línea), Punto mínimo / máximo (el
-  punto crece por área con el tono), Contraste, Brillo, Suavizado (el promedio de cada celda), Grano (cada punto un poco
+  punto crece por área con el tono; **el papel queda limpio**: donde la imagen no tiene tono, blanco o transparente, no
+  va ningún punto, ni el mínimo), Contraste, Brillo, Suavizado (el promedio de cada celda), Grano (cada punto un poco
   más grande o más chico), Desorden (un poco fuera de lugar), Semilla, Ancho del diseño, Invertir. **Exportar como en
   Pixel**: ×1 / ×2 / ×4, **PNG** (sin fondo), **JPG** (con fondo), **SVG** (vectorial, sin fondo); como toda descarga del
   repo, recortada a su contenido (`toolbar.js`). No es la "Separaciones" descartada (esa usaba las tintas de la marca):

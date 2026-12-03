@@ -235,8 +235,9 @@ function screen(f, ch, angle, k) {
     let x = cx + u * cs - v * sn, y = cy + u * sn + v * cs;
     let t = clamp((clamp(tone(f, ch, x, y)) - .5) * S.contrast + .5 + S.bright);
     if (S.invert) t = 1 - t;
-    // (the smallest dot only where there is some tone, or everywhere with Punto mínimo: the speckle of the paper)
-    let s = t < .004 ? S.dotMin * .5 : S.dotMin + (S.dotMax - S.dotMin) * Math.sqrt(t);
+    // (the paper stays clean: where the picture has no tone (white, transparent) no dot at all, not even Punto mínimo's,
+    // which counts only where there is some picture)
+    let s = t < .02 ? 0 : S.dotMin + (S.dotMax - S.dotMin) * Math.sqrt(t);
     // Grano: each dot a little bigger or smaller; Desorden: a little off its place
     const kk = k + L * 977;
     s *= 1 + S.grain * (hash(i, j, kk) - .5) * 1.4;
