@@ -767,7 +767,7 @@ void main() {
     od: { end: 118, gloss: true, at: u => { const e = B_B(u); return { dots: ORBIT.map(([x, y, d]) => [x * (1 - e), y * (1 - e), d]), mid: 96 + 140 * e, flat: bezier(.5, 0, .5, 1)(win(u, .25, .75)) }; } },
   };
   const isOpt = st => st in OPTS;
-  const OPT_PAD = 1.1; // (the cluster reaches a little past the one disc: drawn with that much room round it)
+  const OPT_PAD = 1.3; // (the cluster reaches a little past the one disc, and a ball out of focus further: drawn with that much room round it)
   // A glossy ball, as the brand's shading (Figma 6263:850, "Color": one ball per palette colour): a radial gradient of
   // three tones from a light spot above the middle (10 % left, 51 % up of its radius, out to 1.77 radii) and two inner
   // shadows with no offset, a dark one wide (blur 16 on a ball of 24) and a light one narrow (5.1 on 24), so in
@@ -794,7 +794,7 @@ void main() {
   // drawings are made every frame. flat: one plain colour (Option C).
   const balls = new Map();
   function ballSprite(m, r, blur, flat) {
-    r = Math.max(.25, Math.round(r * 4) / 4); blur = Math.round(blur * 2) / 2;
+    r = Math.max(.25, Math.round(r * 4) / 4); blur = Math.round(blur * 10) / 10; // (a tenth of a pixel: half a pixel left only two or three blurs on a small particle)
     const k = m + '|' + r + '|' + blur + '|' + (flat ? 1 : 0); let b = balls.get(k); if (b) return b;
     if (balls.size > 900) balls.clear();
     const pad = Math.ceil(blur * 2.5) + 2, n = Math.ceil(2 * r) + 2 * pad, c = canvas(n), x = c.getContext('2d'), o = n / 2;
@@ -807,7 +807,7 @@ void main() {
     balls.set(k, b = { c, o }); return b;
   }
   // Desenfoque (a toggle): some of the balls, at random (by the particle's variant: each particle its own), out of
-  // focus: share, how many (0–1); amount, how much (in the design's pixels, the most; each one between 40 % and all of it).
+  // focus: share, how many (0–1); amount, how much (in the design's pixels, the most; each one its own, from 6 % to all of it).
   // The middle one never: it is the one that becomes the flat dot.
   let optBlur = { on: false, share: .4, amount: 10 }, optSig = '';
   const hashU = (a, b) => { let h = Math.imul(a * 374761393 + b * 668265263 + 1013904223, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -819,7 +819,8 @@ void main() {
     const stamp = (cx, cy, r, blur) => { if (r < .2) return; const b = ballSprite(m, r, blur, flat); x.drawImage(b.c, cx - b.o, cy - b.o); };
     const amp = optWarp.on ? optWarp.amount * 24 * (1 - Math.min(1, Math.max(0, g))) : 0; // (design px; none at the flat dot)
     s.dots.forEach(([dx, dy, d], i) => {
-      const blur = optBlur.on && hashU(variant * 31 + 7, i) < optBlur.share ? optBlur.amount * (.4 + .6 * hashU(variant * 31 + 9, i)) * k : 0;
+      // (mixed: of the ones out of focus, each its own amount, from barely to all of Cuánto, more of them a little)
+      const blur = optBlur.on && hashU(variant * 31 + 7, i) < optBlur.share ? optBlur.amount * (.06 + .94 * Math.pow(hashU(variant * 31 + 9, i), 1.6)) * k : 0;
       if (amp) { const [wx, wy] = wander(variant, i, dx, dy); dx += wx * amp; dy += wy * amp; }
       stamp(c + dx * k, c + dy * k, d / 2 * k, blur);
     });

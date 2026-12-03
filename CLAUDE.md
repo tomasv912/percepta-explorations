@@ -133,12 +133,13 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   paleta, `GLOSS`): degradé radial de tres tonos desde arriba del centro y dos sombras interiores en proporción a cada
   bola (oscura de 16 y clara de 5,1 sobre 24); otro color, sus shades. Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px
-  del diseño; la central nunca); cada partícula (8 variantes) a su manera. **Desplazamiento turbulento** (toggle): cada
+  del diseño; la central nunca), **mixto**: cada una con su cantidad, de casi nada a todo Cuánto (más con poco; el sello
+  redondea a 0,1 px: con 0,5 px quedaban dos valores); cada partícula (8 variantes) a su manera. **Desplazamiento turbulento** (toggle): cada
   círculo se mueve por su cuenta siguiendo una turbulencia que fluye (ruido de valor en espacio y tiempo, más un lugar
   propio en el ruido, `wander`), y **sigue siendo círculo** (deformar la partícula entera se probó y se sacó a pedido);
   **Desplazamiento** (a 1, 24 px del diseño), **Escala** (más fina: vecinos menos parecidos), **Velocidad**; la central
   se mueve la mitad, y nada al llegar al punto plano. Se dibujan en cada cuadro mientras están a mitad de camino o con
-  turbulencia, todas en una hoja 2D (`_prepareOpt`); el racimo pasa un poco del disco final (`OPT_PAD`).
+  turbulencia, todas en una hoja 2D (`_prepareOpt`); el racimo y las bolas desenfocadas pasan del disco final: se dibujan con margen (`OPT_PAD`, 1,3).
 - **Transición por zoom, continua** (sin tiempo): en Prisma desde, el **núcleo** de la partícula la llena con su color
   (se ve igual que el punto plano); acercándote hasta **Prisma completo** (260 px), el núcleo vuelve a su lugar y el
   resto aparece alrededor. Alejándote, al revés. **Cambio**: **todas a la vez** (por la más grande; por defecto), por tamaño (cada
