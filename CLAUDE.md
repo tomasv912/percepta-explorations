@@ -151,7 +151,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option A**, **B**, **C**, **D**, **E** (por defecto A). Cada píxel es un punto de color hasta **Morph desde**.
+  **Option E** (por defecto). **Por ahora solo se ofrece la E** (a pedido): A–D siguen en el código y en la barra, con `hidden`, y `PTYPES` es `['oe']`; un preset con otra abre la E. Cada píxel es un punto de color hasta **Morph desde**.
 - **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×17 por defecto:
   menos, son puntos) y **Morph hasta** (×285: enteras); entre los dos se reparte **toda** la animación de la partícula,
   pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
@@ -170,7 +170,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   la central crece de 96 a 236. **E** (no viene de Figma): la partícula **subdividida, como en Halftone**: de cerca, una
   grilla de puntos chicos (cuatro mitades del cuadrado del disco: hasta 16 × 16), cada uno con el área del pedazo de
   disco que cae en su celda; al alejarte, cada cuatro se juntan en uno, nivel por nivel, hasta que un solo punto es el
-  disco entero (`subdivided`, `SUB_LEVELS`); sin central. **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
+  disco entero (`subdivided`); sin central. Parámetros (solo E, `optSub`): **Subdivisiones** (1 a 5: hasta 32 × 32; 4
+  por defecto), **Giro de la grilla** (45° por defecto: en rombo), **Espacio entre puntos** (12 %) y **Tamaño de los
+  puntos** (100 %: el área de su parte del disco); espacio y tamaño entran en la primera mitad, el disco entero no cambia. **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
   sombras ni relieve (el shading de la marca, Figma 6263:850, `GLOSS` / `glossBall`, sigue en el código sin usarse). Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px
   del diseño; la central nunca), **mixto**: cada una con su cantidad, de casi nada a todo Cuánto (más con poco; el sello

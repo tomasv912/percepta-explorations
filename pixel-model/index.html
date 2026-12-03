@@ -386,7 +386,7 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
 
       <section id="prism-sec">
         <h2>Partícula</h2>
-        <div class="seg" data-key="pType" aria-label="Partícula" title="Cómo se ve cada píxel de cerca. Plano: siempre un punto de color. Option A–D: de cerca, varios círculos; al alejarte se juntan en una sola partícula (las animaciones de Figma). Option E: la partícula subdividida, como en Halftone: cada cuatro puntos se juntan en uno"><button data-v="dot">Plano</button><button data-v="oa">Option A</button><button data-v="ob">Option B</button><button data-v="oc">Option C</button><button data-v="od">Option D</button><button data-v="oe">Option E</button></div>
+        <div class="seg" data-key="pType" aria-label="Partícula" title="Cómo se ve cada píxel de cerca. Plano: siempre un punto de color. Option E: la partícula subdividida, como en Halftone: cada cuatro puntos se juntan en uno"><button data-v="dot">Plano</button><button data-v="oa" hidden>Option A</button><button data-v="ob" hidden>Option B</button><button data-v="oc" hidden>Option C</button><button data-v="od" hidden>Option D</button><button data-v="oe">Option E</button></div>
         <div id="prism-rows">
           <div class="row" id="sl-pMode-row" style="grid-template-columns:56px 1fr" title="Cuándo cambia cada una: según su propio tamaño (las más grandes primero), todas a la vez según el zoom, o todas a la vez pero cada una un poco antes o después">
             <span>Cambio</span>
@@ -395,6 +395,12 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
           <div id="sl-pSpread"></div>
           <div id="sl-mFrom" title="La Escala (el zoom) en que las partículas empiezan a abrirse: menos, son puntos"></div>
           <div id="sl-mTo" title="La Escala en que quedan enteras: entre las dos, la animación de la partícula se reparte toda"></div>
+          <div id="e-rows">
+            <div id="sl-eLevels" title="Cuántas veces se parte el disco a la mitad de cerca: 4, hasta 16 × 16 puntos"></div>
+            <div id="sl-eRot" title="La grilla de puntos, girada sobre el centro de la partícula"></div>
+            <div id="sl-eGap" title="Lugar entre un punto y el de al lado (nada en el disco entero)"></div>
+            <div id="sl-eSize" title="Los puntos más grandes o más chicos que su parte del disco"></div>
+          </div>
           <div id="opt-rows">
             <label class="check" title="Algunas bolas, al azar, desenfocadas"><input type="checkbox" data-check="oBlur"> Desenfoque</label>
             <div id="sl-oBlurShare"></div>
@@ -520,7 +526,7 @@ const DEFAULTS = {
   count: 40000, size: 3, sizeMin: .6, sizeMax: 3, contrast: 1, threshold: 0, edge: .8, jitter: 1, seed: 1,
   anim: 'none', fps: 8, boil: .35, floatAmp: 6, floatSpeed: .4, floatScale: 1, hoverRadius: 140, hoverForce: 1,
   ttDur: 6, ttFps: '24', ttDir: '1', ttFixed: true, turn: false, vidFmt: 'mp4',
-  monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'oa', gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'zoom', pSpread: .5, gRows: 15, gSize: 1, mFrom: 17, mTo: 285, oBlur: false, oBlurShare: .4, oBlurAmt: 10, oWarp: false, oWarpAmt: .3, oWarpScale: 1, oWarpSpeed: .5, gTrans: 'blur', pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
+  monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'oe', eLevels: 4, eRot: 45, eGap: .12, eSize: 1, gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'zoom', pSpread: .5, gRows: 15, gSize: 1, mFrom: 17, mTo: 285, oBlur: false, oBlurShare: .4, oBlurAmt: 10, oWarp: false, oWarpAmt: .3, oWarpScale: 1, oWarpSpeed: .5, gTrans: 'blur', pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
   rlDepth: 0, rlCut: 0, pbType: 'auto', mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
   paintRate: 2500, paintDur: 1.4, paintRand: true, revDir: 'up', revSoft: .12, revOrg: .7, revScale: true, revHold: .25, ease: 'inOut', entDir: 'left', entSpread: .5, entStagger: .6, entInf: false, entStay: .6,
 };
@@ -1302,7 +1308,8 @@ const sizeOf = p => S.size * lens() * dofK(p);
 // The change follows the zoom, continuously: at Prisma desde (in screen pixels: twice as many device pixels on a 2×
 // screen) the prism's nucleus fills it with the particle's colour, so it is still the flat dot; zooming in to Prisma
 // completo the nucleus draws back to its place and the rest of the prism comes in round it. Zooming out, the other way.
-const PTYPES = ['oa', 'ob', 'oc', 'od', 'oe']; // (Orbs 'e', Caracteres 'g', Imágenes 'i': discarded, their code stays)
+const PTYPES = ['oe']; // (only Option E for now, at the user's request: A–D stay in the code and in the bar, hidden)
+// (Orbs 'e', Caracteres 'g', Imágenes 'i': discarded, their code stays)
 const prismOn = () => PTYPES.includes(S.pType);
 PrismSprite.loadPhotos('../particles/'); // (Imágenes: the photos)
 PrismSprite.onFont = () => schedule(); // (Caracteres: once its font is in)
@@ -1368,7 +1375,7 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   ctx.save();
   for (const [c, x, y, z, a] of fades) { ctx.globalAlpha = a; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, z / 2, 0, Math.PI * 2); ctx.fill(); }
   const pal = palNow(S), anim = S.pMove > 0 ? { t: prismT, move: S.pMove, speed: S.pSpeed, turb: S.pTurb } : null;
-  PrismSprite.style = PTYPES.includes(S.pType) ? S.pType : 'oa'; PrismSprite.time = prismT; PrismSprite.setOpt({ blur: { on: S.oBlur, share: S.oBlurShare, amount: S.oBlurAmt }, warp: { on: S.oWarp, amount: S.oWarpAmt, scale: S.oWarpScale, speed: S.oWarpSpeed } }); PrismSprite.glyphRows = S.gRows; PrismSprite.glyphSize = S.gSize; PrismSprite.glyphTrans = S.gTrans; PrismSprite.frame(); PrismSprite.seed = S.seed; PrismSprite.setGlass({ refraction: S.gRefr, depth: S.gDepth, dispersion: S.gDisp, light: S.gLight, blur: S.gBlur }); const ex = PrismSprite.extent(); // (B's drawing is larger: its glow)
+  PrismSprite.style = PTYPES.includes(S.pType) ? S.pType : 'oe'; PrismSprite.time = prismT; PrismSprite.setOpt({ sub: { levels: S.eLevels, rot: S.eRot, gap: S.eGap, size: S.eSize }, blur: { on: S.oBlur, share: S.oBlurShare, amount: S.oBlurAmt }, warp: { on: S.oWarp, amount: S.oWarpAmt, scale: S.oWarpScale, speed: S.oWarpSpeed } }); PrismSprite.glyphRows = S.gRows; PrismSprite.glyphSize = S.gSize; PrismSprite.glyphTrans = S.gTrans; PrismSprite.frame(); PrismSprite.seed = S.seed; PrismSprite.setGlass({ refraction: S.gRefr, depth: S.gDepth, dispersion: S.gDisp, light: S.gLight, blur: S.gBlur }); const ex = PrismSprite.extent(); // (B's drawing is larger: its glow)
   const vOf = p => Math.floor((p.pick ?? .5) * 997) % PrismSprite.VARIANTS;
   // moving: every drawing this frame needs, made at once (one sheet on the graphics card, copied out once)
   if (anim) PrismSprite.prepare(pal, anim, prisms.map(([c, , , z, , p, g]) => [prismColor(c), vOf(p), z * ex * dev, g]));
@@ -1454,6 +1461,10 @@ const SLIDERS = {
   revHold: { label: 'Quieto al final', min: 0, max: .8, step: .01, fmt: pct },
   mFrom: { label: 'Morph desde', min: 1, max: 600, step: 1, fmt: v => '×' + Math.round(v) },
   mTo: { label: 'Morph hasta', min: 2, max: 800, step: 1, fmt: v => '×' + Math.round(v) },
+  eLevels: { label: 'Subdivisiones', min: 1, max: 5, step: 1, fmt: v => `${Math.round(v)} (hasta ${2 ** Math.round(v)} × ${2 ** Math.round(v)})` },
+  eRot: { label: 'Giro de la grilla', min: 0, max: 90, step: 1, fmt: v => Math.round(v) + '°' },
+  eGap: { label: 'Espacio entre puntos', min: 0, max: .8, step: .01, fmt: pct },
+  eSize: { label: 'Tamaño de los puntos', min: .4, max: 1.6, step: .01, fmt: pct },
   oBlurShare: { label: 'Cuántas', min: 0, max: 1, step: .01, fmt: pct },
   oBlurAmt: { label: 'Cuánto', min: 1, max: 40, step: .5, fmt: v => v.toFixed(1) + ' px' },
   oWarpAmt: { label: 'Desplazamiento', min: 0, max: 1, step: .01, fmt: pct },
@@ -1619,11 +1630,11 @@ function sync(fast) {
   $('#block-controls').hidden = preset !== 'blocks' || modelName.includes('.');
   $('#pbuild-controls').hidden = preset !== 'pbuild' || modelName.includes('.');
   $('#relief-controls').hidden = preset !== 'relief' || modelName.includes('.');
-  if (S.pType !== 'dot' && !PTYPES.includes(S.pType)) S.pType = 'oa'; // (a preset of a particle that is gone shows Option A)
+  if (S.pType !== 'dot' && !PTYPES.includes(S.pType)) S.pType = 'oe'; // (a preset of a particle not offered now shows Option E)
   if ($('#pMode').value !== S.pMode) $('#pMode').value = S.pMode; { const h = S.pMode !== 'stagger'; if ($('#sl-pSpread').hidden !== h) $('#sl-pSpread').hidden = h; }
   { const off = !prismOn(), ng = S.pType !== 'e', nglass = ng && S.pType !== 'i'; if ($('#prism-rows').hidden !== off) $('#prism-rows').hidden = off; if ($('#glass-rows').hidden !== nglass) $('#glass-rows').hidden = nglass; /* (Imágenes: the orbs' glass, a photo inside) */ if ($('#sl-pTurb').hidden !== ng) $('#sl-pTurb').hidden = ng; const nr = S.pType !== 'g', nt = S.pType !== 'g'; if ($('#sl-gRows').hidden !== nr) $('#sl-gRows').hidden = nr; if ($('#sl-gSize').hidden !== nr) $('#sl-gSize').hidden = nr; if ($('#gtrans-row').hidden !== nt) $('#gtrans-row').hidden = nt; if ($('#gTrans').value !== S.gTrans) $('#gTrans').value = S.gTrans; for (const id of ['#sl-pMove', '#sl-pSpeed']) { const h = PTYPES.includes(S.pType); if ($(id).hidden !== h) $(id).hidden = h; } /* (Options: still, as in Figma) */
     { const vis = (id, on) => { if ($(id).hidden === on) $(id).hidden = !on; };
-      vis('#opt-rows', PTYPES.includes(S.pType)); vis('#sl-oBlurShare', S.oBlur); vis('#sl-oBlurAmt', S.oBlur);
+      vis('#opt-rows', PTYPES.includes(S.pType)); vis('#e-rows', S.pType === 'oe'); vis('#sl-oBlurShare', S.oBlur); vis('#sl-oBlurAmt', S.oBlur);
       for (const id of ['#sl-oWarpAmt', '#sl-oWarpScale', '#sl-oWarpSpeed']) vis(id, S.oWarp); } }
   { const lk = rotLocked(); for (const id of ['#sl-yaw', '#sl-pitch', '#turn']) if ($(id).hidden !== lk) $(id).hidden = lk; }
   $('#upload').hidden = preset === 'relief' && !modelName.includes('.'); // with Imagen: only Subir imagen

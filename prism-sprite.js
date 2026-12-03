@@ -745,7 +745,11 @@ void main() {
   // has the area of the part of the disc inside it (so level 0 is the disc itself), a little smaller the finer the grid
   // (they would touch). Part way (sub between n and n + 1), each dot of level n splits into its four quarters, which
   // leave its place for their own, sizes on a straight line: the same as Halftone's wheel.
-  const SUB_LEVELS = 4, subCache = new Map();
+  // Its settings (Pixel's panel): levels, how many halvings up close (4: up to 16 × 16); rot, the grid's turn in
+  // degrees; gap, the room between neighbours (a share of each dot, at the finest grid; none at the disc); size, the
+  // dots larger or smaller than their share of the disc (1: as much area as their part of it).
+  let optSub = { levels: 4, rot: 45, gap: .12, size: 1 };
+  const subCache = new Map();
   function subLevel(r, n) {
     const key = r + '|' + n; let L = subCache.get(key); if (L) return L;
     const m = 2 ** n, C = 2 * r / m, q = 12, out = new Float64Array(m * m * 3);
@@ -757,10 +761,10 @@ void main() {
     subCache.set(key, out); return out;
   }
   function subdivided(r, sub) {
-    sub = Math.max(0, Math.min(SUB_LEVELS, sub));
-    const n = Math.min(SUB_LEVELS - 1, Math.floor(sub)), fr = sub - n, P = subLevel(r, n), Q = subLevel(r, n + 1), m = 2 ** n, dots = [];
-    // (the gap between neighbours: none at the disc, 12 % of the dot at the finest grid)
-    const gap = 1 - .12 * Math.min(1, sub / 2);
+    const top = Math.max(1, optSub.levels); sub = Math.max(0, Math.min(top, sub));
+    const n = Math.min(top - 1, Math.floor(sub)), fr = sub - n, P = subLevel(r, n), Q = subLevel(r, n + 1), m = 2 ** n, raw = [];
+    // (the room between neighbours and the dots' size come in over the first halving: the disc itself stays whole)
+    const w = Math.min(1, sub), gap = (1 - optSub.gap * w) * (1 + (optSub.size - 1) * w), dots = raw;
     for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
       const o = (i * m + j) * 3;
       if (fr === 0) { if (P[o + 2] * gap >= .5) dots.push([P[o], P[o + 1], P[o + 2] * gap]); continue; } // (whole: the level's own dot)
@@ -771,6 +775,9 @@ void main() {
         dots.push([P[o] + (Q[c] - P[o]) * fr, P[o + 1] + (Q[c + 1] - P[o + 1]) * fr, d * gap]);
       }
     }
+    // (the grid turned round the middle: the disc is the same any way round, so only the places turn)
+    const th = optSub.rot * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th);
+    if (th) for (const q of dots) { const x = q[0], y = q[1]; q[0] = x * cs - y * sn; q[1] = x * sn + y * cs; }
     return dots;
   }
   const ORBIT = [[-88, 0, 64], [0, -88, 64], [88, 0, 64], [0, 88, 64], [-60, -60, 40], [-60, 60, 40], [60, -60, 40], [60, 60, 40]];
@@ -792,7 +799,7 @@ void main() {
     // E: the particle subdivided, as in Halftone: up close a grid of small dots (four halvings of the disc's square: up
     // to 16 × 16), each as large as the part of the disc its cell holds (by area); going away, every four gather into
     // one, level by level, until one dot is the whole disc. No middle one.
-    oe: { end: 136, gloss: false, at: u => ({ dots: subdivided(136, SUB_LEVELS * (1 - u)), mid: 0, flat: 0 }) },
+    oe: { end: 136, gloss: false, at: u => ({ dots: subdivided(136, optSub.levels * (1 - u)), mid: 0, flat: 0 }) },
     // D: eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat colour
     // from 25 % to 75 %
     od: { end: 118, gloss: true, at: u => ({ dots: ORBIT.map(([x, y, d]) => [x * (1 - u), y * (1 - u), d]), mid: 96 + 140 * u, flat: win(u, .25, .75) }) },
@@ -1090,8 +1097,8 @@ void main() {
     time: 0,
     // Options' Desenfoque and Desplazamiento turbulento: { blur: { on, share, amount }, warp: { on, amount, scale, speed } }
     setOpt(o) {
-      if (o.blur) optBlur = { ...optBlur, ...o.blur }; if (o.warp) optWarp = { ...optWarp, ...o.warp };
-      const sg = JSON.stringify(optBlur); if (sg !== optSig) { optSig = sg; for (const k of [...cache.keys()]) if (k.startsWith('o')) cache.delete(k); }
+      if (o.blur) optBlur = { ...optBlur, ...o.blur }; if (o.warp) optWarp = { ...optWarp, ...o.warp }; if (o.sub) optSub = { ...optSub, ...o.sub };
+      const sg = JSON.stringify([optBlur, optSub]); if (sg !== optSig) { optSig = sg; for (const k of [...cache.keys()]) if (k.startsWith('o')) cache.delete(k); }
     },
     prepare(palette, anim, reqs) {
       if (!anim || !(anim.move > 0) || this.style === 'g' || isOpt(this.style) || !glInit()) return;
