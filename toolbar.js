@@ -444,7 +444,7 @@
     const shown = el => !el.closest('[hidden], .gone');
     const clean = t => (t || '').replace(/\s+/g, ' ').replace(/[.]/g, '\u2024').trim(); // a dot would split the dial's path: a look-alike
     // short names, so name and value fit in a dial's pill; anything else loses a trailing (…)
-    const SHORT = { 'Duración del morph': 'Duración', 'Desplazamiento turbulento': 'Turbulencia', 'Tamaño de los caracteres': 'Tamaño car.', 'Tamaño mínimo en la grilla': 'Tamaño mín', 'Tamaño máximo en la grilla': 'Tamaño máx', 'Líneas de caracteres': 'Líneas', 'Invertir luces y sombras': 'Invertir', 'Espacio entre líneas': 'Entre líneas', 'Espacio entre píxeles': 'Entre píxeles',
+    const SHORT = { 'Desplazamiento turbulento': 'Turbulencia', 'Tamaño de los caracteres': 'Tamaño car.', 'Tamaño mínimo en la grilla': 'Tamaño mín', 'Tamaño máximo en la grilla': 'Tamaño máx', 'Líneas de caracteres': 'Líneas', 'Invertir luces y sombras': 'Invertir', 'Espacio entre líneas': 'Entre líneas', 'Espacio entre píxeles': 'Entre píxeles',
       'Separación de las líneas': 'Entre líneas', 'Tamaño mínimo': 'Tamaño mín', 'Tamaño máximo': 'Tamaño máx', 'Subir imagen o modelo 3D': 'Subir',
       'Subir modelo 3D o imagen': 'Subir', 'Color de los cubos': 'Color', 'Sombras proyectadas': 'Sombras', 'Luz ambiente': 'Ambiente',
       'Orden de los píxeles': 'Orden', 'Seguir la forma': 'Seguir forma', 'Resolución al exportar': 'Resolución', 'Comportamiento': 'Modo',

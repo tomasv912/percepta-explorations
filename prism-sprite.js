@@ -817,42 +817,36 @@ void main() {
     const R = (S / 2 - 3 * S / SIZE) / OPT_PAD, k = R / O.end, s = O.at(Math.min(1, Math.max(0, g))), flat = !O.gloss;
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, S, S);
     const stamp = (cx, cy, r, blur) => { if (r < .2) return; const b = ballSprite(m, r, blur, flat); x.drawImage(b.c, cx - b.o, cy - b.o); };
+    const amp = optWarp.on ? optWarp.amount * 24 * (1 - Math.min(1, Math.max(0, g))) : 0; // (design px; none at the flat dot)
     s.dots.forEach(([dx, dy, d], i) => {
       const blur = optBlur.on && hashU(variant * 31 + 7, i) < optBlur.share ? optBlur.amount * (.4 + .6 * hashU(variant * 31 + 9, i)) * k : 0;
+      if (amp) { const [wx, wy] = wander(variant, i, dx, dy); dx += wx * amp; dy += wy * amp; }
       stamp(c + dx * k, c + dy * k, d / 2 * k, blur);
     });
-    // (the middle one, growing to the whole particle: drawn as it is, not stamped: it takes every size on the way)
+    // (the middle one, growing to the whole particle: drawn as it is, not stamped: it takes every size on the way; it
+    // wanders too, a little less)
     const rm = s.mid / 2 * k;
-    if (flat) { x.fillStyle = m; x.beginPath(); x.arc(c, c, rm, 0, Math.PI * 2); x.fill(); } else glossBall(x, c, c, rm, glossOf(m.toLowerCase()));
-    if (s.flat > 0) { x.globalAlpha = s.flat; x.fillStyle = m; x.beginPath(); x.arc(c, c, rm, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
+    let mx = c, my = c; if (amp) { const [wx, wy] = wander(variant, 99, 0, 0); mx += wx * amp * .5 * k; my += wy * amp * .5 * k; }
+    if (flat) { x.fillStyle = m; x.beginPath(); x.arc(mx, my, rm, 0, Math.PI * 2); x.fill(); } else glossBall(x, mx, my, rm, glossOf(m.toLowerCase()));
+    if (s.flat > 0) { x.globalAlpha = s.flat; x.fillStyle = m; x.beginPath(); x.arc(mx, my, rm, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
     return out;
   }
-  // Desplazamiento turbulento (a toggle): the drawing warped by a turbulent noise that flows, smooth (as After Effects'
-  // Turbulent Displace): each pixel read from a little way off, the way given by two layers of value noise moving with
-  // time. Amount: how far (a share of the drawing); scale: how fine the turbulence; speed. Each particle (variant) its
-  // own part of the noise. On the graphics card, every drawing of a frame on one sheet at once.
-  let optWarp = { on: false, amount: .3, scale: 1, speed: .5 };
-  const FS_W = `precision highp float;
-uniform sampler2D uTex; uniform vec2 uRes, uOff; uniform vec4 uCell; uniform float uT, uAmt, uFreq; uniform vec2 uSeed;
-float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
-float fbm(vec2 p) { return n(p) * .6 + n(p * 2.03 + 7.1) * .3 + n(p * 4.1 + 3.3) * .1; }
-void main() {
-  vec2 uv = (gl_FragCoord.xy - uOff) / uRes, p = uv * uFreq + uSeed;
-  vec2 d = vec2(fbm(p + vec2(uT * .35, uT * .2)), fbm(p + vec2(5.2 - uT * .25, 1.3 + uT * .3))) - .5;
-  vec2 s = uv + d * uAmt;
-  float inside = step(0., s.x) * step(s.x, 1.) * step(0., s.y) * step(s.y, 1.);
-  gl_FragColor = texture2D(uTex, uCell.xy + s * uCell.zw) * inside;
-}`;
-  let progW = null, locW = null, wTex = null;
-  function warpInit() {
-    if (progW) return true; if (!glInit()) return false;
-    const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-    progW = gl.createProgram(); gl.attachShader(progW, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(progW, sh(gl.FRAGMENT_SHADER, FS_W)); gl.bindAttribLocation(progW, 0, 'p'); gl.linkProgram(progW);
-    locW = {}; for (const n of ['uTex', 'uRes', 'uOff', 'uCell', 'uT', 'uAmt', 'uFreq', 'uSeed']) locW[n] = gl.getUniformLocation(progW, n);
-    wTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, wTex);
-    for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
-    return true;
+  // Desplazamiento turbulento (a toggle): every circle moves on its own along a turbulent flow, and stays a circle: its
+  // centre is carried by two layers of value noise in space and time (where it is in the cluster, plus a place of its
+  // own in the noise, so neighbours don't move together). Desplazamiento: how far (at 1, 24 px of the design); Escala:
+  // how fine the turbulence (higher, smaller swirls: neighbours less alike); Velocidad. Less and less as the particle
+  // becomes its flat dot (none at it), so the dot stays still.
+  let optWarp = { on: false, amount: .3, scale: 1, speed: .5 }, optTime = 0;
+  const vh = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  function vnoise3(x, y, z) {
+    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), fx = x - X, fy = y - Y, fz = z - Z, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), sz = fz * fz * (3 - 2 * fz);
+    const l = (a, b, t) => a + (b - a) * t, c = (i, j, k) => vh(X + i, Y + j, Z + k);
+    return l(l(l(c(0, 0, 0), c(1, 0, 0), sx), l(c(0, 1, 0), c(1, 1, 0), sx), sy), l(l(c(0, 0, 1), c(1, 0, 1), sx), l(c(0, 1, 1), c(1, 1, 1), sx), sy), sz);
+  }
+  const turb = (x, y, z) => vnoise3(x, y, z) * .65 + vnoise3(x * 2.03 + 11.7, y * 2.03 + 3.1, z * 1.6) * .35;
+  function wander(variant, i, x, y) {
+    const f = .006 + optWarp.scale * .012, t = optTime * optWarp.speed * .6, ox = vh(variant, i, 3) * 40, oy = vh(variant, i, 5) * 40;
+    return [(turb(x * f + ox, y * f + oy, t) - .5) * 2, (turb(x * f + oy + 17, y * f + ox + 29, t + 7.3) - .5) * 2];
   }
   const optPool = [], oSheets = []; let optUsed = 0; // (this frame's drawings of options part way: canvases used again frame after frame)
   function build(cols, variant, t = 0, move = 0, turb = 1, S = SIZE, style = 'a', seed = 1, g = 0, pool = null) {
@@ -1005,7 +999,7 @@ void main() {
       const tw = isOpt(st) && optWarp.on ? '|' + Math.round(this.time * 30) / 30 + '|' + optSig : isOpt(st) ? '|' + optSig : '';
       return { k: st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|' + gq + tw, m, cols, sd, res, gq };
     },
-    _drawChange(q, variant) { if (isOpt(this.style)) { if (optUsed > 400) optUsed = 0; const c = optPool[optUsed] || (optPool[optUsed] = canvas(q.res)); optUsed++; return buildOpt(this.style, q.m, q.res, q.gq, c, variant); } if (this.style === 'i') return buildPhotoE(q.m, variant, q.res, q.gq); eQ = 1; return build(q.cols, variant, 0, 0, 1, q.res, 'e', q.sd, q.gq); },
+    _drawChange(q, variant) { if (isOpt(this.style)) { optTime = this.time; if (optUsed > 400) optUsed = 0; const c = optPool[optUsed] || (optPool[optUsed] = canvas(q.res)); optUsed++; return buildOpt(this.style, q.m, q.res, q.gq, c, variant); } if (this.style === 'i') return buildPhotoE(q.m, variant, q.res, q.gq); eQ = 1; return build(q.cols, variant, 0, 0, 1, q.res, 'e', q.sd, q.gq); },
     // Before drawing a frame: the drawings of the prisms part way through their change, made at once on sheets (each
     // its own square, 2 px apart), copied out once a sheet. Every frame anew: they change with the zoom.
     prepareChange(palette, anim, reqs) {
@@ -1036,14 +1030,14 @@ void main() {
         for (const [[q], px0, py0] of put) pLive.set(q.k, [sheet, 1, px0, py0, q.res]);
       }
     },
-    // Options in a frame: each drawing needed (part way through the change, or warped) drawn on a 2D sheet; warped, the
-    // sheet goes to the graphics card once and every drawing on it is warped there into its square, and copied out once.
+    // Options in a frame: each drawing needed (part way through the change, or wandering) drawn on one 2D sheet.
     _prepareOpt(palette, anim, reqs) {
       const want = new Map();
       for (const [main, variant, px, g] of reqs) { if (!this._changing(anim, g)) continue; const q = this._photo(main, palette, variant, px, g); if (!want.has(q.k)) want.set(q.k, [q, variant]); }
       if (!want.size) return;
-      const warp = optWarp.on && optWarp.amount > 0 && warpInit(), GAP = 2, list = [...want.values()].sort((a, b) => b[0].res - a[0].res);
+      const GAP = 2, list = [...want.values()].sort((a, b) => b[0].res - a[0].res);
       let used = 0;
+      optTime = this.time;
       while (list.length) {
         const put = []; let x = 0, y = 0, shelf = 0, w = 0;
         for (let i = 0; i < list.length;) {
@@ -1052,35 +1046,13 @@ void main() {
           put.push([list[i], x, y]); x += r + GAP; shelf = Math.max(shelf, r); w = Math.max(w, x); list.splice(i, 1);
         }
         if (!put.length) break;
-        const h = y + shelf, flat = oSheets[used] || (oSheets[used] = canvas(2));
-        if (flat.width < w || flat.height < h) { flat.width = Math.max(flat.width, w); flat.height = Math.max(flat.height, h); }
-        const fx = flat.getContext('2d'); fx.clearRect(0, 0, flat.width, flat.height);
-        for (const [[q, variant], px0, py0] of put) { const d = buildOpt(this.style, q.m, q.res, q.gq, optPool[0]?.width === q.res ? optPool[0] : (optPool[0] = canvas(q.res)), variant); fx.drawImage(d, px0, py0); }
-        if (!warp) { used++; for (const [[q], px0, py0] of put) pLive.set(q.k, [flat, 1, px0, py0, q.res]); continue; }
-        // the warp: the sheet as a texture (bottom row first, premultiplied, as the canvas is), each square through FS_W
-        if (glCv.width < w || glCv.height < h) { glCv.width = Math.max(glCv.width, w); glCv.height = Math.max(glCv.height, h); }
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, glCv.width, glCv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.useProgram(progW); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, wTex);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, flat);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-        gl.uniform1i(locW.uTex, 0);
-        const FW = flat.width, FH = flat.height, T = this.time * optWarp.speed;
-        for (const [[q, variant], px0, py0] of put) {
-          const oy = glCv.height - py0 - q.res; gl.viewport(px0, oy, q.res, q.res);
-          gl.uniform2f(locW.uOff, px0, oy); gl.uniform2f(locW.uRes, q.res, q.res);
-          gl.uniform4f(locW.uCell, px0 / FW, 1 - (py0 + q.res) / FH, q.res / FW, q.res / FH);
-          gl.uniform1f(locW.uT, T); gl.uniform1f(locW.uAmt, optWarp.amount * .14); gl.uniform1f(locW.uFreq, 1.5 + optWarp.scale * 2.5);
-          gl.uniform2f(locW.uSeed, variant * 17.3 + 3.1, variant * 9.7 + 1.7);
-          gl.drawArrays(gl.TRIANGLES, 0, 3);
-        }
-        const sheet = pSheets[used] || (pSheets[used] = canvas(2)); used++;
+        const h = y + shelf, sheet = oSheets[used] || (oSheets[used] = canvas(2)); used++;
         if (sheet.width < w || sheet.height < h) { sheet.width = Math.max(sheet.width, w); sheet.height = Math.max(sheet.height, h); }
-        const sx = sheet.getContext('2d'); sx.clearRect(0, 0, sheet.width, sheet.height); sx.drawImage(glCv, 0, 0, w, h, 0, 0, w, h);
-        for (const [[q], px0, py0] of put) pLive.set(q.k, [sheet, 1, px0, py0, q.res]);
+        const fx = sheet.getContext('2d'); fx.clearRect(0, 0, sheet.width, sheet.height);
+        for (const [[q, variant], px0, py0] of put) { const d = buildOpt(this.style, q.m, q.res, q.gq, optPool[0]?.width === q.res ? optPool[0] : (optPool[0] = canvas(q.res)), variant); fx.drawImage(d, px0, py0); pLive.set(q.k, [sheet, 1, px0, py0, q.res]); }
       }
     },
-    // the moment (seconds) the warp of Options is drawn at (the page sets it every frame)
+    // the moment (seconds) the wandering of Options is drawn at (the page sets it every frame)
     time: 0,
     // Options' Desenfoque and Desplazamiento turbulento: { blur: { on, share, amount }, warp: { on, amount, scale, speed } }
     setOpt(o) {
