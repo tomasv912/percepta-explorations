@@ -149,9 +149,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   achican en su lugar (al 15 %), la central crece de 72 a 272 y el color plano entra por opacidad. **B**: la misma grilla;
   cada una viaja al centro achicándose, escalonadas (las de adentro primero), la central crece. **C**: la misma grilla,
   plana (una unión): solo crece la central y se traga a las demás. **D**: 8 esferas (4 de 64 y 4 de 40) entran al centro,
-  la central crece de 96 a 236. **Esferas** con el shading de la marca (Figma 6263:850, "Color": una por color de la
-  paleta, `GLOSS`): degradé radial de tres tonos desde arriba del centro y dos sombras interiores en proporción a cada
-  bola (oscura de 16 y clara de 5,1 sobre 24); otro color, sus shades. Cada bola se dibuja una vez por tamaño y desenfoque
+  la central crece de 96 a 236. **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
+  sombras ni relieve (el shading de la marca, Figma 6263:850, `GLOSS` / `glossBall`, sigue en el código sin usarse). Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px
   del diseño; la central nunca), **mixto**: cada una con su cantidad, de casi nada a todo Cuánto (más con poco; el sello
   redondea a 0,1 px: con 0,5 px quedaban dos valores); cada partícula (8 variantes) a su manera. **Desplazamiento turbulento** (toggle): cada

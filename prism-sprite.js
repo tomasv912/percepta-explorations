@@ -804,7 +804,9 @@ void main() {
   // the drawing of an option at g (target: a canvas to draw on again, or a new one)
   function buildOpt(st, m, S, g, target, variant = 0) {
     const out = target && target.width === S ? target : canvas(S), x = out.getContext('2d'), c = S / 2, O = OPTS[st];
-    const R = (S / 2 - 3 * S / SIZE) / OPT_PAD, k = R / O.end, s = O.at(Math.min(1, Math.max(0, g))), flat = !O.gloss;
+    // (all flat, every option: one plain colour, no shading, no inner shadows, at the user's request; glossBall and
+    // GLOSS stay, unused)
+    const R = (S / 2 - 3 * S / SIZE) / OPT_PAD, k = R / O.end, s = O.at(Math.min(1, Math.max(0, g))), flat = true;
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, S, S);
     const stamp = (cx, cy, r, blur) => { if (r < .2) return; const b = ballSprite(m, r, blur, flat); x.drawImage(b.c, cx - b.o, cy - b.o); };
     const amp = optWarp.on ? optWarp.amount * 24 * (1 - Math.min(1, Math.max(0, g))) : 0; // (design px; none at the flat dot)
