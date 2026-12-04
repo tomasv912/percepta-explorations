@@ -119,6 +119,11 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   Rótulos largos: acortalos en el mapa `SHORT` de `toolbar.js`. Solo el dial que se mueve llega a la herramienta.
 - Lo que se saca de la interfaz pero el código sigue leyendo va envuelto en `.gone` (queda en su valor fijo).
 - **Escala** (slider) hasta ×12.
+- **Mover el modelo en el cuadro** (Shift + arrastrar, o la pista Posición) **no lo corta**: lo que se dibuja es el cuadro
+  donde está el modelo (`viewBoxNow` incluye `panX` / `panY`; Estable captura sus vistas ahí, `stb.pan`). Mientras se
+  arrastra, son los mismos puntos corridos; al soltar se dibuja de nuevo (`panSet` en la clave). Antes se dibujaba el
+  cuadro alrededor del centro del modelo y el desplazamiento solo corría los puntos: lo que quedaba afuera no aparecía
+  (un corte recto).
 - **La cámara es independiente:** cambiar un parámetro nunca reencuadra ni hace zoom out; solo otro modelo se reencuadra.
 - **Zoom con la rueda sin flicker:** mientras gira, los puntos que hay se escalan como una imagen (no se vuelven a
   sortear en cada paso); al detenerse (200 ms) entra el set nuevo con un fundido punto por punto (`zoomFrom`, `dissolving`).

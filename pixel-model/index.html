@@ -520,7 +520,10 @@ function zMax() {
   return Math.max(ZMAX, ZS * 450 / Math.max(.1, S.sizeMax * css));
 }
 const lensX = (x, f) => AW / 2 + (x - AW / 2) * f, lensY = (y, f) => AH / 2 + (y - AH / 2) * f;
-function viewBoxNow() { const ar = AW / AH, h = 1.15 / zS(), hx = ar >= 1 ? h * ar : h, hy = ar >= 1 ? h : h / ar; return { x0: -hx, y0: -hy, x1: hx, y1: hy }; }
+// The part of the view that is drawn: the frame, where the model is in it (moved by panX / panY, in the frame's
+// units): what is rendered is what shows. (Before, it was the frame round the model's middle, and the pan only moved
+// the pixels afterwards: a model moved down lost its top at a straight line, what had been above the frame.)
+function viewBoxNow() { const ar = AW / AH, h = 1.15 / zS(), hx = ar >= 1 ? h * ar : h, hy = ar >= 1 ? h : h / ar, u = 2 * hx / AW, ox = S.panX * u, oy = S.panY * u; return { x0: -hx - ox, y0: -hy - oy, x1: hx - ox, y1: hy - oy }; }
 const DEFAULTS = {
   yaw: -20, pitch: 12, zoom: 1, panX: 0, panY: 0, lightAz: 220, lightEl: 40, ambient: .25, shadow: .65,
   count: 40000, size: 3, sizeMin: .6, sizeMax: 3, contrast: 1, threshold: 0, edge: .8, jitter: 1, seed: 1,
@@ -1027,7 +1030,7 @@ function viewTris(yaw = S.yaw) {
   }
   return out;
 }
-let pts = null, ptsPan = [0, 0];
+let pts = null, ptsPan = [0, 0], panSet = [0, 0];
 // The render at yaw (Giro unless given); only a render at Giro becomes the scene that A mano re-samples.
 function build(fast, yaw) {
   if (S.anim === 'stable') return stableFrame(yaw ?? S.yaw, fast, yaw === undefined); // Estable: the pixels stay on the model
@@ -1118,7 +1121,7 @@ const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r(
 // all of Caos at the Caos handle, none at Orden (the line clean), easing between them.
 function jitterRaw(raw, amt, r, box, kA) {
   if (amt > 0) for (let i = 0; i < raw.length; i += 4) {
-    const f = S.blend && box ? 1 - PerceptaOrder(((raw[i] - box.x0) * kA + S.panX) / AW, ((raw[i + 1] - box.y0) * kA + S.panY) / AH, S.blendA, S.blendB) : 1;
+    const f = S.blend && box ? 1 - PerceptaOrder(((raw[i] - box.x0) * kA) / AW, ((raw[i + 1] - box.y0) * kA) / AH, S.blendA, S.blendB) : 1;
     const gx = gauss(r), gy = gauss(r); raw[i] += gx * amt * .5 * f; raw[i + 1] += gy * amt * .5 * f;
   }
   return raw;
@@ -1132,14 +1135,14 @@ function jitterRaw(raw, amt, r, box, kA) {
 let stb = null;
 // (the zoom too: a capture holds only what its view shows, so one made zoomed in would leave the model cut once zoomed
 // out; a new zoom, a new capture)
-const stbKey = () => JSON.stringify([zS(), modelName, presetSeed, model && model.length, AW, AH, S.sizeMin, S.lines, S.lineGap, S.lineAM, S.lineDot, S.lineFollow, S.chaos, S.lines && S.blend && [S.blendA, S.blendB], S.square, S.lightAz, S.lightEl, S.ambient, S.shadow, count(), S.size, S.contrast, S.threshold, S.edge, S.jitter, S.seed]);
+const stbKey = () => JSON.stringify([zS(), S.panX, S.panY, modelName, presetSeed, model && model.length, AW, AH, S.sizeMin, S.lines, S.lineGap, S.lineAM, S.lineDot, S.lineFollow, S.chaos, S.lines && S.blend && [S.blendA, S.blendB], S.square, S.lightAz, S.lightEl, S.ambient, S.shadow, count(), S.size, S.contrast, S.threshold, S.edge, S.jitter, S.seed]);
 const STB_K = 8;
 const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 // the side (of STB_K, around the vertical) a model-space normal faces most, counted from the capture's own view
 const stbSide = n => (((Math.round((-Math.atan2(n[0], n[2]) * 180 / Math.PI - stb.yaw0) / (360 / STB_K)) % STB_K) + STB_K) % STB_K);
 function stbView(v) {
   // the view v·45° round from the capture, at its tilt and zoom, stippled as the static picture is
-  const keep = [S.pitch, S.zoom, S.panX, S.panY]; [S.pitch, S.zoom] = [stb.pitch, stb.zoom]; S.panX = S.panY = 0;
+  const keep = [S.pitch, S.zoom, S.panX, S.panY]; [S.pitch, S.zoom, S.panX, S.panY] = [stb.pitch, stb.zoom, ...stb.pan]; // (where it was in the frame: the part that shows)
   const yaw = stb.yaw0 + v * 360 / STB_K, tris = viewTris(yaw), box = viewBoxNow(), k = AW / (box.x1 - box.x0);
   const az = S.lightAz * Math.PI / 180, el = S.lightEl * Math.PI / 180, light = [Math.cos(el) * Math.cos(az), -Math.sin(el), Math.cos(el) * Math.sin(az) * -1 + .0001];
   const buf = withAlbedo(Stipple3D.render(tris, box, 900, [light[0], light[1], Math.abs(light[2]) + .35], { ambient: S.ambient, shadowDim: 1 - S.shadow }));
@@ -1164,7 +1167,7 @@ function stbView(v) {
 }
 // the capture's own view as a depth picture (what stbSeen0 asks), made when the first side view needs it
 function stbZ0() {
-  const keep = [S.pitch, S.zoom, S.panX, S.panY]; [S.pitch, S.zoom] = [stb.pitch, stb.zoom]; S.panX = S.panY = 0;
+  const keep = [S.pitch, S.zoom, S.panX, S.panY]; [S.pitch, S.zoom, S.panX, S.panY] = [stb.pitch, stb.zoom, ...stb.pan]; // (where it was in the frame: the part that shows)
   const yaw = stb.yaw0, tris = viewTris(yaw), box = viewBoxNow(), y = yaw * Math.PI / 180, p = S.pitch * Math.PI / 180;
   stb.z0 = { zb: Stipple3D.render(tris, box, 900, [0, 0, 1], { shadows: false }), box, cy: Math.cos(y), sy: Math.sin(y), cp: Math.cos(p), sp: Math.sin(p) };
   [S.pitch, S.zoom, S.panX, S.panY] = keep;
@@ -1184,7 +1187,7 @@ function stbSeen0(m, n) {
 }
 function stableFrame(yaw = S.yaw, fast, main) {
   if (!model) return [];
-  if (!stb || stb.key !== stbKey()) stb = { key: stbKey(), yaw0: yaw, pitch: S.pitch, zoom: S.zoom, views: [] };
+  if (!stb || stb.key !== stbKey()) stb = { key: stbKey(), yaw0: yaw, pitch: S.pitch, zoom: S.zoom, pan: [S.panX, S.panY], views: [] };
   // the views whose surfaces can face this one (within 90° + half a side), taken as they come round
   const rel = ((yaw - stb.yaw0) % 360 + 360) % 360;
   if (!stb.views[0]) stb.views[0] = stbView(0);
@@ -1210,21 +1213,21 @@ function stableFrame(yaw = S.yaw, fast, main) {
     occ = sstep(.15, .6, occ / 25);
     const sc = (q.sc ?? 1) * face * occ;
     if (sc < .06) return;
-    out.push({ id: v * 1e6 + qi, x: (X - box.x0) * k + S.panX, y: (Y - box.y0) * k + S.panY, tone: q.tone, pick: q.pick, sc: sc > .995 ? undefined : sc, rgb: q.rgb });
+    out.push({ id: v * 1e6 + qi, x: (X - box.x0) * k, y: (Y - box.y0) * k, tone: q.tone, pick: q.pick, sc: sc > .995 ? undefined : sc, rgb: q.rgb });
   });
   return out;
 }
 function lineStipple(sc, r) {
   const { buf, box } = sc, kA = AW / (box.x1 - box.x0), p = S.pitch * Math.PI / 180;
   const raw = jitterRaw(contour(buf, Math.cos(p), Math.sin(p), S.lineFollow, S.lineGap / kA, (S.size + S.lineDot) / kA), S.chaos * S.lineGap * 1.6 / kA, r, box, kA);
-  return linePick(raw, kA, r, box).map(([i, s]) => ({ x: (raw[i] - box.x0) * kA + S.panX, y: (raw[i + 1] - box.y0) * kA + S.panY, tone: raw[i + 3], pick: r(), sc: s, rgb: colAt(buf, raw[i], raw[i + 1]) }));
+  return linePick(raw, kA, r, box).map(([i, s]) => ({ x: (raw[i] - box.x0) * kA, y: (raw[i + 1] - box.y0) * kA, tone: raw[i + 3], pick: r(), sc: s, rgb: colAt(buf, raw[i], raw[i + 1]) }));
 }
 function stipple(n, r, sc = scene) {
   if (S.lines) return lineStipple(sc, r);
   const { buf, e, box } = sc, raw = Stipple3D.sample(buf, e, n, r, { gamma: S.contrast, edge: S.edge, floor: .01, gain: 1.2, threshold: S.threshold });
   const k = AW / (box.x1 - box.x0), out = [];
   for (let i = 0; i < raw.length; i += 3) {
-    const x = (raw[i] - box.x0) * k + (r() - .5) * S.size * S.jitter + S.panX, y = (raw[i + 1] - box.y0) * k + (r() - .5) * S.size * S.jitter + S.panY;
+    const x = (raw[i] - box.x0) * k + (r() - .5) * S.size * S.jitter, y = (raw[i + 1] - box.y0) * k + (r() - .5) * S.size * S.jitter;
     out.push({ x, y, tone: raw[i + 2], pick: r(), rgb: colAt(buf, raw[i], raw[i + 1]) });
   }
   return out;
@@ -1653,8 +1656,11 @@ function sync(fast) {
   if (!kfColorMid) updateBg(S.bgFlip); syncTheme(); // (a background part way through a Color change is no menu option) window.syncTools?.();
   const seedEl = $('#seed'); if (seedEl.value !== String(S.seed)) seedEl.value = S.seed;
   if (S.aspect + S.orient !== artKey) { artKey = S.aspect + S.orient; setArtboard(); S.panX = S.panY = 0; if (typeof crop !== 'undefined') { crop = null; cropStack = []; cropUI(); } }
-  const k = JSON.stringify([zRes(900), modelName, presetSeed, AW, AH, S.yaw, S.pitch, zS(), S.lightAz, S.lightEl, S.ambient, S.shadow, count(), S.size, S.sizeMin, S.contrast, S.threshold, S.edge, S.jitter, S.seed, S.lines, S.lineGap, S.lineFollow, S.lineAM, S.lineDot, S.chaos, S.square, S.anim === 'stable', S.lines && S.blend && [S.blendA, S.blendB]]);
-  if (zoomHold && pts && k !== key && key && JSON.stringify(JSON.parse(k).map((v, i) => i === 7 ? 0 : v)) === JSON.stringify(JSON.parse(key).map((v, i) => i === 7 ? 0 : v))) { /* zooming: the same pixels, scaled (render) */ }
+  // (the pan, once settled: while it is dragged the pixels are only shifted, and drawn anew where it is let go, so
+  // what was outside the frame comes in)
+  if (!(turn && turn.move)) panSet = [S.panX, S.panY];
+  const k = JSON.stringify([zRes(900), modelName, presetSeed, AW, AH, panSet, S.yaw, S.pitch, zS(), S.lightAz, S.lightEl, S.ambient, S.shadow, count(), S.size, S.sizeMin, S.contrast, S.threshold, S.edge, S.jitter, S.seed, S.lines, S.lineGap, S.lineFollow, S.lineAM, S.lineDot, S.chaos, S.square, S.anim === 'stable', S.lines && S.blend && [S.blendA, S.blendB]]);
+  if (zoomHold && pts && k !== key && key && JSON.stringify(JSON.parse(k).map((v, i) => i === 8 ? 0 : v)) === JSON.stringify(JSON.parse(key).map((v, i) => i === 8 ? 0 : v))) { /* zooming: the same pixels, scaled (render) */ }
   else if (k !== key || (!fast && fastNext)) { const was = pts && zoomFrom(); fastNext = !!fast; pts = build(fast); key = k; ptsPan = [S.panX, S.panY]; ptsZ = zS(); if (was) dissolveFrom(was); }
   // Moved in the frame (Shift + drag): the same pixels, shifted; nothing is re-sampled.
   if (ptsPan[0] !== S.panX || ptsPan[1] !== S.panY) { const dx = S.panX - ptsPan[0], dy = S.panY - ptsPan[1]; for (const p of pts) { p.x += dx; p.y += dy; } ptsPan = [S.panX, S.panY]; }
@@ -1812,7 +1818,7 @@ const guideEl = document.createElement('div'); guideEl.className = 'guides'; gui
 function guides(x, y) { guideEl.querySelector('.gx').hidden = !x; guideEl.querySelector('.gy').hidden = !y; }
 guides(false, false);
 const endTurn = () => { if (brush) brush.down = false; guides(false, false);
-  if (turn) { const moved = turn.move; turn = null; frame.classList.remove('moving'); if (!moved) sync(); } };
+  if (turn) { turn = null; frame.classList.remove('moving'); sync(); } }; // (moved: drawn anew where it was let go)
 frame.addEventListener('dblclick', () => { if (S.panX || S.panY) { S.panX = S.panY = 0; sync(); } });
 addEventListener('keydown', e => { if (e.key === 'Shift' && !turn) frame.classList.add('moving'); });
 addEventListener('keyup', e => { if (e.key === 'Shift' && !turn) frame.classList.remove('moving'); });
@@ -2526,7 +2532,7 @@ function kfFrame(t, fast) {
   // Píxeles fijos (or Estable): the pixels kept on the model as it moves
   if (!(S.ttFixed || S.anim === 'stable')) return build(fast);
   const n = t < KF.dur ? kfView(Math.min(KF.dur, t + 1 / (+$('#kf-fps').value || 30))) : v;
-  stbBrief = n.zoom !== v.zoom || n.sizeMin !== v.sizeMin || n.sizeMax !== v.sizeMax || n.rlDepth !== v.rlDepth;
+  stbBrief = n.zoom !== v.zoom || n.panX !== v.panX || n.panY !== v.panY || n.sizeMin !== v.sizeMin || n.sizeMax !== v.sizeMax || n.rlDepth !== v.rlDepth;
   try { return stableFrame(v.yaw, fast); } finally { stbBrief = false; }
 }
 // ---- Forma: a track of models. Each key holds the model as it was (Rascacielos, Manzanas, a file…); between two keys
