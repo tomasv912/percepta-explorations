@@ -549,7 +549,7 @@ function rng(seed) {
 // Built-in models, each with variations from the seed (R): a skyscraper (a scan, simplified, in models/), and
 // Building, Manzanas and Formas, generated here and shaped by its own settings; or an uploaded file. Positions are centred and scaled
 // to fit a unit sphere.
-const PRESETS = [['relief', 'Imagen'], ['rascacielos', 'Rascacielos'], ['building', 'Building'], ['pbuild', 'Procedural Building'], ['blocks', 'Manzanas'], ['shapes', 'Formas']];
+const PRESETS = [['relief', 'Imagen'], ['rascacielos', 'Rascacielos'], ['building', 'Building'], ['bridge', 'Bridge'], ['pbuild', 'Procedural Building'], ['blocks', 'Manzanas'], ['shapes', 'Formas']];
 let model = null, modelName = '', preset = 'relief', presetSeed = -1, loadingPreset = null;
 // An indexed mesh into 18-float triangles, with smooth normals (each vertex the area-weighted sum of its faces).
 function indexedTris(P, I) {
@@ -573,6 +573,15 @@ async function skyMesh() {
   const mtl = Stipple3D.parseMTL(await (await fetch('models/skyscraper.mtl')).text()), P = Stipple3D.parseOBJ(await (await fetch('models/skyscraper.obj')).text(), mtl), mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
   for (let i = 0; i < P.length; i += 3) for (let c = 0; c < 3; c++) { mn[c] = Math.min(mn[c], P[i + c]); mx[c] = Math.max(mx[c], P[i + c]); }
   return skyBase = { P, I: Uint32Array.from({ length: P.length / 3 }, (_, i) => i), mn, mx, col: P.col };
+}
+// Bridge: a low-poly model of the Manhattan Bridge (models/bridge.fbx), as it comes (no variations).
+let bridgeBase = null;
+async function bridgeMesh() {
+  if (bridgeBase) return bridgeBase;
+  const P = await Stipple3D.parseFBX(await (await fetch('models/bridge.fbx')).arrayBuffer());
+  // (its span runs along the file's depth: turned a quarter so that at 0° it is seen from the side, its length across)
+  for (let i = 0; i < P.length; i += 3) { const x = P[i]; P[i] = P[i + 2]; P[i + 2] = -x; }
+  return bridgeBase = { P, I: Uint32Array.from({ length: P.length / 3 }, (_, i) => i), col: P.col || null };
 }
 // A variation of a scan (seed 1 is the scan as it is). Above `keep` (nothing for the tower) it grows
 // taller or squatter, wider one way, narrows towards the top (taper), leans and bends, twists round its axis; it may
@@ -862,7 +871,7 @@ function shapeMesh(kind, seed) {
   return { P: Float32Array.from(P), I: Uint32Array.from(I) };
 }
 // What the current preset is made from: its seed, and Building's settings or the shape.
-const presetSig = () => preset + ':' + (preset === 'relief' ? [reliefSrc?.id, reliefSrc?.revision, S.rlDepth, S.rlCut].join() : preset === 'pbuild' ? [S.seed, S.pbType].join() : preset === 'blocks' ? [S.seed, S.mzCount, S.mzHeight].join() : preset === 'shapes' ? S.shape + ':' + S.seed : preset === 'building' ? JSON.stringify([S.seed, S.bKind, S.bW, S.bD, S.bH, S.bFloors, S.bTiers, S.bTaper, S.bTwist, S.bFins, S.bSlab, S.bCrown]) : S.seed);
+const presetSig = () => preset + ':' + (preset === 'relief' ? [reliefSrc?.id, reliefSrc?.revision, S.rlDepth, S.rlCut].join() : preset === 'pbuild' ? [S.seed, S.pbType].join() : preset === 'bridge' ? '' : preset === 'blocks' ? [S.seed, S.mzCount, S.mzHeight].join() : preset === 'shapes' ? S.shape + ':' + S.seed : preset === 'building' ? JSON.stringify([S.seed, S.bKind, S.bW, S.bD, S.bH, S.bFloors, S.bTiers, S.bTaper, S.bTwist, S.bFins, S.bSlab, S.bCrown]) : S.seed);
 // ---------- Imagen ----------
 // Every picture becomes a 3D model, a relief: a sheet the size of the picture, each point pushed towards the viewer by its depth (the
 // image half's depth map, near = high), so it turns like a model. Where the depth jumps (an edge in front of what is
@@ -962,10 +971,11 @@ function loadPreset() {
   if (which === 'pbuild') { const m = pbuild(S.seed); setModelTris(indexedTris(m.P, m.I), 'Procedural Building'); presetSeed = sig; return; }
   if (which === 'building') { const m = building(S.seed); setModelTris(indexedTris(m.P, m.I), 'Building'); presetSeed = sig; return; }
   if (loadingPreset) return;
-  loadingPreset = skyMesh().then(base => {
+  loadingPreset = (which === 'bridge' ? bridgeMesh() : skyMesh()).then(base => {
     loadingPreset = null;
     if (preset !== which) return loadPreset();
     if (modelName.includes('.')) return; // a file was given meanwhile
+    if (which === 'bridge') { setModelTris(indexedTris(base.P, base.I), 'Bridge', base.col); presetSeed = presetSig(); key = ''; sync(); return; }
     setModelTris(indexedTris(variant(base, S.seed, SKY_VAR), base.I), 'Rascacielos', base.col || null); presetSeed = presetSig(); key = ''; sync();
   }, () => { loadingPreset = null; toast('No se pudo cargar el modelo.'); });
 }
@@ -3067,7 +3077,7 @@ async function srcModel(p, imgs, Rs, main) {
   // what takes a while first (the picture, the skyscraper), then all at once, with nothing else running in between
   const R = p.img != null ? (Rs[p.img] ||= await unpackR(p.img, imgs[p.img])) : null;
   if (p.kind === 'relief' && !R) return null;
-  const base = !['relief', 'blocks', 'shapes', 'pbuild', 'building'].includes(p.kind) ? await skyMesh() : null;
+  const base = p.kind === 'bridge' ? await bridgeMesh() : !['relief', 'blocks', 'shapes', 'pbuild', 'building'].includes(p.kind) ? await skyMesh() : null;
   const keep = { preset, reliefSrc, fitKey, fitAt, model, modelName, modelCol, modelAlb, modelDep, params: Object.fromEntries(SRC_KEYS.map(k => [k, S[k]])) };
   Object.assign(S, structuredClone(p.params || {})); preset = p.kind; reliefSrc = R;
   let tris, name, col = null, alb = null, dep = null;
@@ -3076,6 +3086,7 @@ async function srcModel(p, imgs, Rs, main) {
   else if (p.kind === 'shapes') { const m = shapeMesh(S.shape, S.seed); tris = indexedTris(m.P, m.I); name = SHAPES.find(x => x[0] === S.shape)[1]; }
   else if (p.kind === 'pbuild') { const m = pbuild(S.seed); tris = indexedTris(m.P, m.I); name = 'Procedural Building'; }
   else if (p.kind === 'building') { const m = building(S.seed); tris = indexedTris(m.P, m.I); name = 'Building'; }
+  else if (p.kind === 'bridge') { tris = indexedTris(base.P, base.I); name = 'Bridge'; col = base.col; }
   else { tris = indexedTris(variant(base, S.seed, SKY_VAR), base.I); name = 'Rascacielos'; col = base.col || null; }
   fitKey = fitKeyNow(); fitAt = p.fit ? p.fit.slice() : null; // the same fit it had: it lands where it was
   setModelTris(tris, name, col, alb, dep);
