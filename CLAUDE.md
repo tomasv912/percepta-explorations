@@ -86,7 +86,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   en Pixel. Exporta **MP4** 2K / Full HD (`kfApplyT`, `paintFrame`). El campo suavizado se guarda por desenfoque, en
   octavos de octava (`readField`; antes, uno nuevo por cuadro: medio segundo cada uno). No es la "Separaciones" descartada (esa usaba las tintas de la marca):
   este CMYK lo pidieron así.
-- `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Transiciones · Halftone; sumar una herramienta: `EXPLORATIONS`;
+- `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Halftone; sumar una herramienta: `EXPLORATIONS`;
   sin Home), paletas, toggle claro / oscuro, panel DialKit, presets compartidos entre mitades, etc. `photo-preset/`
   sigue, sin enlaces: se abre por su dirección.
 - `stipple3d.js` (render 3D a puntos), `prism-sprite.js`, `video-source.js`, `gif-media.js`, `vendor/` (DialKit,
@@ -157,9 +157,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option A** (por defecto), **Option B** y **Option C**. **Por ahora solo se ofrecen estas tres** (a pedido): la **A** es la que era E
-  (`'oe'`), la **B** (`'of'`) y la **C** (`'og'`, metaball) son nuevas; las viejas A–D siguen en el código y en la barra, con `hidden` ("(vieja)"), y
-  `PTYPES` es `['oe', 'of', 'og']`; un preset con otra abre la A. Cada píxel es un punto de color hasta **Morph desde**.
+  **Option A** (por defecto), **Option B**, **Option C** y **Option D**. **Por ahora solo se ofrecen estas cuatro** (a pedido): la **A** es la que era E
+  (`'oe'`), la **B** (`'of'`), la **C** (`'og'`, metaball) y la **D** (`'oh'`, la de Halftone) son nuevas; las viejas A–D siguen en el código y en la barra, con `hidden` ("(vieja)"), y
+  `PTYPES` es `['oe', 'of', 'og', 'oh']`; un preset con otra abre la A. Cada píxel es un punto de color hasta **Morph desde**.
 - **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×17 por defecto:
   menos, son puntos) y **Morph hasta** (×285: enteras); entre los dos se reparte **toda** la animación de la partícula,
   pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
@@ -195,7 +195,15 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   los cuatro de al lado; al menos 1,25 veces el mayor). Es un campo de verdad: cada punto suma ½·e^(−(distancia − radio)/w) y se dibuja
   donde la suma pasa de ½ (`fieldSprite` sumados con 'lighter' y cortados por un filtro `url(#pmeta…)`, `metaCut`, de
   pendiente 2w: el borde mide ~1 px en todo tamaño, `drawMeta`); así crecen cuellos entre el núcleo y los que llegan, y
-  entre los que viajan juntos. Los que esperan son solo su círculo (sin campo): quedan separados y nítidos. **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
+  entre los que viajan juntos. Los que esperan son solo su círculo (sin campo): quedan separados y nítidos.
+  **H** (la que se ofrece como **Option D**, `halftoned`): **exactamente la trama y la animación de la rueda de Halftone**
+  (su `screen()`, portado): puntos en grilla a un ángulo (Giro de la grilla), cada uno del tamaño de su tono por área
+  (Punto mínimo 6 % … máximo 95 % de la celda, Contraste 1,15, nada donde el tono es < 2 %), el disco leído con
+  Suavizado (gaussiana de 0,3 de la celda: su borde, ½·erfc), Grano 22 % y Desorden 8 %, todo con los valores por defecto
+  de Halftone y el grano por índice de la grilla. Al alejarte, cada cuatro se juntan en uno saliendo de su lugar al de
+  él, tamaños en línea recta, nivel por nivel (Subdivisiones · (1 − u)), hasta un solo punto, el disco entero (la celda
+  de arriba centrada en el medio, del tamaño del disco a Punto máximo; sin grano: es el punto plano). Espacio y Tamaño de
+  los puntos no se aplican (se ocultan). **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
   sombras ni relieve (el shading de la marca, Figma 6263:850, `GLOSS` / `glossBall`, sigue en el código sin usarse). Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px
   del diseño; la central nunca), **mixto**: cada una con su cantidad, de casi nada a todo Cuánto (más con poco; el sello
@@ -261,6 +269,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   Su código sigue (`style` 'e', 'g', 'i' en `prism-sprite.js`; lo de abajo, en Prism, las describe) pero no se ofrecen; un
   preset con una de ellas abre Option A.
 
+- **Transiciones** (`transiciones/`: Mapa de bits, Concéntrico, Giro): se mandó a descartes a pedido. Se sacó de la barra
+  de arriba (`EXPLORATIONS` en `toolbar.js`); el código sigue en el repo y se abre por su dirección. Lo de arriba, en
+  Estructura, la describe.
 - **Transition** (transiciones de una foto a sus píxeles, con plantillas de barrido, radial, por luz, etc.): se hizo y
   se borró a pedido porque no funcionó. No volver a ofrecerlo igual.
 - **Puntos estables al hacer zoom** (en Líneas, la grilla anclada al modelo, en mitades, con cada punto elegido por su

@@ -847,6 +847,47 @@ void main() {
     });
     return { meta: true, core: Math.min(r, rc), w, balls, dots: [], mid: 0, flat: 0 };
   }
+  // H (shown as "Option D"): the particle as Halftone draws it, and its wheel's animation (halftone/index.html,
+  // screen()): a screen of dots at an angle over the disc, each as large as its tone by area (Punto mínimo .06 …
+  // máximo .95 of its cell, tone through Contraste 1.15; none on the clean paper, under 2 %), the disc read softened by
+  // Suavizado (a gaussian of .3 of the cell: its edge 0.5·erfc), Grano (±22 %·0.7) and Desorden (8 % of the cell), all
+  // Halftone's defaults, the grain and place by grid index only. Going away, every four gather into one, out of their
+  // places to its own, sizes on a straight line, level by level (sub = Subdivisiones · (1 − u)), until one dot is the
+  // whole disc (the cell of the top level centred on the middle, as large as the disc at Punto máximo: no grain on it,
+  // it is the flat dot). Giro de la grilla is the screen's angle.
+  const erfcS = x => x >= 0 ? erfc(x) : 2 - erfc(-x); // (erfc below is for x ≥ 0)
+  const HT = { dotMin: .06, dotMax: .95, contrast: 1.15, bright: 0, smooth: .5, grain: .22, jitter: .08, k: 7 };
+  const htHash = (i, j, k) => { let h = Math.imul(i * 374761393 + j * 668265263 + k * 1442695041 + 974634, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  function halftoned(r, sub) {
+    const top = Math.max(1, optSub.levels); sub = Math.max(0, Math.min(top, sub));
+    const n = Math.min(top - 1, Math.floor(sub + 1e-9)), fr = sub - n, C0 = 2 * r / HT.dotMax;
+    // a dot of level L (cell C0 / 2^L) at grid index (i, j) (level 0: the one cell, on the middle; deeper: cells at
+    // (i + ½) of a cell from it, so a cell's four quarters are the cells of the next level): [u, v, diameter]
+    const dot = (L, i, j) => {
+      if (L === 0) return [0, 0, 2 * r];
+      const c = C0 / 2 ** L; let u = (i + .5) * c, v = (j + .5) * c;
+      const sg = HT.smooth * c * .6, rho = Math.hypot(u, v), raw = sg > 1e-6 ? .5 * erfcS((rho - r) / (sg * Math.SQRT2)) : rho <= r ? 1 : 0;
+      const t = Math.min(1, Math.max(0, (Math.min(1, Math.max(0, raw)) - .5) * HT.contrast + .5 + HT.bright));
+      let s = t < .02 ? 0 : HT.dotMin + (HT.dotMax - HT.dotMin) * Math.sqrt(t);
+      s *= 1 + HT.grain * (htHash(i, j, HT.k) - .5) * 1.4;
+      u += (htHash(i, j, HT.k + 11) - .5) * HT.jitter * c; v += (htHash(i, j, HT.k + 23) - .5) * HT.jitter * c;
+      return [u, v, Math.max(0, s * c)];
+    };
+    const th = optSub.rot * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), dots = [];
+    const put = (u, v, d) => { if (d >= .5) dots.push([u * cs - v * sn, u * sn + v * cs, d]); };
+    // the cells of level n (level 0: the one; deeper: -m/2 … m/2 − 1 each way)
+    const m = 2 ** n, lo = n ? -m / 2 : 0, hi = n ? m / 2 : 1;
+    for (let i = lo; i < hi; i++) for (let j = lo; j < hi; j++) {
+      const P = dot(n, i, j);
+      if (fr < 1e-4) { put(...P); continue; }
+      // the four quarters, out of the dot's place to their own (straight, as the wheel)
+      for (const a of [0, 1]) for (const b of [0, 1]) {
+        const Q = n ? dot(n + 1, 2 * i + a, 2 * j + b) : dot(1, a - 1, b - 1);
+        put(P[0] + (Q[0] - P[0]) * fr, P[1] + (Q[1] - P[1]) * fr, P[2] + (Q[2] - P[2]) * fr);
+      }
+    }
+    return dots;
+  }
   function subdivided(r, sub) {
     const top = Math.max(1, optSub.levels); sub = Math.max(0, Math.min(top, sub));
     const n = Math.min(top - 1, Math.floor(sub)), fr = sub - n, P = subLevel(r, n), Q = subLevel(r, n + 1), m = 2 ** n, raw = [];
@@ -894,6 +935,7 @@ void main() {
     // where two come close a neck grows between them). No levels, no steps: one motion from the grid to the disc.
     of: { end: 136, gloss: false, at: u => gathered(136, u) },
     og: { end: 136, gloss: false, at: u => metaballs(136, u) },
+    oh: { end: 136, gloss: false, at: u => ({ dots: halftoned(136, optSub.levels * (1 - u)), mid: 0, flat: 0 }) },
     // D: eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat colour
     // from 25 % to 75 %
     od: { end: 118, gloss: true, at: u => ({ dots: ORBIT.map(([x, y, d]) => [x * (1 - u), y * (1 - u), d]), mid: 96 + 140 * u, flat: win(u, .25, .75) }) },
