@@ -24,7 +24,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   (Imagen, Rascacielos, Building, **Bridge** (con un desplegable **Modelo**: **Bridge A**,
   `models/bridge.fbx`, el Manhattan Bridge low-poly; **B**, `bridge-b.glb`, el High Bridge de NYC; **C**, `bridge-c.glb`;
   **D**, `bridge-d.fbx`; cada uno de costado a 0° (A y C, girados un cuarto); los glTF van empaquetados en .glb, solo la
-  geometría; `BRIDGES`, `S.bridge`, créditos y licencias en `models/CREDITS.md`: la C es CC-BY-NC-ND, sin uso comercial), Procedural Building, Manzanas, Formas, o un archivo .obj/.fbx/.glb/.gltf). Una
+  geometría; `BRIDGES`, `S.bridge`, créditos y licencias en `models/CREDITS.md`: la C es CC-BY-NC-ND, sin uso comercial; **Array** (toggle, como el de Blender) y **Repeticiones** (1 a 4): copias del puente pegadas una tras otra a lo
+  largo, desplazadas por su largo, para un puente más largo; otro modelo, así que se reencuadra; `bridgeTris`), Procedural Building, Manzanas, Formas, o un archivo .obj/.fbx/.glb/.gltf). Una
   **imagen** también es un modelo: un relieve levantado por su mapa de profundidad ("Imagen"). Videos y GIFs también.
 - `pixel-image/index.html` — oculto: lee las fotos y calcula su profundidad (Depth Anything V2 en el navegador, WebGPU
   si hay; la profundidad se guarda en IndexedDB; la de la imagen por defecto viene en `default-depth.png`).

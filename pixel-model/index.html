@@ -326,6 +326,8 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
         </div>
         <div id="bridge-controls">
           <div class="row" style="grid-template-columns:56px 1fr" title="Cuál de los puentes"><span>Modelo</span><label class="swatch bg-pick"><select id="bridge" aria-label="Modelo"><option value="a">Bridge A</option><option value="b">Bridge B</option><option value="c">Bridge C</option><option value="d">Bridge D</option></select></label></div>
+          <label class="check" title="Como el Array de Blender: repite el puente a continuación de sí mismo, pegado a su final: un puente más largo"><input type="checkbox" data-check="bArray"> Array</label>
+          <div id="sl-bArrayN"></div>
         </div>
         <div id="block-controls">
           <div class="seg" data-key="mzCount" aria-label="Cantidad de manzanas"><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div>
@@ -542,7 +544,7 @@ const DEFAULTS = {
   anim: 'none', fps: 8, boil: .35, floatAmp: 6, floatSpeed: .4, floatScale: 1, hoverRadius: 140, hoverForce: 1,
   ttDur: 6, ttFps: '24', ttDir: '1', ttFixed: true, turn: false, vidFmt: 'mp4',
   monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'oh', eLevels: 2, eRot: 45, eGap: .12, eSize: 1, gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'zoom', pSpread: .5, gRows: 15, gSize: 1, mFrom: 17, mTo: 285, oBlur: false, oBlurShare: .4, oBlurAmt: 10, oRound: true, oWarp: false, oWarpAmt: .3, oWarpScale: 1, oWarpSpeed: .5, gTrans: 'blur', pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
-  rlDepth: 0, rlCut: 0, pbType: 'auto', bridge: 'a', mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
+  rlDepth: 0, rlCut: 0, pbType: 'auto', bridge: 'a', bArray: false, bArrayN: 1, mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
   paintRate: 2500, paintDur: 1.4, paintRand: true, revDir: 'up', revSoft: .12, revOrg: .7, revScale: true, revHold: .25, ease: 'inOut', entDir: 'left', entSpread: .5, entStagger: .6, entInf: false, entStay: .6,
 };
 const S = structuredClone(DEFAULTS);
@@ -596,6 +598,22 @@ const BRIDGES = { a: { file: 'bridge.fbx', turn: true }, b: { file: 'bridge-b.gl
 const bridgeBases = {};
 const bridgeId = id => BRIDGES[id] ? id : 'a';
 const bridgeName = id => 'Bridge ' + bridgeId(id).toUpperCase();
+// Array (like Blender's, with a relative offset of 1 along the span): Repeticiones copies of the bridge, each laid
+// right after the end of the one before (offset by its length along x, the span at 0°), so the bridge runs on, longer.
+const bridgeReps = () => S.bArray ? Math.max(1, Math.min(4, Math.round(S.bArrayN))) : 0;
+function bridgeTris(base, reps = bridgeReps()) {
+  if (!reps) return indexedTris(base.P, base.I);
+  const { P, I } = base, n = P.length / 3; let x0 = Infinity, x1 = -Infinity;
+  for (let i = 0; i < P.length; i += 3) { if (P[i] < x0) x0 = P[i]; if (P[i] > x1) x1 = P[i]; }
+  const L = x1 - x0, Q = new Float32Array(P.length * (reps + 1)), J = new Uint32Array(I.length * (reps + 1));
+  for (let k = 0; k <= reps; k++) {
+    for (let i = 0; i < P.length; i += 3) { const o = k * P.length + i; Q[o] = P[i] + k * L; Q[o + 1] = P[i + 1]; Q[o + 2] = P[i + 2]; }
+    for (let t = 0; t < I.length; t++) J[k * I.length + t] = I[t] + k * n;
+  }
+  return indexedTris(Q, J);
+}
+// (the colours are per triangle: each copy has its original's)
+const bridgeCol = (base, reps = bridgeReps()) => { if (!base.col || !reps) return base.col; const c = new Uint32Array(base.col.length * (reps + 1)); for (let k = 0; k <= reps; k++) c.set(base.col, k * base.col.length); return c; };
 function bridgeMesh(id = S.bridge) {
   const B = BRIDGES[id = bridgeId(id)];
   return bridgeBases[id] ||= (async () => {
@@ -893,7 +911,7 @@ function shapeMesh(kind, seed) {
   return { P: Float32Array.from(P), I: Uint32Array.from(I) };
 }
 // What the current preset is made from: its seed, and Building's settings or the shape.
-const presetSig = () => preset + ':' + (preset === 'relief' ? [reliefSrc?.id, reliefSrc?.revision, S.rlDepth, S.rlCut].join() : preset === 'pbuild' ? [S.seed, S.pbType].join() : preset === 'bridge' ? bridgeId(S.bridge) : preset === 'blocks' ? [S.seed, S.mzCount, S.mzHeight].join() : preset === 'shapes' ? S.shape + ':' + S.seed : preset === 'building' ? JSON.stringify([S.seed, S.bKind, S.bW, S.bD, S.bH, S.bFloors, S.bTiers, S.bTaper, S.bTwist, S.bFins, S.bSlab, S.bCrown]) : S.seed);
+const presetSig = () => preset + ':' + (preset === 'relief' ? [reliefSrc?.id, reliefSrc?.revision, S.rlDepth, S.rlCut].join() : preset === 'pbuild' ? [S.seed, S.pbType].join() : preset === 'bridge' ? bridgeId(S.bridge) + ':' + bridgeReps() : preset === 'blocks' ? [S.seed, S.mzCount, S.mzHeight].join() : preset === 'shapes' ? S.shape + ':' + S.seed : preset === 'building' ? JSON.stringify([S.seed, S.bKind, S.bW, S.bD, S.bH, S.bFloors, S.bTiers, S.bTaper, S.bTwist, S.bFins, S.bSlab, S.bCrown]) : S.seed);
 // ---------- Imagen ----------
 // Every picture becomes a 3D model, a relief: a sheet the size of the picture, each point pushed towards the viewer by its depth (the
 // image half's depth map, near = high), so it turns like a model. Where the depth jumps (an edge in front of what is
@@ -997,7 +1015,7 @@ function loadPreset() {
     loadingPreset = null;
     if (preset !== which) return loadPreset();
     if (modelName.includes('.')) return; // a file was given meanwhile
-    if (which === 'bridge') { if (presetSig() !== sig) return loadPreset(); setModelTris(indexedTris(base.P, base.I), bridgeName(S.bridge), base.col); presetSeed = presetSig(); key = ''; sync(); return; } // (another bridge chosen meanwhile: that one)
+    if (which === 'bridge') { if (presetSig() !== sig) return loadPreset(); setModelTris(bridgeTris(base), bridgeName(S.bridge), bridgeCol(base)); presetSeed = presetSig(); key = ''; sync(); return; } // (another bridge chosen meanwhile: that one)
     setModelTris(indexedTris(variant(base, S.seed, SKY_VAR), base.I), 'Rascacielos', base.col || null); presetSeed = presetSig(); key = ''; sync();
   }, () => { loadingPreset = null; toast('No se pudo cargar el modelo.'); });
 }
@@ -1013,7 +1031,7 @@ function colAt(buf, x, y) {
 // (Relieve, Cortar saltos, Building's height, Alturas…) keeps that same centre and scale, so the view never jumps or
 // zooms out. Another model (another source, another picture, another Forma, a file) is fitted afresh.
 let fitKey = '', fitAt = null;
-const fitKeyNow = () => preset === 'relief' ? 'relief:' + (reliefSrc?.id ?? '') : preset === 'shapes' ? 'shapes:' + S.shape : preset === 'pbuild' ? 'pbuild:' + S.seed + ':' + S.pbType : preset === 'bridge' ? 'bridge:' + bridgeId(S.bridge) : preset; // (each Procedural Building, and each bridge, is a model of its own)
+const fitKeyNow = () => preset === 'relief' ? 'relief:' + (reliefSrc?.id ?? '') : preset === 'shapes' ? 'shapes:' + S.shape : preset === 'pbuild' ? 'pbuild:' + S.seed + ':' + S.pbType : preset === 'bridge' ? 'bridge:' + bridgeId(S.bridge) + ':' + bridgeReps() : preset; // (each Procedural Building, and each bridge, is a model of its own)
 function setModelTris(tris, name, col = null, alb = null, dep = null) {
   modelCol = col; modelAlb = alb; modelDep = dep;
   const fk = fitKeyNow();
@@ -1591,6 +1609,7 @@ const SLIDERS = {
   bloom: { label: 'Bloom', min: 0, max: 1, step: .01, fmt: pct, emph: true },
   rlDepth: { label: 'Profundidad', min: 0, max: 2, step: .05, fmt: v => v.toFixed(2), emph: true },
   rlCut: { label: 'Cortar saltos', min: 0, max: 1, step: .01, fmt: pct },
+  bArrayN: { label: 'Repeticiones', min: 1, max: 4, step: 1, fmt: v => String(v), emph: true },
   mzHeight: { label: 'Alturas', min: .5, max: 8, step: .1, fmt: v => '×' + v.toFixed(1).replace('.', ','), emph: true },
   bH: { label: 'Altura', min: 1, max: 20, step: .1, fmt: v => v.toFixed(1), emph: true },
   bW: { label: 'Ancho', min: .3, max: 3, step: .01, fmt: v => v.toFixed(2) },
@@ -1735,7 +1754,7 @@ function sync(fast) {
   $('#building-controls').hidden = preset !== 'building' || modelName.includes('.');
   $('#shape-controls').hidden = preset !== 'shapes' || modelName.includes('.');
   $('#block-controls').hidden = preset !== 'blocks' || modelName.includes('.');
-  $('#bridge-controls').hidden = preset !== 'bridge' || modelName.includes('.'); if ($('#bridge').value !== bridgeId(S.bridge)) $('#bridge').value = bridgeId(S.bridge);
+  $('#bridge-controls').hidden = preset !== 'bridge' || modelName.includes('.'); if ($('#bridge').value !== bridgeId(S.bridge)) $('#bridge').value = bridgeId(S.bridge); if ($('#sl-bArrayN').hidden === S.bArray) $('#sl-bArrayN').hidden = !S.bArray;
   $('#pbuild-controls').hidden = preset !== 'pbuild' || modelName.includes('.');
   $('#relief-controls').hidden = preset !== 'relief' || modelName.includes('.');
   if (S.pType !== 'dot' && !PTYPES.includes(S.pType)) S.pType = 'oh'; // (a preset of a particle not offered now shows Option A, the halftone one)
@@ -3100,7 +3119,7 @@ window.kfHook = () => { if (kfAutoKey() && KF.open) kfDraw(); kfDiamonds(); };
 // file: commit it and everyone has the preset. Anywhere else (a published copy, another server) a preset is kept in
 // this browser, and Descargar presets.json gives the file with it, to put in the repo. A preset is the look: colour,
 // light, pixels, format, Imagen's settings…; never the camera (giro, inclinación, escala, posición) nor the model.
-const PRESET_SKIP = new Set(['yaw', 'pitch', 'zoom', 'panX', 'panY', 'colorMode', 'size', 'turn', 'bridge']); // (a preset is the look: never the camera nor which bridge)
+const PRESET_SKIP = new Set(['yaw', 'pitch', 'zoom', 'panX', 'panY', 'colorMode', 'size', 'turn', 'bridge', 'bArray', 'bArrayN']); // (a preset is the look: never the camera nor which bridge)
 const PRESET_LS = 'pixel-presets';
 let presetsRepo = [], presetsLocal = [], presetServer = false, presetSel = '';
 const presetParams = () => { const o = {}; for (const k of Object.keys(DEFAULTS)) if (!PRESET_SKIP.has(k)) o[k] = structuredClone(S[k]); return o; };
@@ -3162,7 +3181,7 @@ $('#preset-dl').addEventListener('click', () => {
 // had, so it lands where it was), never as its triangles: those are made again on loading. A picture goes inside
 // (its colours and its depth, as PNGs), since the image half may hold another one by then; a 3D file goes inside as its
 // triangles; a video does not fit, and is asked for again.
-const SRC_KEYS = ['seed', 'shape', 'pbType', 'bridge', 'mzCount', 'mzHeight', 'bKind', 'bW', 'bD', 'bH', 'bFloors', 'bTiers', 'bTaper', 'bTwist', 'bFins', 'bSlab', 'bCrown', 'rlDepth', 'rlCut'];
+const SRC_KEYS = ['seed', 'shape', 'pbType', 'bridge', 'bArray', 'bArrayN', 'mzCount', 'mzHeight', 'bKind', 'bW', 'bD', 'bH', 'bFloors', 'bTiers', 'bTaper', 'bTwist', 'bFins', 'bSlab', 'bCrown', 'rlDepth', 'rlCut'];
 function srcNow() {
   if (videoSource || reliefSrc?.video) return { kind: 'video', name: videoSource?.kind || 'Video' };
   if (modelName.includes('.')) return { kind: 'file', name: modelName, model, col: modelCol };
@@ -3223,7 +3242,7 @@ async function srcModel(p, imgs, Rs, main) {
   else if (p.kind === 'shapes') { const m = shapeMesh(S.shape, S.seed); tris = indexedTris(m.P, m.I); name = SHAPES.find(x => x[0] === S.shape)[1]; }
   else if (p.kind === 'pbuild') { const m = pbuild(S.seed); tris = indexedTris(m.P, m.I); name = 'Procedural Building'; }
   else if (p.kind === 'building') { const m = building(S.seed); tris = indexedTris(m.P, m.I); name = 'Building'; }
-  else if (p.kind === 'bridge') { tris = indexedTris(base.P, base.I); name = bridgeName(S.bridge); col = base.col; }
+  else if (p.kind === 'bridge') { tris = bridgeTris(base); name = bridgeName(S.bridge); col = bridgeCol(base); }
   else { tris = indexedTris(variant(base, S.seed, SKY_VAR), base.I); name = 'Rascacielos'; col = base.col || null; }
   fitKey = fitKeyNow(); fitAt = p.fit ? p.fit.slice() : null; // the same fit it had: it lands where it was
   setModelTris(tris, name, col, alb, dep);
