@@ -21,8 +21,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - `index.html` — **Pixel**: un contenedor con dos iframes, `pixel-model/` (lo que se ve) y `pixel-image/` (oculto).
   `window.PixelShell` los conecta.
 - `pixel-model/index.html` — la herramienta en sí (casi todo está acá): cada fuente es un **modelo 3D** que gira
-  (Imagen, Rascacielos, Building, **Bridge** (`models/bridge.fbx`, un puente low-poly, girado un cuarto para verse de
-  costado a 0°), Procedural Building, Manzanas, Formas, o un archivo .obj/.fbx/.glb/.gltf). Una
+  (Imagen, Rascacielos, Building, **Bridge** (con un desplegable **Modelo**: **Bridge A**,
+  `models/bridge.fbx`, el Manhattan Bridge low-poly; **B**, `bridge-b.glb`, el High Bridge de NYC; **C**, `bridge-c.glb`;
+  **D**, `bridge-d.fbx`; cada uno de costado a 0° (A y C, girados un cuarto); los glTF van empaquetados en .glb, solo la
+  geometría; `BRIDGES`, `S.bridge`, créditos y licencias en `models/CREDITS.md`: la C es CC-BY-NC-ND, sin uso comercial), Procedural Building, Manzanas, Formas, o un archivo .obj/.fbx/.glb/.gltf). Una
   **imagen** también es un modelo: un relieve levantado por su mapa de profundidad ("Imagen"). Videos y GIFs también.
 - `pixel-image/index.html` — oculto: lee las fotos y calcula su profundidad (Depth Anything V2 en el navegador, WebGPU
   si hay; la profundidad se guarda en IndexedDB; la de la imagen por defecto viene en `default-depth.png`).

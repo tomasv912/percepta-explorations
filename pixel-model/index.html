@@ -324,6 +324,9 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
           <div class="seg" data-key="pbType" aria-label="Tipo"><button data-v="auto">Al azar</button><button data-v="tower">Torre</button><button data-v="twin">Dos torres</button><button data-v="stack">Apilado</button><button data-v="terrace">Terrazas</button><button data-v="slab">Losa</button><button data-v="court">Patio</button><button data-v="zig">Zigurat</button><button data-v="twist">Retorcido</button><button data-v="cant">Voladizo</button></div>
           <button class="btn" id="pb-next" title="Otro edificio del mismo Tipo (otra semilla; también con R)">Otro edificio</button>
         </div>
+        <div id="bridge-controls">
+          <div class="row" style="grid-template-columns:56px 1fr" title="Cuál de los puentes"><span>Modelo</span><label class="swatch bg-pick"><select id="bridge" aria-label="Modelo"><option value="a">Bridge A</option><option value="b">Bridge B</option><option value="c">Bridge C</option><option value="d">Bridge D</option></select></label></div>
+        </div>
         <div id="block-controls">
           <div class="seg" data-key="mzCount" aria-label="Cantidad de manzanas"><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div>
           <div id="sl-mzHeight"></div>
@@ -539,7 +542,7 @@ const DEFAULTS = {
   anim: 'none', fps: 8, boil: .35, floatAmp: 6, floatSpeed: .4, floatScale: 1, hoverRadius: 140, hoverForce: 1,
   ttDur: 6, ttFps: '24', ttDir: '1', ttFixed: true, turn: false, vidFmt: 'mp4',
   monoPalette: 0, grad: 'healthcare', gradHow: 'linear', gradA: [.2, .5], gradB: [.8, .5], colorMode: 'random', colorSrc: 'pal', colorHow: 'random', pType: 'oh', eLevels: 2, eRot: 45, eGap: .12, eSize: 1, gRefr: 1, gDepth: .62, gDisp: 1, gLight: 1, gBlur: .4, pMode: 'zoom', pSpread: .5, gRows: 15, gSize: 1, mFrom: 17, mTo: 285, oBlur: false, oBlurShare: .4, oBlurAmt: 10, oRound: true, oWarp: false, oWarpAmt: .3, oWarpScale: 1, oWarpSpeed: .5, gTrans: 'blur', pMove: .35, pSpeed: .6, pTurb: 1.2, bloom: 0, bloomSel: false, dof: false, dofA: [.3, .25], dofB: [.7, .8], imgRot: false, ink: '#111111', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#FAFAFA', bgExport: false, stroke: false, strokeW: .5,
-  rlDepth: 0, rlCut: 0, pbType: 'auto', mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
+  rlDepth: 0, rlCut: 0, pbType: 'auto', bridge: 'a', mzCount: '1', mzHeight: 1.5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '16:9', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
   paintRate: 2500, paintDur: 1.4, paintRand: true, revDir: 'up', revSoft: .12, revOrg: .7, revScale: true, revHold: .25, ease: 'inOut', entDir: 'left', entSpread: .5, entStagger: .6, entInf: false, entStay: .6,
 };
 const S = structuredClone(DEFAULTS);
@@ -586,14 +589,21 @@ async function skyMesh() {
   for (let i = 0; i < P.length; i += 3) for (let c = 0; c < 3; c++) { mn[c] = Math.min(mn[c], P[i + c]); mx[c] = Math.max(mx[c], P[i + c]); }
   return skyBase = { P, I: Uint32Array.from({ length: P.length / 3 }, (_, i) => i), mn, mx, col: P.col };
 }
-// Bridge: a low-poly model of the Manhattan Bridge (models/bridge.fbx), as it comes (no variations).
-let bridgeBase = null;
-async function bridgeMesh() {
-  if (bridgeBase) return bridgeBase;
-  const P = await Stipple3D.parseFBX(await (await fetch('models/bridge.fbx')).arrayBuffer());
-  // (its span runs along the file's depth: turned a quarter so that at 0° it is seen from the side, its length across)
-  for (let i = 0; i < P.length; i += 3) { const x = P[i]; P[i] = P[i + 2]; P[i + 2] = -x; }
-  return bridgeBase = { P, I: Uint32Array.from({ length: P.length / 3 }, (_, i) => i), col: P.col || null };
+// Bridge: one of several bridge models (Modelo: Bridge A, B, …), each as it comes (no variations). A is a low-poly
+// Manhattan Bridge; B, NYC's High Bridge; C and D, other low-poly bridges (the glTF ones packed as .glb, geometry
+// only). `turn`: its span runs along the file's depth, so it is turned a quarter to be seen from the side at 0°.
+const BRIDGES = { a: { file: 'bridge.fbx', turn: true }, b: { file: 'bridge-b.glb' }, c: { file: 'bridge-c.glb', turn: true }, d: { file: 'bridge-d.fbx' } };
+const bridgeBases = {};
+const bridgeId = id => BRIDGES[id] ? id : 'a';
+const bridgeName = id => 'Bridge ' + bridgeId(id).toUpperCase();
+function bridgeMesh(id = S.bridge) {
+  const B = BRIDGES[id = bridgeId(id)];
+  return bridgeBases[id] ||= (async () => {
+    const buf = await (await fetch('models/' + B.file)).arrayBuffer();
+    const P = B.file.endsWith('.fbx') ? await Stipple3D.parseFBX(buf) : Stipple3D.parseGLB(buf);
+    if (B.turn) for (let i = 0; i < P.length; i += 3) { const x = P[i]; P[i] = P[i + 2]; P[i + 2] = -x; }
+    return { P, I: Uint32Array.from({ length: P.length / 3 }, (_, i) => i), col: P.col || null };
+  })().catch(e => { delete bridgeBases[id]; throw e; });
 }
 // A variation of a scan (seed 1 is the scan as it is). Above `keep` (nothing for the tower) it grows
 // taller or squatter, wider one way, narrows towards the top (taper), leans and bends, twists round its axis; it may
@@ -883,7 +893,7 @@ function shapeMesh(kind, seed) {
   return { P: Float32Array.from(P), I: Uint32Array.from(I) };
 }
 // What the current preset is made from: its seed, and Building's settings or the shape.
-const presetSig = () => preset + ':' + (preset === 'relief' ? [reliefSrc?.id, reliefSrc?.revision, S.rlDepth, S.rlCut].join() : preset === 'pbuild' ? [S.seed, S.pbType].join() : preset === 'bridge' ? '' : preset === 'blocks' ? [S.seed, S.mzCount, S.mzHeight].join() : preset === 'shapes' ? S.shape + ':' + S.seed : preset === 'building' ? JSON.stringify([S.seed, S.bKind, S.bW, S.bD, S.bH, S.bFloors, S.bTiers, S.bTaper, S.bTwist, S.bFins, S.bSlab, S.bCrown]) : S.seed);
+const presetSig = () => preset + ':' + (preset === 'relief' ? [reliefSrc?.id, reliefSrc?.revision, S.rlDepth, S.rlCut].join() : preset === 'pbuild' ? [S.seed, S.pbType].join() : preset === 'bridge' ? bridgeId(S.bridge) : preset === 'blocks' ? [S.seed, S.mzCount, S.mzHeight].join() : preset === 'shapes' ? S.shape + ':' + S.seed : preset === 'building' ? JSON.stringify([S.seed, S.bKind, S.bW, S.bD, S.bH, S.bFloors, S.bTiers, S.bTaper, S.bTwist, S.bFins, S.bSlab, S.bCrown]) : S.seed);
 // ---------- Imagen ----------
 // Every picture becomes a 3D model, a relief: a sheet the size of the picture, each point pushed towards the viewer by its depth (the
 // image half's depth map, near = high), so it turns like a model. Where the depth jumps (an edge in front of what is
@@ -987,7 +997,7 @@ function loadPreset() {
     loadingPreset = null;
     if (preset !== which) return loadPreset();
     if (modelName.includes('.')) return; // a file was given meanwhile
-    if (which === 'bridge') { setModelTris(indexedTris(base.P, base.I), 'Bridge', base.col); presetSeed = presetSig(); key = ''; sync(); return; }
+    if (which === 'bridge') { if (presetSig() !== sig) return loadPreset(); setModelTris(indexedTris(base.P, base.I), bridgeName(S.bridge), base.col); presetSeed = presetSig(); key = ''; sync(); return; } // (another bridge chosen meanwhile: that one)
     setModelTris(indexedTris(variant(base, S.seed, SKY_VAR), base.I), 'Rascacielos', base.col || null); presetSeed = presetSig(); key = ''; sync();
   }, () => { loadingPreset = null; toast('No se pudo cargar el modelo.'); });
 }
@@ -1003,7 +1013,7 @@ function colAt(buf, x, y) {
 // (Relieve, Cortar saltos, Building's height, Alturas…) keeps that same centre and scale, so the view never jumps or
 // zooms out. Another model (another source, another picture, another Forma, a file) is fitted afresh.
 let fitKey = '', fitAt = null;
-const fitKeyNow = () => preset === 'relief' ? 'relief:' + (reliefSrc?.id ?? '') : preset === 'shapes' ? 'shapes:' + S.shape : preset === 'pbuild' ? 'pbuild:' + S.seed + ':' + S.pbType : preset; // (each Procedural Building is a model of its own)
+const fitKeyNow = () => preset === 'relief' ? 'relief:' + (reliefSrc?.id ?? '') : preset === 'shapes' ? 'shapes:' + S.shape : preset === 'pbuild' ? 'pbuild:' + S.seed + ':' + S.pbType : preset === 'bridge' ? 'bridge:' + bridgeId(S.bridge) : preset; // (each Procedural Building, and each bridge, is a model of its own)
 function setModelTris(tris, name, col = null, alb = null, dep = null) {
   modelCol = col; modelAlb = alb; modelDep = dep;
   const fk = fitKeyNow();
@@ -1725,6 +1735,7 @@ function sync(fast) {
   $('#building-controls').hidden = preset !== 'building' || modelName.includes('.');
   $('#shape-controls').hidden = preset !== 'shapes' || modelName.includes('.');
   $('#block-controls').hidden = preset !== 'blocks' || modelName.includes('.');
+  $('#bridge-controls').hidden = preset !== 'bridge' || modelName.includes('.'); if ($('#bridge').value !== bridgeId(S.bridge)) $('#bridge').value = bridgeId(S.bridge);
   $('#pbuild-controls').hidden = preset !== 'pbuild' || modelName.includes('.');
   $('#relief-controls').hidden = preset !== 'relief' || modelName.includes('.');
   if (S.pType !== 'dot' && !PTYPES.includes(S.pType)) S.pType = 'oh'; // (a preset of a particle not offered now shows Option A, the halftone one)
@@ -3089,7 +3100,7 @@ window.kfHook = () => { if (kfAutoKey() && KF.open) kfDraw(); kfDiamonds(); };
 // file: commit it and everyone has the preset. Anywhere else (a published copy, another server) a preset is kept in
 // this browser, and Descargar presets.json gives the file with it, to put in the repo. A preset is the look: colour,
 // light, pixels, format, Imagen's settings…; never the camera (giro, inclinación, escala, posición) nor the model.
-const PRESET_SKIP = new Set(['yaw', 'pitch', 'zoom', 'panX', 'panY', 'colorMode', 'size', 'turn']);
+const PRESET_SKIP = new Set(['yaw', 'pitch', 'zoom', 'panX', 'panY', 'colorMode', 'size', 'turn', 'bridge']); // (a preset is the look: never the camera nor which bridge)
 const PRESET_LS = 'pixel-presets';
 let presetsRepo = [], presetsLocal = [], presetServer = false, presetSel = '';
 const presetParams = () => { const o = {}; for (const k of Object.keys(DEFAULTS)) if (!PRESET_SKIP.has(k)) o[k] = structuredClone(S[k]); return o; };
@@ -3151,7 +3162,7 @@ $('#preset-dl').addEventListener('click', () => {
 // had, so it lands where it was), never as its triangles: those are made again on loading. A picture goes inside
 // (its colours and its depth, as PNGs), since the image half may hold another one by then; a 3D file goes inside as its
 // triangles; a video does not fit, and is asked for again.
-const SRC_KEYS = ['seed', 'shape', 'pbType', 'mzCount', 'mzHeight', 'bKind', 'bW', 'bD', 'bH', 'bFloors', 'bTiers', 'bTaper', 'bTwist', 'bFins', 'bSlab', 'bCrown', 'rlDepth', 'rlCut'];
+const SRC_KEYS = ['seed', 'shape', 'pbType', 'bridge', 'mzCount', 'mzHeight', 'bKind', 'bW', 'bD', 'bH', 'bFloors', 'bTiers', 'bTaper', 'bTwist', 'bFins', 'bSlab', 'bCrown', 'rlDepth', 'rlCut'];
 function srcNow() {
   if (videoSource || reliefSrc?.video) return { kind: 'video', name: videoSource?.kind || 'Video' };
   if (modelName.includes('.')) return { kind: 'file', name: modelName, model, col: modelCol };
@@ -3203,7 +3214,7 @@ async function srcModel(p, imgs, Rs, main) {
   // what takes a while first (the picture, the skyscraper), then all at once, with nothing else running in between
   const R = p.img != null ? (Rs[p.img] ||= await unpackR(p.img, imgs[p.img])) : null;
   if (p.kind === 'relief' && !R) return null;
-  const base = p.kind === 'bridge' ? await bridgeMesh() : !['relief', 'blocks', 'shapes', 'pbuild', 'building'].includes(p.kind) ? await skyMesh() : null;
+  const base = p.kind === 'bridge' ? await bridgeMesh(p.params?.bridge || 'a') : !['relief', 'blocks', 'shapes', 'pbuild', 'building'].includes(p.kind) ? await skyMesh() : null;
   const keep = { preset, reliefSrc, fitKey, fitAt, model, modelName, modelCol, modelAlb, modelDep, params: Object.fromEntries(SRC_KEYS.map(k => [k, S[k]])) };
   Object.assign(S, structuredClone(p.params || {})); preset = p.kind; reliefSrc = R;
   let tris, name, col = null, alb = null, dep = null;
@@ -3212,7 +3223,7 @@ async function srcModel(p, imgs, Rs, main) {
   else if (p.kind === 'shapes') { const m = shapeMesh(S.shape, S.seed); tris = indexedTris(m.P, m.I); name = SHAPES.find(x => x[0] === S.shape)[1]; }
   else if (p.kind === 'pbuild') { const m = pbuild(S.seed); tris = indexedTris(m.P, m.I); name = 'Procedural Building'; }
   else if (p.kind === 'building') { const m = building(S.seed); tris = indexedTris(m.P, m.I); name = 'Building'; }
-  else if (p.kind === 'bridge') { tris = indexedTris(base.P, base.I); name = 'Bridge'; col = base.col; }
+  else if (p.kind === 'bridge') { tris = indexedTris(base.P, base.I); name = bridgeName(S.bridge); col = base.col; }
   else { tris = indexedTris(variant(base, S.seed, SKY_VAR), base.I); name = 'Rascacielos'; col = base.col || null; }
   fitKey = fitKeyNow(); fitAt = p.fit ? p.fit.slice() : null; // the same fit it had: it lands where it was
   setModelTris(tris, name, col, alb, dep);
@@ -3270,6 +3281,7 @@ PerceptaShared.init({ S, names: { one: 'ink', pal: 'pal', mono: 'mono', orig: 'o
 PerceptaHandoff.on('model-file', f => openFile(f));
 loadPreset();
 $('#pMode').addEventListener('change', e => { S.pMode = e.target.value; sync(); });
+$('#bridge').addEventListener('change', e => { S.bridge = e.target.value; sync(); });
 $('#gTrans').addEventListener('change', e => { S.gTrans = e.target.value; sync(); });
 window.PERCEPTA_SLIDERS = SLIDERS; // for the panel (DialKit): the sliders with uneven stops
 sync();
