@@ -170,9 +170,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option A** (por defecto), **Option B**, **Option C** y **Option D**. **Por ahora solo se ofrecen estas cuatro** (a pedido): la **A** es la que era E
+  **Option A** (por defecto), **Option B**, **Option C**, **Option D** y **Option E**. **Por ahora solo se ofrecen estas cinco** (a pedido): la **A** es la que era E
   (`'oe'`), la **B** (`'of'`), la **C** (`'og'`, metaball) y la **D** (`'oh'`, la de Halftone) son nuevas; las viejas A–D siguen en el código y en la barra, con `hidden` ("(vieja)"), y
-  `PTYPES` es `['oe', 'of', 'og', 'oh']`; un preset con otra abre la A. Cada píxel es un punto de color hasta **Morph desde**.
+  `PTYPES` es `['oe', 'of', 'og', 'oh', 'oi']` (la **E**, `'oi'`, la de Figma 6434:3378); un preset con otra abre la A. Cada píxel es un punto de color hasta **Morph desde**.
 - **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×17 por defecto:
   menos, son puntos) y **Morph hasta** (×285: enteras); entre los dos se reparte **toda** la animación de la partícula,
   pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
@@ -216,7 +216,16 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   de Halftone y el grano por índice de la grilla. Al alejarte, cada cuatro se juntan en uno saliendo de su lugar al de
   él, tamaños en línea recta, nivel por nivel (Subdivisiones · (1 − u)), hasta un solo punto, el disco entero (la celda
   de arriba centrada en el medio, del tamaño del disco a Punto máximo; sin grano: es el punto plano). Espacio y Tamaño de
-  los puntos no se aplican (se ocultan). **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
+  los puntos no se aplican (se ocultan).
+  **I** (la que se ofrece como **Option E**, `clusterE`, Figma 6434:3378 "Zoom Out"): un racimo alrededor de un punto
+  grande (`CLUSTER_E`: 4 de 52 al lado del centro, 4 de 42 en los ejes, 4 de 47 en las diagonales, 8 de 23 afuera),
+  cada uno va derecho al centro achicándose al 14 %, **escalonados** como en Figma (los de 52 primero, los de 42 y 47 a
+  un décimo, los de 23 a un quinto; todos llegan al final), mientras el del medio crece de 68 a 272 (el punto plano).
+  **Redondear** (toggle, prendido por defecto, `S.oRound` → `optSub.round`): todo funciona como una **metaball
+  gradual** (el campo de la C, `drawMeta`): el campo entra de a poco en el primer 30 % (al principio, los círculos como
+  en Figma), los bordes se redondean en cuellos, cada gota se derrite al llegar al centro (se achica desde que su
+  centro queda adentro: sin bultos parados en el borde) y todo se cierra en un solo punto, sin saltos.
+**Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
   sombras ni relieve (el shading de la marca, Figma 6263:850, `GLOSS` / `glossBall`, sigue en el código sin usarse). Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px
   del diseño; la central nunca), **mixto**: cada una con su cantidad, de casi nada a todo Cuánto (más con poco; el sello

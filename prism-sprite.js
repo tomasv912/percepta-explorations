@@ -914,6 +914,33 @@ void main() {
   // and how much of the flat colour is over it
   // (no curves of their own: within an option everything runs straight, in the order and at the shares of its time that
   // Figma gives each layer; the curve is the timeline's, on its Reveal keys, or the zoom)
+  // Option E (Figma 6434:3378, "Zoom Out"): a cluster round a large middle dot. [x, y, diameter, start] from the
+  // middle (the frame's centre dot is 2 px above it, so all is shifted that much): the four of 52 next to the middle
+  // leave first, the four of 42 on the axes and the four of 47 on the diagonals at a tenth of the way, the eight small
+  // ones of 23 at a fifth; each goes straight into the middle, shrinking to 14 % of itself, all arriving at the end,
+  // while the middle grows from 68 to 272 (the flat dot). Linear inside, as A–D (the pace is the zoom's).
+  const CLUSTER_E = [[-58, 2, 52, 0], [59, 2, 52, 0], [0, -61, 52, 0], [0, 61, 52, 0],
+    [0, -118, 42, .1], [-117, 0, 42, .1], [0, 117, 42, .1], [118, 0, 42, .1],
+    [-58.5, -58.5, 47, .1], [58.5, -58.5, 47, .1], [-58.5, 58.5, 47, .1], [58.5, 58.5, 47, .1],
+    [-58.5, -117.5, 23, .2], [58.5, -117.5, 23, .2], [-117.5, -58.5, 23, .2], [-117.5, 58.5, 23, .2],
+    [-58.5, 117.5, 23, .2], [58.5, 117.5, 23, .2], [117.5, -58.5, 23, .2], [117.5, 58.5, 23, .2]];
+  // Redondear (optSub.round): the same motion as one metaball. Every dot and the middle carry a field (as Option C's,
+  // drawMeta) that comes in gradually over the first stretch (none at the start: the circles as in Figma), so the
+  // edges between them round into necks, the dots run into the middle as drops and it all closes into one dot, with
+  // no step anywhere.
+  function clusterE(u) {
+    const mid = 68 + 204 * u, dots = [], balls = [];
+    CLUSTER_E.forEach(([x, y, d, s], i) => {
+      const t = Math.min(1, Math.max(0, (u - s) / (1 - s))), k = 1 - t;
+      const D = d * (1 - .86 * t); dots.push([x * k, y * k, D]);
+      // (rounded: a drop the middle has reached melts into it, shrinking from the moment its centre is inside, so no
+      // bumps stay standing on the middle's edge)
+      const p = sstep((mid / 2 - Math.hypot(x, y) * k) / (D / 2 + 18));
+      if (p < 1) balls.push([x * k, y * k, D * (1 - p), sstep(u / .3) * (1 - p), i]);
+    });
+    if (optSub.round) return { meta: true, core: mid / 2, w: 9, balls, dots: [], mid: 0, flat: 0 };
+    return { dots, mid, flat: 0 };
+  }
   const OPTS = {
     // A: the others shrink where they are (to 0.15), the middle grows from 72 to 272 over them; the flat colour comes in
     // over the last 62.5 %
@@ -936,6 +963,7 @@ void main() {
     of: { end: 136, gloss: false, at: u => gathered(136, u) },
     og: { end: 136, gloss: false, at: u => metaballs(136, u) },
     oh: { end: 136, gloss: false, at: u => ({ dots: halftoned(136, optSub.levels * (1 - u)), mid: 0, flat: 0 }) },
+    oi: { end: 136, gloss: false, at: u => clusterE(u) },
     // D: eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat colour
     // from 25 % to 75 %
     od: { end: 118, gloss: true, at: u => ({ dots: ORBIT.map(([x, y, d]) => [x * (1 - u), y * (1 - u), d]), mid: 96 + 140 * u, flat: win(u, .25, .75) }) },
