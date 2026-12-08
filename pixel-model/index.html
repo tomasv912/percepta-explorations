@@ -204,6 +204,8 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
 .ptools button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; padding: 0; }
 .ptools button[hidden], .tt-play[hidden] { display: none !important; }
 .ptools button:hover { background: var(--fill); color: var(--text); }
+.frame canvas.loupe { position: absolute; inset: auto; left: 0; top: 0; width: 170px; height: 170px; border-radius: 50%; pointer-events: none; z-index: 4; filter: drop-shadow(0 0 10px rgb(0 0 0 / .1)); } /* (Figma: a drop shadow of 10 px, 10 % black) */
+.frame.loupe-on { cursor: none; }
 .ptools button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
 .grad-h .a, .grad-h .m { border-color: #8a8a8a !important; } .grad-h .b, .grad-h .lab { background: #8a8a8a !important; } .grad-h line { stroke: #8a8a8a; }
 .dof-h .a, .dof-h .m { border-color: #7B52D4 !important; } .dof-h .b, .dof-h .lab { background: #7B52D4 !important; } .dof-h line { stroke: #7B52D4; }
@@ -1356,6 +1358,38 @@ function prismColor(c) {
   const n = parseInt(c.slice(1), 16), d = h => { const m = parseInt(h.slice(1), 16); return ((n >> 16 & 255) - (m >> 16 & 255)) ** 2 + ((n >> 8 & 255) - (m >> 8 & 255)) ** 2 + ((n & 255) - (m & 255)) ** 2; };
   return P.reduce((a, b) => d(b) < d(a) ? b : a);
 }
+// ---------- Lupa ----------
+// The tool on the left: a loupe (Figma 6235:9559: 170 px of glass, Glass at refraction 1, depth 18, dispersion 1, light
+// 10 % at 0°, and a drop shadow of 10 px at 10 % black) that follows the pointer over the picture and shows what is
+// under it LOUPE_X times larger, each pixel drawn as Halftone's screen of its disc (Option D's, PrismSprite.halftone):
+// up close, the particles subdivided. What it shows is drawn anew on every move and every frame of the picture.
+const LOUPE_PX = 170, LOUPE_X = 6, LOUPE_CELL = 3; // (its size and the screen's cells, in pixels on screen)
+let loupeOn = false, loupeAt = null, loupeSrc = null, loupeHT = 0, loupeCv = null, loupeBuf = null;
+const htUnits = new Map();
+// a particle of radius 100 as the screen, n halvings deep (scaled to each pixel's size)
+function htUnit(n) { let u = htUnits.get(n); if (!u) htUnits.set(n, u = PrismSprite.halftone(100, n, 45)); return u; }
+function loupePaint() {
+  if (!loupeCv) return;
+  const show = loupeOn && loupeAt && loupeSrc;
+  loupeCv.style.display = show ? '' : 'none';
+  if (!show) return;
+  const dpr = devicePixelRatio || 1, S = Math.round(LOUPE_PX * dpr), [mx, my] = loupeAt, { list, v, z, w } = loupeSrc;
+  if (loupeCv.width !== S) { loupeCv.width = loupeCv.height = S; }
+  loupeCv.style.transform = `translate(${mx - LOUPE_PX / 2}px, ${my - LOUPE_PX / 2}px)`;
+  // the point under the pointer, in the picture's own units, and the loupe's scale (device pixels per unit)
+  const css = w / AW * z, dx = v.x + mx / css, dy = v.y + my / css, sc = css * dpr * LOUPE_X;
+  const B = loupeBuf ||= document.createElement('canvas'); if (B.width !== S) { B.width = B.height = S; }
+  const x = B.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0);
+  x.fillStyle = getComputedStyle(frame).backgroundColor; x.fillRect(0, 0, S, S);
+  // only the pixels near it (the rest are culled by draw too, but going through all of them costs, on every move)
+  const f = lens(), R = S / 2 / sc + 30 * f, near = list.filter(p => Math.abs(lensX(p.x + (p.dx || 0), f) - dx) < R && Math.abs(lensY(p.y + (p.dy || 0), f) - dy) < R);
+  x.setTransform(sc, 0, 0, sc, S / 2 - dx * sc, S / 2 - dy * sc);
+  loupeHT = LOUPE_CELL * dpr; try { draw(x, near); } finally { loupeHT = 0; }
+  const o = loupeCv.getContext('2d'); o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, S, S);
+  const g = PrismSprite.lens(B, S);
+  if (g) o.drawImage(g, 0, g.height - S, S, S, 0, 0, S, S);
+  else { o.save(); o.beginPath(); o.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); o.clip(); o.drawImage(B, 0, 0); o.restore(); } // (no WebGL: no glass)
+}
 function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   kfColorPrep(list); themePrep(list);
   if (gridded()) list = snapList(list);
@@ -1373,6 +1407,13 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
       const hh = line ? PerceptaStroke.half(z0 / 2, S.strokeW) : 0, g = line && hh ? ctx : line ? solid : ctx, z = line && hh ? hh * 2 : z0;
       const cx = lensX(p.x + (p.dx || 0), f) - ox, cy = lensY(p.y + (p.dy || 0), f) - oy;
       { const X = T.a * cx + T.c * cy + T.e, Y = T.b * cx + T.d * cy + T.f, m = z0 * dev; if (X < -m || Y < -m || X > CW + m || Y > CH + m) continue; } // off the canvas (zoomed in, most are)
+      // (inside the Lupa: every pixel as Halftone's screen of its disc, as many halvings deep as make its cells about
+      // loupeHT device pixels across: the magnified particles, subdivided)
+      if (loupeHT) {
+        const n = Math.max(0, Math.min(5, Math.round(Math.log2(z0 * dev / .95 / loupeHT)))), u = htUnit(n), k = z0 / 200;
+        for (const d of u) { const x = cx + d[0] * k, y = cy + d[1] * k, r = d[2] * k / 2; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
+        continue;
+      }
       if (prismOn()) { const g = prismGrow(p, z0 * dev / ((devicePixelRatio || 1) * viewQ)); if (g >= 0) { prisms.push([c, cx, cy, z0, 1, p, g]); continue; } }
       // Líneas horizontales: circles
       // (a lower Previsualización draws them square: at its size a circle and a square look the same, and cost less)
@@ -1732,6 +1773,7 @@ function render() {
   if (!list) return;
   if (prismOn()) { prismT = prismClock = performance.now() / 1000; prismBusy = false; }
   drawB(ctx, list); viewQ = 1;
+  loupeSrc = { list, v, z, w }; loupePaint(); // (the Lupa over it, drawn again with it)
   // moving bubbles: the picture is drawn again every frame while prisms show
   if (prismOn() && PrismSprite.pending && !filming) prismBusy = true; // (some drawings left for the next frame)
   if (prismOn() && S.oWarp && S.oWarpAmt > 0 && prismSeen) prismBusy = true; // (Options wandering: every frame)
@@ -2406,13 +2448,19 @@ $('#video').addEventListener('click', async () => {
 {
   const bar = document.createElement('div'); bar.className = 'ptools'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Herramientas');
   bar.innerHTML = '<button id="tool-dof" aria-pressed="false" title="Profundidad: dos puntos sobre la imagen, Lejos (píxeles chicos) y Cerca (píxeles grandes); arrastralos para acomodarlos"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="4" cy="13" r="1.6"/><circle cx="12.5" cy="6.5" r="3.8"/><path d="M5.4 11.6 9.6 7.6" stroke-dasharray="1.6 1.6"/></svg></button>'
-    + '<button id="tool-rot" aria-pressed="false" title="Rotación: la imagen gira (arrastrando, con Giro e Inclinación o con Turntable). Apagada, queda de frente"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9A5.5 5.5 0 1 1 12.9 5.1"/><path d="M13.4 1.9v3.6H9.8"/></svg></button>';
+    + '<button id="tool-rot" aria-pressed="false" title="Rotación: la imagen gira (arrastrando, con Giro e Inclinación o con Turntable). Apagada, queda de frente"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9A5.5 5.5 0 1 1 12.9 5.1"/><path d="M13.4 1.9v3.6H9.8"/></svg></button>'
+    + '<button id="tool-lupa" aria-pressed="false" title="Lupa: donde la ponés, se ve de cerca, con las partículas subdivididas en halftone"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5"/><path d="M11.2 11.2 16 16"/></svg></button>';
   stage.appendChild(bar);
   for (const t of ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel']) bar.addEventListener(t, e => e.stopPropagation());
   bar.querySelector('#tool-dof').addEventListener('click', () => { S.dof = !S.dof; sync(); toast(S.dof ? 'Profundidad: arrastrá Lejos y Cerca sobre la imagen' : 'Profundidad apagada'); });
   bar.querySelector('#tool-rot').addEventListener('click', () => { S.imgRot = !S.imgRot; sync(); toast(S.imgRot ? 'Rotación: arrastrá la imagen para girarla' : 'Rotación apagada: la imagen queda de frente'); });
+  bar.querySelector('#tool-lupa').addEventListener('click', () => { loupeOn = !loupeOn; frame.classList.toggle('loupe-on', loupeOn); window.syncTools(); loupePaint(); toast(loupeOn ? 'Lupa: pasá el mouse por la imagen' : 'Lupa apagada'); });
+  loupeCv = document.createElement('canvas'); loupeCv.className = 'loupe'; loupeCv.style.display = 'none'; loupeCv.setAttribute('aria-hidden', 'true'); frame.appendChild(loupeCv);
+  frame.addEventListener('pointermove', e => { const r = frame.getBoundingClientRect(); loupeAt = [e.clientX - r.left, e.clientY - r.top]; if (loupeOn) loupePaint(); });
+  frame.addEventListener('pointerleave', () => { loupeAt = null; loupePaint(); });
   window.syncTools = () => {
     bar.querySelector('#tool-dof').setAttribute('aria-pressed', S.dof);
+    bar.querySelector('#tool-lupa').setAttribute('aria-pressed', loupeOn);
     const r = bar.querySelector('#tool-rot'), img = preset === 'relief' && !modelName.includes('.'); r.hidden = !img; r.setAttribute('aria-pressed', S.imgRot); // only for an image (models always turn)
   };
 }

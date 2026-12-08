@@ -1121,10 +1121,46 @@ void main() {
   }
   // the accent of B's small bubbles: a pale tint of the colour itself (the Figma orbs: light, lavender-white spots)
   const accentOf = (m, others, variant, style) => style === 'b' ? shade(m, 2) : others.length ? others[(variant * 3 + 1) % others.length] : shade(m, 2);
+  // ---------- the loupe (Pixel's Lupa): a picture seen through Figma's Glass ----------
+  // The loupe of "Exploration R5" (Figma 6235:9559): a circle of glass, its Glass effect at refraction 1, depth 18 (of
+  // its 85 px radius), dispersion 1, light 10 % at 0°, no splay and no blur. The page draws what is under it,
+  // magnified, onto a square canvas; this bends it through the same glass the Orbs use (FS_E2), and leaves it on the
+  // graphics card's canvas (bottom-left corner, S square) for the page to copy out (no new canvas on every move).
+  const LOUPE = { refraction: 1, depth: 18 / 85, dispersion: 1, light: .1, lightAngle: 0, splay: .02 };
+  let lensT = null;
+  function lensDraw(src, S) {
+    if (!glInit()) return null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!lensT) {
+      lensT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, lensT);
+      for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+    }
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lensT);
+    // (as photoTex: bottom row first, colours premultiplied)
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    const was = cell; cell = null;
+    begin(progE, locE, S); const L = locE;
+    gl.uniform1i(L.uTex, 0); gl.uniform1f(L.uGl, 1); gl.uniform4f(L.uBl, 0, 0, 0, 0); gl.uniform3f(L.uBC, 0, 0, 0); gl.uniform2f(L.uPan, 0, 0);
+    gl.uniform2f(L.uRes, S, S); gl.uniform1f(L.uScale, 1);
+    gl.uniform1f(L.uRefr, LOUPE.refraction * E_GLASS.k); gl.uniform1f(L.uRP, E_GLASS.p); gl.uniform1f(L.uDepth, LOUPE.depth); gl.uniform1f(L.uDisp, LOUPE.dispersion);
+    gl.uniform1f(L.uLight, LOUPE.light); gl.uniform1f(L.uSplay, LOUPE.splay); gl.uniform1f(L.uAng, LOUPE.lightAngle);
+    gl.uniform1f(L.uLine, Math.max(.004, 1.1 / (S / 2)));
+    gl.drawArrays(gl.TRIANGLES, 0, 3); cell = was;
+    return glCv;
+  }
   window.PrismSprite = {
     // how many different drawings of a colour (E, built anew each: more of them)
     get VARIANTS() { return this.style === 'e' ? 16 : this.style === 'i' ? 7 : isOpt(this.style) ? 8 : 6; }, // (Options: 8, each its own random blur and its own part of the turbulence)
     loadPhotos, // (Imágenes: where its pictures are)
+    // Pixel's Lupa: a particle of radius r as Halftone's screen, n halvings deep (0: the one dot, the disc), the grid
+    // turned rot degrees ([x, y, diameter] from its middle); and the loupe's glass (see lensDraw)
+    halftone(r, n, rot = 45) {
+      const o = optSub; optSub = { ...o, levels: Math.max(1, n), rot };
+      try { return n <= 0 ? [[0, 0, 2 * r]] : halftoned(r, n); } finally { optSub = o; }
+    },
+    lens: lensDraw,
     // the bubbles' motion as a loop of this many seconds at this speed (0: off), for a video that loops without a seam
     setLoop(seconds, speed) { const v = seconds > 0 ? seconds * speed : 0; if (v !== loopTau) { loopTau = v; live = new Map(); liveKey = ''; } },
     // a frame starts (the page calls it before drawing the prisms): pending tells, after, whether some drawings were

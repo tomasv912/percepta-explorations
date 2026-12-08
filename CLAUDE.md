@@ -129,7 +129,12 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   sortear en cada paso); al detenerse (200 ms) entra el set nuevo con un fundido punto por punto (`zoomFrom`, `dissolving`).
 - **Imagen:** se carga de frente (0°), no rota salvo con la herramienta **Rotación** (barra izquierda); Relieve y Cortar
   saltos en 0 por defecto; las líneas siguen la profundidad de la foto aunque Relieve sea 0.
-- Barra izquierda (tipo Adobe): **Profundidad** (Lejos / Cerca achica o agranda los puntos) y Rotación (solo Imagen).
+- Barra izquierda (tipo Adobe): **Profundidad** (Lejos / Cerca achica o agranda los puntos), Rotación (solo Imagen) y
+  **Lupa**: la de Figma (6235:9559): 170 px de vidrio, Glass con refracción 1, profundidad 18, dispersión 1, luz 10 % a
+  0°, sin splay ni desenfoque, y sombra de 10 px al 10 % negro. Sigue al mouse sobre el cuadro y muestra lo de abajo
+  ×6, cada píxel dibujado como la trama de Halftone de su disco (la de Option D, `PrismSprite.halftone`), tantas mitades
+  como hagan celdas de ~3 px en pantalla: las partículas subdivididas. El vidrio es el mismo shader de los Orbs
+  (`PrismSprite.lens`, `FS_E2`); `loupePaint` en `pixel-model`. No entra en presets ni exportaciones.
 - Barra de animación centrada sobre el viewport, abajo (sin "Quieta": es el estado por defecto). Formato por defecto 16:9.
 - Se sacaron a pedido: Caos, Pasaje, Convertir en imagen, Fondo de paleta, Comportamiento del color, "Solo la paleta".
 
