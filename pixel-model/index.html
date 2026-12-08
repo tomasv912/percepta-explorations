@@ -1367,80 +1367,29 @@ function prismColor(c) {
 // ---------- Lupa ----------
 // The tool on the left: a loupe (Figma 6235:9559: 170 px of glass, Glass at refraction 1, depth 18, dispersion 1, light
 // 10 % at 0°, and a drop shadow of 10 px at 10 % black) that shows what is under it LP.mag times larger (Aumento, the
-// slider under it) and broken into a halftone, as in Figma: the picture under it, as it is, magnified, then read
-// through one fine screen (Halftone's, at its defaults), each dot as large as the share of its cell the picture covers
-// and of the colour that covers it. So the thing under it still reads (each particle drawn as its own little screen,
-// before, showed loose clusters, not the object). On, it follows the pointer; a click sets it down there, and then it
-// is dragged to move it. Set down, it is part of the picture: it lies in the picture's own units (LP.at, LP.r: 170 px
-// at the size the frame had then) and every export draws it (drawX), without its cross and slider (only on the page).
-const LOUPE_PX = 170, LOUPE_CELL = 2.5; // (its size, and the screen's cells, in pixels of a 170 px loupe)
-const LOUPE_HT = { angle: 45, dotMin: .06, dotMax: .95, contrast: 1.15, grain: .22, jitter: .08 }; // (Halftone's defaults)
-const LP = { on: false, at: null, r: 0, mag: 2 };
-let loupeMouse = null, loupeSrc = null, loupeCv = null, loupeBuf = null, loupeSmall = null, loupeCol = null, loupeHt = null, loupeUI = null, loupeDrag = null;
-// Halftone's hash (a dot's grain and offset by its place in the grid: the same dots every time)
-const loupeHash = (i, j, k) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-// the loupe as a picture S device pixels square: what lies within r of (cx, cy) (picture units), magnified and
-// screened, through its glass (null: no WebGL, then only the clipped picture). The cells follow the loupe's size, so a
+// slider under it), each pixel drawn as Halftone's screen of its disc (Option D's, PrismSprite.halftone): up close,
+// the particles subdivided. On, it follows the pointer; a click sets it down there, and then it is dragged to move it.
+// Set down, it is part of the picture: it lies in the picture's own units (LP.at, LP.r: 170 px at the size the frame
+// had then) and every export draws it (drawX), without its cross and slider (they are only on the page).
+const LOUPE_PX = 170, LOUPE_CELL = 3; // (its size, and the screen's cells, in pixels of a 170 px loupe)
+const LP = { on: false, at: null, r: 0, mag: 6 };
+let loupeMouse = null, loupeSrc = null, loupeHT = 0, loupeCv = null, loupeBuf = null, loupeUI = null, loupeDrag = null;
+const htUnits = new Map();
+// a particle of radius 100 as the screen, n halvings deep (scaled to each pixel's size)
+function htUnit(n) { let u = htUnits.get(n); if (!u) htUnits.set(n, u = PrismSprite.halftone(100, n, 45)); return u; }
+// the loupe as a picture S device pixels square: what lies within r of (cx, cy) (picture units) magnified, through
+// its glass (null: no WebGL, then only the clipped picture). The halftone's cells follow the loupe's size, so a
 // loupe looks the same at any resolution (on the page, in a ×4 PNG, in a video).
 function loupeImage(list, cx, cy, r, S) {
-  // 1. the picture under it, magnified, on nothing (its coverage, alpha, is the screen's tone)
   const B = loupeBuf ||= document.createElement('canvas'); if (B.width !== S) { B.width = B.height = S; }
-  const x = B.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S, S);
+  const x = B.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0);
+  x.fillStyle = getComputedStyle(frame).backgroundColor; x.fillRect(0, 0, S, S);
   const sc = S / (2 * r) * LP.mag, f = lens(), R = r / LP.mag + 30 * f;
-  // (only the pixels near it: draw culls the rest too, but going through all of them costs, on every move)
+  // only the pixels near it (draw culls the rest too, but going through all of them costs, on every move)
   const near = list.filter(p => Math.abs(lensX(p.x + (p.dx || 0), f) - cx) < R && Math.abs(lensY(p.y + (p.dy || 0), f) - cy) < R);
-  x.setTransform(sc, 0, 0, sc, S / 2 - cx * sc, S / 2 - cy * sc); draw(x, near);
-  // 2. the object, not its pixels: blurred over about their spacing, the dots become the tone they stand for (their
-  // size is the picture's light), and the screen reads that, its cells much finer than the pixels: the thing under the
-  // loupe shows whole, broken into a fine halftone, as the text in Figma's (a screen over the loose dots only showed
-  // the dots again). The spacing: the mean distance to the nearest pixel, over some of those under it.
-  let gap = 0, gn = 0;
-  for (let a = 0; a < near.length && gn < 160; a += Math.max(1, (near.length / 160) | 0)) {
-    let best = Infinity; const P = near[a];
-    for (const Q of near) { if (Q === P) continue; const dd = (Q.x - P.x) ** 2 + (Q.y - P.y) ** 2; if (dd > 0 && dd < best) best = dd; }
-    if (best < Infinity) { gap += Math.sqrt(best); gn++; }
-  }
-  gap = gn ? gap / gn * f : S.size * f;
-  const c = S / LOUPE_PX * LOUPE_CELL, m = Math.max(2, Math.ceil(S / c));
-  const Sm = loupeSmall ||= document.createElement('canvas'); if (Sm.width !== m) { Sm.width = Sm.height = m; }
-  const sx = Sm.getContext('2d', { willReadFrequently: true }); sx.clearRect(0, 0, m, m); sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
-  sx.filter = `blur(${(.75 * gap * sc / c).toFixed(2)}px)`; sx.drawImage(B, 0, 0, S, S, 0, 0, S / c, S / c); sx.filter = 'none';
-  const D = sx.getImageData(0, 0, m, m).data, k = 1 / c; // (device pixel → its cell's pixel)
-  // each dot's colour: the colour of the pixel it falls on, the pixels grown to tile the plane (a cell's average would
-  // mix the palette's colours at random into greys and pastels)
-  const Cc = loupeCol ||= document.createElement('canvas'); if (Cc.width !== S) { Cc.width = Cc.height = S; }
-  const cx2 = Cc.getContext('2d', { willReadFrequently: true }); cx2.setTransform(1, 0, 0, 1, 0, 0); cx2.clearRect(0, 0, S, S);
-  cx2.setTransform(sc, 0, 0, sc, S / 2 - cx * sc, S / 2 - cy * sc);
-  { const g = gap * 1.2; for (const p of near) { cx2.fillStyle = colorOf(p); cx2.fillRect(lensX(p.x + (p.dx || 0), f) - g / 2, lensY(p.y + (p.dy || 0), f) - g / 2, g, g); } }
-  const CD = cx2.getImageData(0, 0, S, S).data;
-  // the tone: the coverage against the densest under it (dots that touch cover only part of their room)
-  let top = 0; for (let q = 3; q < D.length; q += 4) if (D[q] > top) top = D[q];
-  const norm = 1 / Math.max(.2, top / 255);
-  // what covers a point, premultiplied and read between four cells
-  const at = (px, py) => {
-    const u = Math.max(0, Math.min(m - 1.001, px * k - .5)), v = Math.max(0, Math.min(m - 1.001, py * k - .5)), i = u | 0, j = v | 0, fu = u - i, fv = v - j, o = [0, 0, 0, 0];
-    for (const [di, dj, w] of [[0, 0, (1 - fu) * (1 - fv)], [1, 0, fu * (1 - fv)], [0, 1, (1 - fu) * fv], [1, 1, fu * fv]]) {
-      const q = ((j + dj) * m + i + di) * 4, a = D[q + 3] / 255 * w; o[0] += D[q] * a; o[1] += D[q + 1] * a; o[2] += D[q + 2] * a; o[3] += a;
-    }
-    return o;
-  };
-  // 3. the screen: dots on a grid at Halftone's angle, centred on the loupe, over its background
-  const H = loupeHt ||= document.createElement('canvas'); if (H.width !== S) { H.width = H.height = S; }
-  const h = H.getContext('2d'); h.setTransform(1, 0, 0, 1, 0, 0);
-  h.fillStyle = getComputedStyle(frame).backgroundColor; h.fillRect(0, 0, S, S);
-  const T = LOUPE_HT, th = T.angle * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), K = Math.ceil(S * .71 / c) + 1;
-  for (let i = -K; i < K; i++) for (let j = -K; j < K; j++) {
-    let u = (i + .5) * c, v = (j + .5) * c;
-    u += (loupeHash(i, j, 18) - .5) * T.jitter * c; v += (loupeHash(i, j, 30) - .5) * T.jitter * c;
-    const X = S / 2 + u * cs - v * sn, Y = S / 2 + u * sn + v * cs; if (X < -c || Y < -c || X > S + c || Y > S + c) continue;
-    const o = at(X, Y), a = o[3]; if (a <= 0) continue;
-    const t = Math.min(1, Math.max(0, (Math.min(1, a * norm) - .5) * T.contrast + .5)); if (t < .02) continue;
-    const d = (T.dotMin + (T.dotMax - T.dotMin) * Math.sqrt(t)) * (1 + T.grain * (loupeHash(i, j, 7) - .5) * 1.4) * c; if (d < .3) continue;
-    const q = (Math.min(S - 1, Math.max(0, Y | 0)) * S + Math.min(S - 1, Math.max(0, X | 0))) * 4;
-    h.fillStyle = CD[q + 3] > 128 ? `rgb(${CD[q]},${CD[q + 1]},${CD[q + 2]})` : `rgb(${Math.round(o[0] / a)},${Math.round(o[1] / a)},${Math.round(o[2] / a)})`;
-    h.beginPath(); h.arc(X, Y, d / 2, 0, Math.PI * 2); h.fill();
-  }
-  return { glass: PrismSprite.lens(H, S), flat: H };
+  x.setTransform(sc, 0, 0, sc, S / 2 - cx * sc, S / 2 - cy * sc);
+  loupeHT = S / LOUPE_PX * LOUPE_CELL; try { draw(x, near); } finally { loupeHT = 0; }
+  return { glass: PrismSprite.lens(B, S), flat: B };
 }
 // draws it at (X, Y) on ctx, S device pixels across, with its shadow
 function loupeOnto(ctx, list, cx, cy, r, X, Y, S) {
@@ -1507,6 +1456,13 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
       const hh = line ? PerceptaStroke.half(z0 / 2, S.strokeW) : 0, g = line && hh ? ctx : line ? solid : ctx, z = line && hh ? hh * 2 : z0;
       const cx = lensX(p.x + (p.dx || 0), f) - ox, cy = lensY(p.y + (p.dy || 0), f) - oy;
       { const X = T.a * cx + T.c * cy + T.e, Y = T.b * cx + T.d * cy + T.f, m = z0 * dev; if (X < -m || Y < -m || X > CW + m || Y > CH + m) continue; } // off the canvas (zoomed in, most are)
+      // (inside the Lupa: every pixel as Halftone's screen of its disc, as many halvings deep as make its cells about
+      // loupeHT device pixels across: the magnified particles, subdivided)
+      if (loupeHT) {
+        const n = Math.max(0, Math.min(5, Math.round(Math.log2(z0 * dev / .95 / loupeHT)))), u = htUnit(n), k = z0 / 200;
+        for (const d of u) { const x = cx + d[0] * k, y = cy + d[1] * k, r = d[2] * k / 2; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
+        continue;
+      }
       if (prismOn()) { const g = prismGrow(p, z0 * dev / ((devicePixelRatio || 1) * viewQ)); if (g >= 0) { prisms.push([c, cx, cy, z0, 1, p, g]); continue; } }
       // Líneas horizontales: circles
       // (a lower Previsualización draws them square: at its size a circle and a square look the same, and cost less)
@@ -2555,7 +2511,7 @@ $('#video').addEventListener('click', async () => {
   loupeCv = document.createElement('canvas'); loupeCv.className = 'loupe'; loupeCv.style.display = 'none'; loupeCv.setAttribute('aria-hidden', 'true'); frame.appendChild(loupeCv);
   loupeUI = document.createElement('div'); loupeUI.className = 'loupe-ui'; loupeUI.hidden = true;
   loupeUI.innerHTML = '<button class="loupe-x" title="Salir de la lupa" aria-label="Salir de la lupa"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>'
-    + '<label class="loupe-zoom" title="Cuánto agranda la lupa">Aumento <input type="range" min="1" max="16" step="0.1" aria-label="Aumento"><output></output></label>';
+    + '<label class="loupe-zoom" title="Cuánto agranda la lupa">Aumento <input type="range" min="2" max="16" step="0.1" aria-label="Aumento"><output></output></label>';
   frame.appendChild(loupeUI);
   for (const t of ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel']) loupeUI.addEventListener(t, e => e.stopPropagation());
   const zr = loupeUI.querySelector('input'), zo = loupeUI.querySelector('output');

@@ -135,13 +135,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   sobre una grilla, a 4×): el centro no se mueve; en la franja de 18 px del borde muestra lo de más adentro, hasta 18 px
   a dos tercios de la franja, y casi nada en el borde (las líneas hacen rulos ahí); `FS_LOUPE` en `prism-sprite.js`, no
   el vidrio de los Orbs. Prendida, sigue al mouse; **un clic la apoya** (sin girar ni nada más) y apoyada se **arrastra**
-  para moverla. Apoyada muestra una **cruz** (arriba a la derecha: sale de la lupa) y abajo el slider **Aumento** (×1 a
-  ×16, **×2** por defecto: "un poco de zoom"). **Adentro, lo de abajo se descompone en un halftone y se ve el objeto**,
-  como el texto en Figma: los píxeles agrandados se suavizan en el tono que representan (desenfoque del largo de su
-  separación, medida con el vecino más cercano), y eso se lee con **una sola trama fina** (la de Halftone con sus
-  valores por defecto: 45°, Punto 6–95 %, Contraste 1,15, Grano 22 %, Desorden 8 %; celdas de 2,5 px de una lupa de
-  170); cada punto toma el color del píxel en que cae (no un promedio: mezclaba la paleta en grises). Antes cada
-  partícula era su propio racimo de halftone: se veían partículas sueltas, no el objeto. Apoyada, es parte de la
+  para moverla. Apoyada muestra una **cruz** (arriba a la derecha: sale de la lupa) y abajo el slider **Aumento** (×2 a
+  ×16, ×6 por defecto). Adentro, cada píxel es la trama de Halftone de su disco (la de Option D,
+  `PrismSprite.halftone`), con celdas de ~3 px de una lupa de 170: las partículas subdivididas. Apoyada, es parte de la
   imagen: vive en unidades del cuadro (`LP.at`, `LP.r`) y **sale en las exportaciones** (PNG, video; `drawX`, el recorte
   la incluye, `loupeBox`), sin la cruz ni el slider. No entra en presets. `loupePaint` en `pixel-model`.
 - Barra de animación centrada sobre el viewport, abajo (sin "Quieta": es el estado por defecto). Formato por defecto 16:9.
@@ -290,6 +286,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   se borró a pedido porque no funcionó. No volver a ofrecerlo igual.
 - **Puntos estables al hacer zoom** (en Líneas, la grilla anclada al modelo, en mitades, con cada punto elegido por su
   lugar): se probó y se volvió al comportamiento de antes, a pedido: llenaba de puntos muy chicos que no daban definición.
+- **Lupa con el halftone del objeto** (lo de abajo suavizado en su tono y leído con una sola trama fina, ×2, como el texto
+  del frame de Figma): se probó y se volvió a la anterior (cada partícula subdividida en halftone, ×6), a pedido.
 - **Separaciones** (cuatricromía con cuatro tintas de la marca, en trama de semitono): se hizo y se borró a pedido.
 - En Transiciones: juntar Orden y Cuadrado en un tramo "Grilla" (los puntos llegando ya cuadrados): se probó y se volvió
   a los cuatro tramos, a pedido ("no funciona bien"). Los bordes de PNG y Comer bordes sí quedaron.
