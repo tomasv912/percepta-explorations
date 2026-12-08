@@ -204,8 +204,14 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
 .ptools button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; padding: 0; }
 .ptools button[hidden], .tt-play[hidden] { display: none !important; }
 .ptools button:hover { background: var(--fill); color: var(--text); }
-.frame canvas.loupe { position: absolute; inset: auto; left: 0; top: 0; width: 170px; height: 170px; border-radius: 50%; pointer-events: none; z-index: 4; filter: drop-shadow(0 0 10px rgb(0 0 0 / .1)); } /* (Figma: a drop shadow of 10 px, 10 % black) */
+.frame canvas.loupe { position: absolute; inset: auto; left: 0; top: 0; width: 170px; height: 170px; border-radius: 50%; pointer-events: none; z-index: 4; }
+.frame canvas.loupe.placed { pointer-events: auto; cursor: grab; } .frame canvas.loupe.dragging { cursor: grabbing; }
 .frame.loupe-on { cursor: none; }
+.loupe-ui[hidden] { display: none; }
+.loupe-x { position: absolute; left: 0; top: 0; z-index: 5; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 2px 8px rgb(0 0 0 / .1); cursor: pointer; }
+.loupe-x:hover { background: var(--fill); }
+.loupe-zoom { position: absolute; left: 0; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; white-space: nowrap; padding: 6px 10px; border-radius: 10px; background: var(--surface); color: var(--text-2); font-size: 12px; box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .08); }
+.loupe-zoom input { width: 110px; accent-color: var(--text); } .loupe-zoom output { min-width: 32px; color: var(--text); font-variant-numeric: tabular-nums; }
 .ptools button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
 .grad-h .a, .grad-h .m { border-color: #8a8a8a !important; } .grad-h .b, .grad-h .lab { background: #8a8a8a !important; } .grad-h line { stroke: #8a8a8a; }
 .dof-h .a, .dof-h .m { border-color: #7B52D4 !important; } .dof-h .b, .dof-h .lab { background: #7B52D4 !important; } .dof-h line { stroke: #7B52D4; }
@@ -1360,35 +1366,78 @@ function prismColor(c) {
 }
 // ---------- Lupa ----------
 // The tool on the left: a loupe (Figma 6235:9559: 170 px of glass, Glass at refraction 1, depth 18, dispersion 1, light
-// 10 % at 0°, and a drop shadow of 10 px at 10 % black) that follows the pointer over the picture and shows what is
-// under it LOUPE_X times larger, each pixel drawn as Halftone's screen of its disc (Option D's, PrismSprite.halftone):
-// up close, the particles subdivided. What it shows is drawn anew on every move and every frame of the picture.
-const LOUPE_PX = 170, LOUPE_X = 6, LOUPE_CELL = 3; // (its size and the screen's cells, in pixels on screen)
-let loupeOn = false, loupeAt = null, loupeSrc = null, loupeHT = 0, loupeCv = null, loupeBuf = null;
+// 10 % at 0°, and a drop shadow of 10 px at 10 % black) that shows what is under it LP.mag times larger (Aumento, the
+// slider under it), each pixel drawn as Halftone's screen of its disc (Option D's, PrismSprite.halftone): up close,
+// the particles subdivided. On, it follows the pointer; a click sets it down there, and then it is dragged to move it.
+// Set down, it is part of the picture: it lies in the picture's own units (LP.at, LP.r: 170 px at the size the frame
+// had then) and every export draws it (drawX), without its cross and slider (they are only on the page).
+const LOUPE_PX = 170, LOUPE_CELL = 3; // (its size, and the screen's cells, in pixels of a 170 px loupe)
+const LP = { on: false, at: null, r: 0, mag: 6 };
+let loupeMouse = null, loupeSrc = null, loupeHT = 0, loupeCv = null, loupeBuf = null, loupeUI = null, loupeDrag = null;
 const htUnits = new Map();
 // a particle of radius 100 as the screen, n halvings deep (scaled to each pixel's size)
 function htUnit(n) { let u = htUnits.get(n); if (!u) htUnits.set(n, u = PrismSprite.halftone(100, n, 45)); return u; }
-function loupePaint() {
-  if (!loupeCv) return;
-  const show = loupeOn && loupeAt && loupeSrc;
-  loupeCv.style.display = show ? '' : 'none';
-  if (!show) return;
-  const dpr = devicePixelRatio || 1, S = Math.round(LOUPE_PX * dpr), [mx, my] = loupeAt, { list, v, z, w } = loupeSrc;
-  if (loupeCv.width !== S) { loupeCv.width = loupeCv.height = S; }
-  loupeCv.style.transform = `translate(${mx - LOUPE_PX / 2}px, ${my - LOUPE_PX / 2}px)`;
-  // the point under the pointer, in the picture's own units, and the loupe's scale (device pixels per unit)
-  const css = w / AW * z, dx = v.x + mx / css, dy = v.y + my / css, sc = css * dpr * LOUPE_X;
+// the loupe as a picture S device pixels square: what lies within r of (cx, cy) (picture units) magnified, through
+// its glass (null: no WebGL, then only the clipped picture). The halftone's cells follow the loupe's size, so a
+// loupe looks the same at any resolution (on the page, in a ×4 PNG, in a video).
+function loupeImage(list, cx, cy, r, S) {
   const B = loupeBuf ||= document.createElement('canvas'); if (B.width !== S) { B.width = B.height = S; }
   const x = B.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0);
   x.fillStyle = getComputedStyle(frame).backgroundColor; x.fillRect(0, 0, S, S);
-  // only the pixels near it (the rest are culled by draw too, but going through all of them costs, on every move)
-  const f = lens(), R = S / 2 / sc + 30 * f, near = list.filter(p => Math.abs(lensX(p.x + (p.dx || 0), f) - dx) < R && Math.abs(lensY(p.y + (p.dy || 0), f) - dy) < R);
-  x.setTransform(sc, 0, 0, sc, S / 2 - dx * sc, S / 2 - dy * sc);
-  loupeHT = LOUPE_CELL * dpr; try { draw(x, near); } finally { loupeHT = 0; }
+  const sc = S / (2 * r) * LP.mag, f = lens(), R = r / LP.mag + 30 * f;
+  // only the pixels near it (draw culls the rest too, but going through all of them costs, on every move)
+  const near = list.filter(p => Math.abs(lensX(p.x + (p.dx || 0), f) - cx) < R && Math.abs(lensY(p.y + (p.dy || 0), f) - cy) < R);
+  x.setTransform(sc, 0, 0, sc, S / 2 - cx * sc, S / 2 - cy * sc);
+  loupeHT = S / LOUPE_PX * LOUPE_CELL; try { draw(x, near); } finally { loupeHT = 0; }
+  return { glass: PrismSprite.lens(B, S), flat: B };
+}
+// draws it at (X, Y) on ctx, S device pixels across, with its shadow
+function loupeOnto(ctx, list, cx, cy, r, X, Y, S) {
+  const { glass, flat } = loupeImage(list, cx, cy, r, S);
+  ctx.save(); ctx.shadowColor = 'rgba(0, 0, 0, .1)'; ctx.shadowBlur = 10 * S / LOUPE_PX;
+  if (glass) ctx.drawImage(glass, 0, glass.height - S, S, S, X - S / 2, Y - S / 2, S, S);
+  else { ctx.beginPath(); ctx.arc(X, Y, S / 2, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(flat, X - S / 2, Y - S / 2); }
+  ctx.restore();
+}
+// drawB, and the loupe once it is set down (every export draws through this)
+function drawX(ctx, list, ox = 0, oy = 0, q = RES) {
+  drawB(ctx, list, ox, oy, q);
+  if (!(LP.on && LP.at)) return;
+  const T = ctx.getTransform(), k = Math.hypot(T.a, T.b), [cx, cy] = LP.at;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  loupeOnto(ctx, list, cx, cy, LP.r, T.a * (cx - ox) + T.e, T.d * (cy - oy) + T.f, Math.max(8, Math.round(2 * LP.r * k)));
+  ctx.restore();
+}
+// the box an export must hold for it (its shadow too), in picture units
+function loupeBox(b) {
+  if (!(LP.on && LP.at) || !b) return b;
+  const m = LP.r * (1 + 20 / LOUPE_PX), [x, y] = LP.at;
+  return { x0: Math.max(0, Math.min(b.x0, Math.floor(x - m))), y0: Math.max(0, Math.min(b.y0, Math.floor(y - m))), x1: Math.min(AW, Math.max(b.x1, Math.ceil(x + m))), y1: Math.min(AH, Math.max(b.y1, Math.ceil(y + m))) };
+}
+// on the page: its own canvas over the picture (moving it doesn't redraw the picture), and its cross and Aumento
+function loupePaint() {
+  if (!loupeCv) return;
+  const src = loupeSrc, follow = LP.on && !LP.at && loupeMouse;
+  const show = LP.on && src && (LP.at || follow);
+  loupeCv.style.display = show ? '' : 'none'; loupeUI.hidden = !(show && LP.at);
+  frame.classList.toggle('loupe-on', !!(LP.on && !LP.at));
+  loupeCv.classList.toggle('placed', !!LP.at);
+  if (!show) return;
+  const { list, v, z, w } = src, css = w / AW * z, dpr = devicePixelRatio || 1;
+  // where it is: set down, its place in the picture; following, under the pointer at 170 px
+  const [cx, cy] = LP.at || [v.x + loupeMouse[0] / css, v.y + loupeMouse[1] / css], r = LP.at ? LP.r : LOUPE_PX / 2 / css;
+  const D = 2 * r * css, S = Math.max(8, Math.round(D * dpr)), X = (cx - v.x) * css, Y = (cy - v.y) * css;
+  if (loupeCv.width !== S) { loupeCv.width = loupeCv.height = S; }
+  Object.assign(loupeCv.style, { width: D + 'px', height: D + 'px', transform: `translate(${X - D / 2}px, ${Y - D / 2}px)`, filter: `drop-shadow(0 0 ${10 * D / LOUPE_PX}px rgb(0 0 0 / .1))` });
   const o = loupeCv.getContext('2d'); o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, S, S);
-  const g = PrismSprite.lens(B, S);
-  if (g) o.drawImage(g, 0, g.height - S, S, S, 0, 0, S, S);
-  else { o.save(); o.beginPath(); o.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); o.clip(); o.drawImage(B, 0, 0); o.restore(); } // (no WebGL: no glass)
+  const { glass, flat } = loupeImage(list, cx, cy, r, S);
+  if (glass) o.drawImage(glass, 0, glass.height - S, S, S, 0, 0, S, S);
+  else { o.save(); o.beginPath(); o.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); o.clip(); o.drawImage(flat, 0, 0); o.restore(); }
+  if (LP.at) {
+    const q = D / 2 * Math.SQRT1_2;
+    loupeUI.querySelector('.loupe-x').style.transform = `translate(${X + q - 2}px, ${Y - q - 22}px)`;
+    loupeUI.querySelector('.loupe-zoom').style.transform = `translate(calc(${X}px - 50%), ${Y + D / 2 + 12}px)`;
+  }
 }
 function draw(ctx, list, ox = 0, oy = 0, q = RES) {
   kfColorPrep(list); themePrep(list);
@@ -2242,7 +2291,7 @@ async function stripPNG(W, H, paint) {
 // With a recorte, exports are the recorte at the size of the whole frame (cropped to the pixels inside it).
 const exportList = () => S.anim === 'paint' ? (shown || []) : pts;
 function exportBox() {
-  const b = bounds(exportList()); if (!b) return null;
+  const b = loupeBox(bounds(exportList())); if (!b) return null;
   if (!crop) return { b, z: 1 };
   const c = { x0: Math.max(b.x0, Math.floor(crop.x)), y0: Math.max(b.y0, Math.floor(crop.y)), x1: Math.min(b.x1, Math.ceil(crop.x + crop.w)), y1: Math.min(b.y1, Math.ceil(crop.y + crop.h)) };
   return c.x1 > c.x0 && c.y1 > c.y0 ? { b: c, z: AW / crop.w } : null;
@@ -2250,7 +2299,7 @@ function exportBox() {
 $('#png').addEventListener('click', async () => {
   const eb = exportBox(); if (!eb) return toast('No hay píxeles en el recorte.');
   const b = eb.b, k = expRes() * eb.z, W = (b.x1 - b.x0) * k, H = (b.y1 - b.y0) * k, suffix = S.expScale === '1' ? '' : `@${S.expScale}x`;
-  const withBg = false, paint = (ctx, y) => { ctx.setTransform(k, 0, 0, k, 0, -y); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, b.x1 - b.x0, b.y1 - b.y0); ctx.clip(); if (S.bgExport || withBg) { ctx.fillStyle = S.bg; ctx.fillRect(0, 0, b.x1 - b.x0, b.y1 - b.y0); } drawB(ctx, exportList(), b.x0, b.y0, k); ctx.restore(); };
+  const withBg = false, paint = (ctx, y) => { ctx.setTransform(k, 0, 0, k, 0, -y); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, b.x1 - b.x0, b.y1 - b.y0); ctx.clip(); if (S.bgExport || withBg) { ctx.fillStyle = S.bg; ctx.fillRect(0, 0, b.x1 - b.x0, b.y1 - b.y0); } drawX(ctx, exportList(), b.x0, b.y0, k); ctx.restore(); };
   toast(`Generando PNG ${W} × ${H}…`);
   try {
     let blob;
@@ -2267,7 +2316,7 @@ $('#jpg').addEventListener('click', async () => {
   if (W * H > 2.6e8) return toast('Es muy grande para un JPG: probá ×1 o ×2.');
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d'); ctx.fillStyle = S.bg; ctx.fillRect(0, 0, W, H);
-  ctx.setTransform(k, 0, 0, k, 0, 0); drawB(ctx, exportList(), b.x0, b.y0, k);
+  ctx.setTransform(k, 0, 0, k, 0, 0); drawX(ctx, exportList(), b.x0, b.y0, k);
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .95));
   blob ? download(`pixel-${S.seed}${suffix}.jpg`, blob) : toast('No se pudo generar el JPG.');
 });
@@ -2363,7 +2412,7 @@ $('#video').addEventListener('click', async () => {
       if (S.anim === 'hover') sim = hoverSim();
     }
     const b0 = crop ? { x0: crop.x, y0: crop.y, x1: crop.x + crop.w, y1: crop.y + crop.h } : { x0: 0, y0: 0, x1: AW, y1: AH };
-    const b = { x0: Math.max(b0.x0, x0 - pad), y0: Math.max(b0.y0, y0 - pad), x1: Math.min(b0.x1, x1 + pad), y1: Math.min(b0.y1, y1 + pad) };
+    const b = loupeBox({ x0: Math.max(b0.x0, x0 - pad), y0: Math.max(b0.y0, y0 - pad), x1: Math.min(b0.x1, x1 + pad), y1: Math.min(b0.y1, y1 + pad) });
     // 2K: the crop drawn as large as fits 2560 × 1440 (or 1440 × 2560 when it stands up), every pixel redrawn at
     // that size so it stays sharp; even dimensions (H.264).
     const bw = b.x1 - b.x0, bh = b.y1 - b.y0, [RL, RS] = gif ? [640, 640] : kfFilm ? ({ '2k': [2560, 1440], hd: [1920, 1080] }[$('#kf-res').value] || [2560, 1440]) : [2560, 1440], sc = Math.min(RL / Math.max(bw, bh), RS / Math.min(bw, bh)), W = Math.round((b.x1 - b.x0) * sc / 2) * 2, H = Math.round((b.y1 - b.y0) * sc / 2) * 2;
@@ -2373,7 +2422,7 @@ $('#video').addEventListener('click', async () => {
       if (source) { await source.seek(kfFilm ? Math.min(i / fps, source.duration) : (i / fps) % source.duration); pts = build(false); shown = null; }
       const list = frameAt(i); prismT = prismClock = i / fps; // (the prisms' bubbles at this frame's time)
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = S.bg; ctx.fillRect(0, 0, W, H);
-      ctx.setTransform(sc, 0, 0, sc, 0, 0); drawB(ctx, list, b.x0, b.y0);
+      ctx.setTransform(sc, 0, 0, sc, 0, 0); drawX(ctx, list, b.x0, b.y0);
     };
     const name = kfFilm ? 'keyframes' : source ? source.kind.toLowerCase() : [{ boil: 'a-mano', float: 'flotar', hover: 'hover', paint: 'interactivo', reveal: 'reveal-' + S.revDir, enter: 'entrada-' + S.entDir + (S.entInf ? '-infinito' : '') }[S.anim], S.turn && 'turntable'].filter(Boolean).join('-');
     if (gif) {
@@ -2454,13 +2503,42 @@ $('#video').addEventListener('click', async () => {
   for (const t of ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel']) bar.addEventListener(t, e => e.stopPropagation());
   bar.querySelector('#tool-dof').addEventListener('click', () => { S.dof = !S.dof; sync(); toast(S.dof ? 'Profundidad: arrastrá Lejos y Cerca sobre la imagen' : 'Profundidad apagada'); });
   bar.querySelector('#tool-rot').addEventListener('click', () => { S.imgRot = !S.imgRot; sync(); toast(S.imgRot ? 'Rotación: arrastrá la imagen para girarla' : 'Rotación apagada: la imagen queda de frente'); });
-  bar.querySelector('#tool-lupa').addEventListener('click', () => { loupeOn = !loupeOn; frame.classList.toggle('loupe-on', loupeOn); window.syncTools(); loupePaint(); toast(loupeOn ? 'Lupa: pasá el mouse por la imagen' : 'Lupa apagada'); });
+  const lupaOff = () => { LP.on = false; LP.at = null; window.syncTools(); loupePaint(); };
+  bar.querySelector('#tool-lupa').addEventListener('click', () => {
+    if (LP.on) return lupaOff(), toast('Lupa apagada');
+    LP.on = true; LP.at = null; window.syncTools(); loupePaint(); toast('Lupa: hacé clic para apoyarla');
+  });
   loupeCv = document.createElement('canvas'); loupeCv.className = 'loupe'; loupeCv.style.display = 'none'; loupeCv.setAttribute('aria-hidden', 'true'); frame.appendChild(loupeCv);
-  frame.addEventListener('pointermove', e => { const r = frame.getBoundingClientRect(); loupeAt = [e.clientX - r.left, e.clientY - r.top]; if (loupeOn) loupePaint(); });
-  frame.addEventListener('pointerleave', () => { loupeAt = null; loupePaint(); });
+  loupeUI = document.createElement('div'); loupeUI.className = 'loupe-ui'; loupeUI.hidden = true;
+  loupeUI.innerHTML = '<button class="loupe-x" title="Salir de la lupa" aria-label="Salir de la lupa"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>'
+    + '<label class="loupe-zoom" title="Cuánto agranda la lupa">Aumento <input type="range" min="2" max="16" step="0.1" aria-label="Aumento"><output></output></label>';
+  frame.appendChild(loupeUI);
+  for (const t of ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel']) loupeUI.addEventListener(t, e => e.stopPropagation());
+  const zr = loupeUI.querySelector('input'), zo = loupeUI.querySelector('output');
+  const zShow = () => { zr.value = LP.mag; zo.textContent = '×' + (+LP.mag).toFixed(1).replace('.0', ''); };
+  zShow(); zr.addEventListener('input', () => { LP.mag = +zr.value; zShow(); loupePaint(); });
+  loupeUI.querySelector('.loupe-x').addEventListener('click', () => { lupaOff(); toast('Lupa apagada'); });
+  const toPic = e => { const r = frame.getBoundingClientRect(), { v, z, w } = loupeSrc, css = w / AW * z; return [v.x + (e.clientX - r.left) / css, v.y + (e.clientY - r.top) / css]; };
+  frame.addEventListener('pointermove', e => { const r = frame.getBoundingClientRect(); loupeMouse = [e.clientX - r.left, e.clientY - r.top]; if (LP.on && !LP.at) loupePaint(); });
+  frame.addEventListener('pointerleave', () => { loupeMouse = null; if (LP.on && !LP.at) loupePaint(); });
+  // following: a click sets it down (and does nothing else: no turn, no crop)
+  frame.addEventListener('pointerdown', e => {
+    if (!(LP.on && !LP.at && loupeSrc) || e.button !== 0 || loupeUI.contains(e.target)) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    const { z, w } = loupeSrc; LP.at = toPic(e); LP.r = LOUPE_PX / 2 / (w / AW * z); loupePaint();
+  }, true);
+  // set down: dragged to move it
+  loupeCv.addEventListener('pointerdown', e => {
+    if (!LP.at || e.button !== 0) return; e.stopPropagation(); e.preventDefault();
+    const p = toPic(e); loupeDrag = [p[0] - LP.at[0], p[1] - LP.at[1]]; loupeCv.setPointerCapture(e.pointerId); loupeCv.classList.add('dragging');
+  });
+  loupeCv.addEventListener('pointermove', e => { if (!loupeDrag) return; e.stopPropagation(); const p = toPic(e); LP.at = [p[0] - loupeDrag[0], p[1] - loupeDrag[1]]; loupePaint(); });
+  const dragEnd = e => { if (!loupeDrag) return; e.stopPropagation(); loupeDrag = null; loupeCv.classList.remove('dragging'); };
+  loupeCv.addEventListener('pointerup', dragEnd); loupeCv.addEventListener('pointercancel', dragEnd);
+  for (const t of ['click', 'dblclick', 'wheel']) loupeCv.addEventListener(t, e => LP.at && e.stopPropagation());
   window.syncTools = () => {
     bar.querySelector('#tool-dof').setAttribute('aria-pressed', S.dof);
-    bar.querySelector('#tool-lupa').setAttribute('aria-pressed', loupeOn);
+    bar.querySelector('#tool-lupa').setAttribute('aria-pressed', LP.on);
     const r = bar.querySelector('#tool-rot'), img = preset === 'relief' && !modelName.includes('.'); r.hidden = !img; r.setAttribute('aria-pressed', S.imgRot); // only for an image (models always turn)
   };
 }

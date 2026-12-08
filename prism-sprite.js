@@ -1124,12 +1124,41 @@ void main() {
   // ---------- the loupe (Pixel's Lupa): a picture seen through Figma's Glass ----------
   // The loupe of "Exploration R5" (Figma 6235:9559): a circle of glass, its Glass effect at refraction 1, depth 18 (of
   // its 85 px radius), dispersion 1, light 10 % at 0°, no splay and no blur. The page draws what is under it,
-  // magnified, onto a square canvas; this bends it through the same glass the Orbs use (FS_E2), and leaves it on the
-  // graphics card's canvas (bottom-left corner, S square) for the page to copy out (no new canvas on every move).
-  const LOUPE = { refraction: 1, depth: 18 / 85, dispersion: 1, light: .1, lightAngle: 0, splay: .02 };
-  let lensT = null;
+  // magnified, onto a square canvas; this bends it as Figma's glass does (FS_LOUPE: not the Orbs' glass, whose bending
+  // is another), and leaves it on the graphics card's canvas (bottom-left corner, S square) for the page to copy out.
+  // Its bending, measured on Figma's own render (the loupe over a grey ramp and over a grid of lines, at 4×): the
+  // middle shows what lies behind it unmoved, as far as its depth from the rim (18 of 85 px); across that band what it
+  // shows is pulled in, D = depth · f(t) towards the middle (t 0 at the band's inner edge, 1 at the rim), most two
+  // thirds of the way across (as much as the depth), then less again at the rim, which shows nearly what lies behind
+  // it: what curls the grid's lines into loops there. Each colour a little more or less (±6 %): the dispersion.
+  const FS_LOUPE = `precision highp float;
+uniform sampler2D uTex; uniform vec2 uRes; uniform float uDepth, uDisp;
+float f(float t) { return t < .65 ? 1.03 * (t / .65) * (t / .65) : mix(1.03, .22, smoothstep(.65, .89, t)); }
+vec4 pic(vec2 s) { return texture2D(uTex, vec2(s.x, -s.y) * .5 + .5); }
+void main() {
+  vec2 uv = (gl_FragCoord.xy / uRes) * 2. - 1.; uv.y = -uv.y;
+  float r = length(uv), aa = 2. / uRes.x, inside = 1. - smoothstep(1. - aa, 1. + aa, r);
+  if (inside <= 0.) { gl_FragColor = vec4(0.); return; }
+  vec2 dir = uv / max(r, 1e-5);
+  float D = uDepth * f(clamp((r - (1. - uDepth)) / uDepth, 0., 1.)), e = .06 * uDisp;
+  vec4 R = pic(uv - dir * D * (1. + e)), G = pic(uv - dir * D), B = pic(uv - dir * D * (1. - e));
+  float a = (R.a + G.a + B.a) / 3.;
+  vec3 col = vec3(R.a > 0. ? R.r / R.a : 0., G.a > 0. ? G.g / G.a : 0., B.a > 0. ? B.b / B.a : 0.) * a;
+  col += vec3(.01) * (1. - a); a += .01 * (1. - a); // (the glass body: Figma's fill, 1 % white)
+  gl_FragColor = vec4(col, a) * inside;
+}`;
+  const LOUPE = { depth: 18 / 85, dispersion: 1 };
+  let lensT = null, progL = null, locL = null;
   function lensDraw(src, S) {
     if (!glInit()) return null;
+    if (!progL) {
+      try {
+        const sh = (type, txt) => { const o = gl.createShader(type); gl.shaderSource(o, txt); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+        progL = gl.createProgram(); gl.attachShader(progL, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(progL, sh(gl.FRAGMENT_SHADER, FS_LOUPE)); gl.bindAttribLocation(progL, 0, 'p'); gl.linkProgram(progL);
+        if (!gl.getProgramParameter(progL, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(progL));
+        locL = {}; for (const n of ['uTex', 'uRes', 'uDepth', 'uDisp', 'uOff']) locL[n] = gl.getUniformLocation(progL, n);
+      } catch (e) { console.warn('Lupa: sin vidrio', e); progL = null; return null; }
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     if (!lensT) {
       lensT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, lensT);
@@ -1141,12 +1170,8 @@ void main() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     const was = cell; cell = null;
-    begin(progE, locE, S); const L = locE;
-    gl.uniform1i(L.uTex, 0); gl.uniform1f(L.uGl, 1); gl.uniform4f(L.uBl, 0, 0, 0, 0); gl.uniform3f(L.uBC, 0, 0, 0); gl.uniform2f(L.uPan, 0, 0);
-    gl.uniform2f(L.uRes, S, S); gl.uniform1f(L.uScale, 1);
-    gl.uniform1f(L.uRefr, LOUPE.refraction * E_GLASS.k); gl.uniform1f(L.uRP, E_GLASS.p); gl.uniform1f(L.uDepth, LOUPE.depth); gl.uniform1f(L.uDisp, LOUPE.dispersion);
-    gl.uniform1f(L.uLight, LOUPE.light); gl.uniform1f(L.uSplay, LOUPE.splay); gl.uniform1f(L.uAng, LOUPE.lightAngle);
-    gl.uniform1f(L.uLine, Math.max(.004, 1.1 / (S / 2)));
+    begin(progL, locL, S);
+    gl.uniform1i(locL.uTex, 0); gl.uniform2f(locL.uRes, S, S); gl.uniform1f(locL.uDepth, LOUPE.depth); gl.uniform1f(locL.uDisp, LOUPE.dispersion);
     gl.drawArrays(gl.TRIANGLES, 0, 3); cell = was;
     return glCv;
   }
