@@ -139,8 +139,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   a dos tercios de la franja, y casi nada en el borde (las líneas hacen rulos ahí); `FS_LOUPE` en `prism-sprite.js`, no
   el vidrio de los Orbs. Prendida, sigue al mouse; **un clic la apoya** (sin girar ni nada más) y apoyada se **arrastra**
   para moverla. Apoyada muestra una **cruz** (arriba a la derecha: sale de la lupa) y abajo el slider **Aumento** (×2 a
-  ×16, ×6 por defecto). Adentro, cada píxel es la trama de Halftone de su disco (la de Option D,
-  `PrismSprite.halftone`), con celdas de ~3 px de una lupa de 170: las partículas subdivididas. Apoyada, es parte de la
+  ×16, ×6 por defecto). **La lupa está atada a la Partícula**: adentro, cada píxel es la
+  partícula elegida en su unidad más chica, subdividida del todo (`g = 0`, sea cual sea el zoom; `loupeIn` en `draw`): con
+  Option A, su trama de semitono; con Option B, el racimo abierto; con Plano, el punto. (Antes era siempre la trama de
+  Halftone, `PrismSprite.halftone`, con celdas de ~3 px: la que sigue usando la lupa de Halftone.) Apoyada, es parte de la
   imagen: vive en unidades del cuadro (`LP.at`, `LP.r`) y **sale en las exportaciones** (PNG, video; `drawX`, el recorte
   la incluye, `loupeBox`), sin la cruz ni el slider. No entra en presets. `loupePaint` en `pixel-model`.
 - Barra de animación centrada sobre el viewport, abajo (sin "Quieta": es el estado por defecto). Formato por defecto 16:9.
@@ -170,9 +172,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option A** (por defecto), **Option B**, **Option C**, **Option D** y **Option E**. **Por ahora solo se ofrecen estas cinco** (a pedido): la **A** es la que era E
-  (`'oe'`), la **B** (`'of'`), la **C** (`'og'`, metaball) y la **D** (`'oh'`, la de Halftone) son nuevas; las viejas A–D siguen en el código y en la barra, con `hidden` ("(vieja)"), y
-  `PTYPES` es `['oe', 'of', 'og', 'oh', 'oi']` (la **E**, `'oi'`, la de Figma 6434:3378); un preset con otra abre la A. Cada píxel es un punto de color hasta **Morph desde**.
+  **Option A** (por defecto) y **Option B**. **Por ahora solo se ofrecen estas dos** (a pedido): la **A** es la que era D
+  (`'oh'`, la de Halftone, **2 Subdivisiones** por defecto) y la **B** la que era E (`'oi'`, la de Figma 6434:3378); las demás
+  (`'oe'`, `'of'`, `'og'` y las viejas A–D) siguen en el código y en la barra, con `hidden` ("(vieja)"), y `PTYPES` es
+  `['oh', 'oi']`; un preset con otra abre la A. Abajo, por su letra de código (E–I). Cada píxel es un punto de color hasta **Morph desde**.
 - **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×17 por defecto:
   menos, son puntos) y **Morph hasta** (×285: enteras); entre los dos se reparte **toda** la animación de la partícula,
   pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
@@ -188,19 +191,19 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   cada una viaja al centro achicándose, escalonadas (las de adentro primero), la central crece. **C**: la misma grilla,
   plana: **rehecha** con la animación nueva (Figma 6247:10916): un racimo apretado de 20 (4 de 54, 4 de 38, 4 de 35, 8 de
   23) que van todas a la vez derecho al centro sin cambiar de tamaño, mientras la central crece de 74 a 254 (`CLUSTER_C`). **D**: 8 esferas (4 de 64 y 4 de 40) entran al centro,
-  la central crece de 96 a 236. **E** (no viene de Figma): la partícula **subdividida, como en Halftone**: de cerca, una
+  la central crece de 96 a 236. **E** (no viene de Figma; ya no se ofrece): la partícula **subdividida, como en Halftone**: de cerca, una
   grilla de puntos chicos (cuatro mitades del cuadrado del disco: hasta 16 × 16), cada uno con el área del pedazo de
   disco que cae en su celda; al alejarte, cada cuatro se juntan en uno, nivel por nivel, hasta que un solo punto es el
   disco entero (`subdivided`); sin central. Parámetros (solo E, `optSub`): **Subdivisiones** (1 a 5: hasta 32 × 32; 4
   por defecto), **Giro de la grilla** (45° por defecto: en rombo), **Espacio entre puntos** (12 %) y **Tamaño de los
   puntos** (100 %: el área de su parte del disco); espacio y tamaño entran en la primera mitad, el disco entero no cambia.
-  **F** (la que se ofrece como **Option B**, `gathered`): la misma grilla (mismos cuatro parámetros) **se une hacia el
+  **F** (`gathered`, ya no se ofrece): la misma grilla (mismos cuatro parámetros) **se une hacia el
   centro como un líquido, sin pausas**: un núcleo crece desde el medio a ritmo parejo (radio (r + celda)·u) y se traga los
   puntos de adentro hacia afuera; los que tiene cerca (a 3 celdas) se inclinan hacia él y se hinchan un poco, y se dibujan
   con él como **goo** (desenfoque + umbral, `url(#pgoo)`, `gooOnly`: solo esos; los demás esperan nítidos en su lugar), así
   crece un cuello entre ellos y el núcleo. Cada punto un poco más grande o más chico (±12 %). Antes se probó que todos se
   hincharan y fueran al centro a la vez: se fundían en el primer 10 % y después nada cambiaba (una pausa).
-  **G** (la que se ofrece como **Option C**, `metaballs`): una **metaball** con la misma grilla (mismos parámetros). Un punto
+  **G** (`metaballs`, ya no se ofrece): una **metaball** con la misma grilla (mismos parámetros). Un punto
   chico en el medio crece **sumando** a los demás, los de adentro primero y los de afuera al final: cada uno sale de su
   lugar en su turno y entra cada vez más rápido, como una gota a otra más grande; el núcleo crece por el área que se
   tragó (al final, el disco entero). **Simétrica**: su grilla va centrada en el medio (`metaBase`, la misma en cada cuarto de vuelta y espejo; el
@@ -209,7 +212,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   donde la suma pasa de ½ (`fieldSprite` sumados con 'lighter' y cortados por un filtro `url(#pmeta…)`, `metaCut`, de
   pendiente 2w: el borde mide ~1 px en todo tamaño, `drawMeta`); así crecen cuellos entre el núcleo y los que llegan, y
   entre los que viajan juntos. Los que esperan son solo su círculo (sin campo): quedan separados y nítidos.
-  **H** (la que se ofrece como **Option D**, `halftoned`): **exactamente la trama y la animación de la rueda de Halftone**
+  **H** (la que se ofrece como **Option A**, `halftoned`): **exactamente la trama y la animación de la rueda de Halftone**
   (su `screen()`, portado): puntos en grilla a un ángulo (Giro de la grilla), cada uno del tamaño de su tono por área
   (Punto mínimo 6 % … máximo 95 % de la celda, Contraste 1,15, nada donde el tono es < 2 %), el disco leído con
   Suavizado (gaussiana de 0,3 de la celda: su borde, ½·erfc), Grano 22 % y Desorden 8 %, todo con los valores por defecto
@@ -217,7 +220,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   él, tamaños en línea recta, nivel por nivel (Subdivisiones · (1 − u)), hasta un solo punto, el disco entero (la celda
   de arriba centrada en el medio, del tamaño del disco a Punto máximo; sin grano: es el punto plano). Espacio y Tamaño de
   los puntos no se aplican (se ocultan).
-  **I** (la que se ofrece como **Option E**, `clusterE`, Figma 6434:3378 "Zoom Out"): un racimo alrededor de un punto
+  **I** (la que se ofrece como **Option B**, `clusterE`, Figma 6434:3378 "Zoom Out"): un racimo alrededor de un punto
   grande (`CLUSTER_E`: 4 de 52 al lado del centro, 4 de 42 en los ejes, 4 de 47 en las diagonales, 8 de 23 afuera),
   cada uno va derecho al centro achicándose al 14 %, **escalonados** como en Figma (los de 52 primero, los de 42 y 47 a
   un décimo, los de 23 a un quinto; todos llegan al final), mientras el del medio crece de 68 a 272 (el punto plano).
