@@ -340,8 +340,13 @@ function tone(f, ch, x, y) {
 // has in the grid of half the cell): so the dots a split ends on are exactly those of the new cell size at rest.
 // (Linear: on a smooth step the first and last bit of every turn of the wheel barely moved anything.)
 let sub = 0, subTo = 0;
+// One level past the finest screen (a cell under 2 px) is the picture itself: zooming in from the finest cell, the
+// original fades in over the dots (its own colours, no screen); out of it, the dots come back. Past the finest cell,
+// sub is that fade (origMix, 0 to 1): the screen stays at its finest level (subHT) while the picture crosses over it.
+const subFine = () => Math.floor(Math.log2(S.cell / 2) + 1e-9); // (how many halvings the cell has left before 2 px)
+const subHT = () => Math.min(sub, subFine()), origMix = () => clamp(sub - subFine(), 0, 1);
 function screen(f0, ch, angle, k) {
-  const out = [], n = Math.floor(sub + 1e-9), fr = sub - n, C = S.cell * 2 ** -n, e = fr;
+  const hs = subHT(), out = [], n = Math.floor(hs + 1e-9), fr = hs - n, C = S.cell * 2 ** -n, e = fr;
   const f = readField(C), f2 = fr < 1e-4 ? f : readField(C / 2);
   const th = angle * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), cx = f.W / 2, cy = f.H / 2, N = Math.ceil(Math.hypot(f.W, f.H) / 2 / C) + 1;
   // a dot of the grid of cell c (level L: its own grain and place, the same at whatever moment it shows), at grid
@@ -371,7 +376,7 @@ function screen(f0, ch, angle, k) {
       push(P[0] + (Q[0] - P[0]) * e, P[1] + (Q[1] - P[1]) * e, P[2] + (Q[2] - P[2]) * e);
     }
   }
-  return { dots: out, th, c: S.cell * 2 ** -sub };
+  return { dots: out, th, c: S.cell * 2 ** -hs };
 }
 // what is drawn: [{ color, dots, th }] over a background, at the design's size
 let plan = null;
@@ -403,18 +408,23 @@ function drawPlan(x, k, noBg) {
   x.setTransform(1, 0, 0, 1, 0, 0);
   if (noBg) x.clearRect(0, 0, x.canvas.width, x.canvas.height); else { x.fillStyle = plan.bg; x.fillRect(0, 0, x.canvas.width, x.canvas.height); }
   x.setTransform(k, 0, 0, k, 0, 0);
-  // (the loupe's Lupa toggle: outside it, the picture as it is, its own colours; only the loupe has the screen)
-  if (loupeOnly()) { if (image) { x.imageSmoothingQuality = 'high'; x.drawImage(image.el, 0, 0, plan.W, plan.H); } return; }
+  // (the loupe's Lupa toggle, or the wheel's last level: the picture as it is, its own colours, no screen)
+  const m = origMix(), pic = a => { if (image) { x.globalAlpha = a; x.imageSmoothingQuality = 'high'; x.drawImage(image.el, 0, 0, plan.W, plan.H); x.globalAlpha = 1; } };
+  if (loupeOnly() || m >= 1) return pic(1);
+  // On the way to the picture the two cross without a dip: the dots stay whole while the picture comes in (the first
+  // half), then go while it is whole (the second); a plain cross-fade let the paper show through at halfway.
+  x.globalAlpha = Math.min(1, 2 * (1 - m));
   for (const L of plan.layers) {
     const P = new Path2D(); layerPath(L, P);
     x.globalCompositeOperation = plan.multiply && !noBg ? 'multiply' : 'source-over'; x.fillStyle = L.color; x.fill(P);
   }
-  x.globalCompositeOperation = 'source-over';
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  if (m > 0) pic(Math.min(1, 2 * m));
 }
 // the plan as SVG (vector): each layer one path, circles as two arcs; CMYK layers multiplied
 function planSVG(noBg) {
   const f = v => Math.round(v * 100) / 100, parts = [];
-  if (loupeOnly()) { // (Lupa on: the original picture, embedded at twice the design's width; only the loupe is screened)
+  if (loupeOnly() || origMix() >= 1) { // (Lupa on, or the wheel's last level: the original picture, embedded at twice the design's width; only the loupe is screened)
     const pic = image ? `<image href="${sourceCanvas(plan.W * 2).toDataURL('image/png')}" width="${plan.W}" height="${plan.H}"/>` : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${plan.W}" height="${plan.H}" viewBox="0 0 ${plan.W} ${plan.H}">${noBg ? '' : `<rect width="100%" height="100%" fill="${plan.bg}"/>`}${pic}</svg>`;
   }
@@ -440,12 +450,12 @@ function draw() {
   paintFrame(cv.getContext('2d'), k * dpr);
   viewK = k; loupePaint(); // (the Lupa over it, drawn again with it)
   const n = plan.layers.reduce((a, L) => a + L.dots.length / 3, 0);
-  $('#stats').textContent = `${Math.round(n).toLocaleString('es')} puntos · celda ${(S.cell * 2 ** -sub).toFixed(1)} px · ${plan.W} × ${plan.H} px${S.mode === 'cmyk' ? ' · CMYK' : ''}`;
+  $('#stats').textContent = `${Math.round(n).toLocaleString('es')} puntos · ${origMix() >= 1 ? 'original' : `celda ${(S.cell * 2 ** -subHT()).toFixed(1)} px`} · ${plan.W} × ${plan.H} px${S.mode === 'cmyk' ? ' · CMYK' : ''}`;
 }
 new ResizeObserver(schedule).observe(view);
 // The wheel: down, each dot splits in four (the cell halves); up, every four gather into one. It follows the wheel (the
 // drawing eases after it) and, once the wheel stops, settles on the nearest whole halving: the cell is then
-// Tamaño de la celda's new value. (2 to 120 px.)
+// Tamaño de la celda's new value. (2 to 120 px; one level past the finest, the original picture.)
 // Every turn of the wheel goes at least one whole step its way (rounding to the nearest let a short turn split the dots
 // part way and take them back: a feint), and the drawing never jumps when it settles.
 let subRaf = 0, subIdle = 0, subBase = 0;
@@ -454,18 +464,19 @@ function subTick() {
   draw();
   const idle = performance.now() - subIdle > 160;
   if (idle && !Number.isInteger(subTo)) {
-    const r = Math.round(subTo), lo = Math.ceil(Math.log2(S.cell / 120) - 1e-9), hi = Math.floor(Math.log2(S.cell / 2) + 1e-9);
+    const r = Math.round(subTo), lo = Math.ceil(Math.log2(S.cell / 120) - 1e-9), hi = subFine() + 1; // (one past the finest: the picture)
     subTo = clamp(subTo > subBase ? Math.max(subBase + 1, r) : Math.min(subBase - 1, r), lo, hi);
   }
   else if (idle && sub === subTo) {
-    if (subTo !== 0) { S.cell = clamp(S.cell * 2 ** -subTo, 2, 120); sub = subTo = 0; sync(); }
+    // (the cell takes the halvings; on the picture's level, the finest cell, with sub left at 1: the picture)
+    if (subTo !== 0) { const h = Math.min(subTo, subFine()); S.cell = clamp(S.cell * 2 ** -h, 2, 120); sub = subTo = subTo - h; sync(); window.PerceptaDialPull?.(); } // (the panel shows the new cell)
     subRaf = 0; return;
   }
   subRaf = requestAnimationFrame(subTick);
 }
 view.addEventListener('wheel', e => {
   e.preventDefault();
-  const lo = Math.log2(S.cell / 120), hi = Math.log2(S.cell / 2);
+  const lo = Math.log2(S.cell / 120), hi = subFine() + 1;
   if (performance.now() - subIdle > 160) subBase = Math.round(subTo); // (a new turn: from the step it is on)
   // (up zooms in, as Pixel's wheel: the dots split; down, they join)
   subTo = clamp(subTo - e.deltaY * .004, lo, hi); subIdle = performance.now();
@@ -786,7 +797,7 @@ function kfSpan(K, t) {
   const a = K[i], b = K[i + 1]; return [a, b, easeFn(a.ease)((t - a.t) / ((b.t - a.t) || 1))];
 }
 // what each key holds: the screen as it is now (the cell as it is seen, the wheel's part way halvings counted in)
-const kfStateOf = tr => LOUPE_TR[tr] ? (loupeSet() ? LOUPE_TR[tr].get() : null) : tr === 'cell' ? [S.cell * 2 ** -sub] : tr === 'color' ? { mode: S.mode, dark: S.dark, invert: S.invert } : KF_FIELDS[tr].map(f => S[f]);
+const kfStateOf = tr => LOUPE_TR[tr] ? (loupeSet() ? LOUPE_TR[tr].get() : null) : tr === 'cell' ? [S.cell * 2 ** -subHT()] : tr === 'color' ? { mode: S.mode, dark: S.dark, invert: S.invert } : KF_FIELDS[tr].map(f => S[f]);
 // The screen at time t, into S. Celda: from one key's cell to the next's by whole halvings, as the wheel (n of them:
 // the ratio's nearest power of two), every dot splitting into four (or four gathering into one) on the way, the cell
 // itself easing the rest of the way (by the ratio left over), so it lands on the next key's cell with nothing part way.

@@ -67,7 +67,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   **La rueda subdivide**: hacia arriba (acercarse, como en Pixel), cada punto se parte en cuatro (sus cuartos de celda: la celda a la mitad), que
   salen de su lugar al de cada uno y toman su propio tamaño; hacia abajo, cada cuatro se juntan en uno. Sigue a la
   rueda (suavizado, lineal) y al soltarla se asienta en la mitad o el doble entero: Tamaño de la celda queda en ese valor (2 a
-  120 px). **Cada giro avanza al menos un nivel** hacia su lado (redondear al más cercano hacía un "amague": un giro corto
+  120 px; el panel se actualiza). **Un nivel más allá de la celda más fina es la imagen original**, sin trama: un pasaje
+  suave (primero entra la imagen con los puntos enteros, después se van: nunca se aclara a mitad de camino; `origMix`,
+  `subHT`, `subFine`); los datos dicen "original", la rueda hacia abajo vuelve a la trama. La pista Celda no lo guarda. **Cada giro avanza al menos un nivel** hacia su lado (redondear al más cercano hacía un "amague": un giro corto
   partía los puntos a medias y los volvía), y **al asentarse no se redibuja nada**: el grano y el desorden dependen solo
   del índice en la grilla (un cuarto de (i, j) es (2i + a, 2j + b)) y cada nivel lee su propio campo suavizado
   (`readField(cell)`), así los puntos del final son exactamente los de la celda nueva. Las celdas van centradas en (i + ½) de celda desde el medio, así los cuartos de una son las celdas de la
