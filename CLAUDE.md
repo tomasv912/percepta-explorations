@@ -233,10 +233,12 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   centro queda adentro: sin bultos parados en el borde) y todo se cierra en un solo punto, sin saltos.
   **J** (la que se ofrece como **Option C**, `radialHT`, de una referencia que mandó la persona: cuatro logos en trama
   radial): una grilla de 13 × 13 puntos en un parche redondo un cuarto más ancho que el disco, los más grandes en el
-  medio y cada vez más chicos hacia afuera (tamaño = (1 − distancia / radio)^0,9). Al alejarte **se sigue achicando hasta
-  un solo círculo**: ningún punto se mueve, cada uno solo escala de 100 % a 0; el radio del parche se achica (a 0,85 queda
-  solo el del medio), así los de afuera llegan a 0 primero, anillo por anillo, y siempre es la misma trama; el del medio
-  crece hasta el disco entero (u³: poco al principio). Usa Giro de la grilla (0°: en cuadrado, 45°: en rombo); las
+  medio y cada vez más chicos hacia afuera (tamaño = (1 − distancia / radio)^0,9). Al alejarte **los puntos se van uno a uno**
+  hasta un solo círculo: ningún punto se mueve, cada uno escala de 100 % a 0 con curva suave (smoothstep, en un 8 % del
+  tiempo) en su turno, los de afuera primero y cada anillo barrido por ángulo, cada turno un poco después del anterior
+  (a 0,85 queda solo el del medio); al acercarte, al revés (de 0 a 100 %). El del medio crece hasta el disco entero (u³:
+  poco al principio). Antes, el radio del parche se achicaba y todos los puntos a la vez se achicaban con él (la trama
+  siempre entera): se cambió a pedido por el uno a uno. Usa Giro de la grilla (0°: en cuadrado, 45°: en rombo); las
   Subdivisiones, Espacio y Tamaño no se aplican. Se probó que el del medio creciera parejo y se comiera a los de al lado
   (cada uno achicándose al llegarle el borde): tapaba la trama, se veía un disco en un campo de puntos.
 **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
