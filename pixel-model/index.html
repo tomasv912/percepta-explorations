@@ -213,8 +213,9 @@ main.kf-open .crop-hud { bottom: calc(72px + var(--kfh)); }
 .loupe-h { position: absolute; left: 0; top: 0; z-index: 5; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 1px 4px rgb(0 0 0 / .15); touch-action: none; }
 .loupe-h:hover, .loupe-h.on { background: var(--text); }
 .loupe-h[data-d="0"], .loupe-h[data-d="2"] { cursor: ew-resize; } .loupe-h[data-d="1"], .loupe-h[data-d="3"] { cursor: ns-resize; }
-.loupe-zoom { position: absolute; left: 0; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; white-space: nowrap; padding: 6px 10px; border-radius: 10px; background: var(--surface); color: var(--text-2); font-size: 12px; box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .08); }
-.loupe-zoom input { width: 110px; accent-color: var(--text); } .loupe-zoom output { min-width: 32px; color: var(--text); font-variant-numeric: tabular-nums; }
+.loupe-zoom label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.loupe-zoom { position: absolute; left: 0; top: 0; z-index: 5; display: flex; flex-direction: column; align-items: stretch; gap: 4px; white-space: nowrap; padding: 6px 10px; border-radius: 10px; background: var(--surface); color: var(--text-2); font-size: 12px; box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .08); }
+.loupe-zoom input { width: 110px; accent-color: var(--text); } .loupe-zoom output { min-width: 40px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
 .ptools button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
 .grad-h .a, .grad-h .m { border-color: #8a8a8a !important; } .grad-h .b, .grad-h .lab { background: #8a8a8a !important; } .grad-h line { stroke: #8a8a8a; }
 .dof-h .a, .dof-h .m { border-color: #7B52D4 !important; } .dof-h .b, .dof-h .lab { background: #7B52D4 !important; } .dof-h line { stroke: #7B52D4; }
@@ -1404,7 +1405,7 @@ function prismColor(c) {
 // Set down, it is part of the picture: it lies in the picture's own units (LP.at, LP.r: 170 px at the size the frame
 // had then) and every export draws it (drawX), without its cross and slider (they are only on the page).
 const LOUPE_PX = 170; // (its size, in pixels of the page)
-const LP = { on: false, at: null, r: 0, mag: 6 };
+const LP = { on: false, at: null, r: 0, mag: 6, ps: 1 }; // (ps: Tamaño, each particle's own scale inside it)
 let loupeMouse = null, loupeSrc = null, loupeIn = false, loupeCv = null, loupeBuf = null, loupeUI = null, loupeDrag = null;
 // the loupe as a picture S device pixels square: what lies within r of (cx, cy) (picture units) magnified, through
 // its glass (null: no WebGL, then only the clipped picture). Inside it every pixel is the chosen particle at its
@@ -1413,7 +1414,7 @@ function loupeImage(list, cx, cy, r, S) {
   const B = loupeBuf ||= document.createElement('canvas'); if (B.width !== S) { B.width = B.height = S; }
   const x = B.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0);
   x.fillStyle = getComputedStyle(frame).backgroundColor; x.fillRect(0, 0, S, S);
-  const sc = S / (2 * r) * LP.mag, f = lens(), R = r / LP.mag + 30 * f;
+  const sc = S / (2 * r) * LP.mag, f = lens(), R = r / LP.mag + 30 * f * LP.ps;
   // only the pixels near it (draw culls the rest too, but going through all of them costs, on every move)
   const near = list.filter(p => Math.abs(lensX(p.x + (p.dx || 0), f) - cx) < R && Math.abs(lensY(p.y + (p.dy || 0), f) - cy) < R);
   x.setTransform(sc, 0, 0, sc, S / 2 - cx * sc, S / 2 - cy * sc);
@@ -1486,7 +1487,8 @@ function draw(ctx, list, ox = 0, oy = 0, q = RES) {
     if (line) { ctx.strokeStyle = c; ctx.lineWidth = S.strokeW; ctx.lineJoin = 'miter'; }
     for (const p of l) {
       // Reveal: a pixel growing in is drawn at its share of the size (p.sc), from its middle
-      const s = sizeOf(p), z0 = p.sc === undefined ? s : s * p.sc; if (z0 <= .05) continue;
+      // (inside the Lupa, Tamaño scales each pixel on its own, around its own middle: no zoom, less room between them)
+      const s = sizeOf(p) * (loupeIn ? LP.ps : 1), z0 = p.sc === undefined ? s : s * p.sc; if (z0 <= .05) continue;
       const hh = line ? PerceptaStroke.half(z0 / 2, S.strokeW) : 0, g = line && hh ? ctx : line ? solid : ctx, z = line && hh ? hh * 2 : z0;
       const cx = lensX(p.x + (p.dx || 0), f) - ox, cy = lensY(p.y + (p.dy || 0), f) - oy;
       { const X = T.a * cx + T.c * cy + T.e, Y = T.b * cx + T.d * cy + T.f, m = z0 * dev; if (X < -m || Y < -m || X > CW + m || Y > CH + m) continue; } // off the canvas (zoomed in, most are)
@@ -2543,11 +2545,17 @@ $('#video').addEventListener('click', async () => {
   loupeUI = document.createElement('div'); loupeUI.className = 'loupe-ui'; loupeUI.hidden = true;
   loupeUI.innerHTML = '<button class="loupe-x" title="Salir de la lupa" aria-label="Salir de la lupa"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>'
     + [0, 1, 2, 3].map(d => `<span class="loupe-h" data-d="${d}" title="Arrastrá para agrandar o achicar la lupa"></span>`).join('')
-    + '<label class="loupe-zoom" title="Cuánto agranda la lupa">Aumento <input type="range" min="2" max="16" step="0.1" aria-label="Aumento"><output></output></label>';
+    + '<div class="loupe-zoom"><label title="Cuánto agranda la lupa">Aumento <input class="lz-mag" type="range" min="2" max="16" step="0.1" aria-label="Aumento"><output class="lz-mag"></output></label>'
+    + '<label title="El tamaño de cada partícula adentro de la lupa, en su propia escala (no hace zoom)">Tamaño <input class="lz-ps" type="range" min="1" max="4" step="0.05" aria-label="Tamaño de cada partícula"><output class="lz-ps"></output></label></div>';
   frame.appendChild(loupeUI);
   for (const t of ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel']) loupeUI.addEventListener(t, e => e.stopPropagation());
-  const zr = loupeUI.querySelector('input'), zo = loupeUI.querySelector('output');
+  const zr = loupeUI.querySelector('input.lz-mag'), zo = loupeUI.querySelector('output.lz-mag');
   const zShow = () => { zr.value = LP.mag; zo.textContent = '×' + (+LP.mag).toFixed(1).replace('.0', ''); };
+  // Tamaño: each particle inside the loupe grows on its own (around its own middle), so they come closer together
+  // without zooming; only in the loupe (and its exports), never in the picture
+  const pr = loupeUI.querySelector('input.lz-ps'), po = loupeUI.querySelector('output.lz-ps');
+  const pShow = () => { pr.value = LP.ps; po.textContent = '×' + (+LP.ps).toFixed(2).replace(/\.?0+$/, ''); };
+  pShow(); pr.addEventListener('input', () => { LP.ps = +pr.value; pShow(); loupePaint(); });
   zShow(); zr.addEventListener('input', () => { LP.mag = magTo = +zr.value; zShow(); loupePaint(); });
   loupeUI.querySelector('.loupe-x').addEventListener('click', () => { lupaOff(); toast('Lupa apagada'); });
   const toPic = e => { const r = frame.getBoundingClientRect(), { v, z, w } = loupeSrc, css = w / AW * z; return [v.x + (e.clientX - r.left) / css, v.y + (e.clientY - r.top) / css]; };

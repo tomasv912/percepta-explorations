@@ -148,7 +148,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   para moverla. Apoyada muestra una **cruz** (arriba a la derecha: sale de la lupa) y abajo el slider **Aumento** (×2 a
   ×16, ×6 por defecto). **Manejadores** en el borde (derecha, abajo, izquierda, arriba): arrastrados, el borde va al puntero (40 a 400 px
   en pantalla; `LP.r`, así sale en las exportaciones). **La rueda con el puntero sobre la lupa** cambia Aumento (suavizado,
-  por factores; hacia arriba acerca, como el zoom de Pixel); afuera, la rueda hace zoom en la imagen como siempre. **La lupa está atada a la Partícula**: adentro, cada píxel es la
+  por factores; hacia arriba acerca, como el zoom de Pixel); afuera, la rueda hace zoom en la imagen como siempre. Abajo de Aumento, **Tamaño** (×1 a ×4, `LP.ps`): cada partícula de adentro
+  se agranda en su propia escala, desde su centro (no es zoom: quedan más juntas); solo en la lupa y sus exportaciones. **La lupa está atada a la Partícula**: adentro, cada píxel es la
   partícula elegida en su unidad más chica, subdividida del todo (`g = 0`, sea cual sea el zoom; `loupeIn` en `draw`): con
   Option A, su trama de semitono; con Option B, el racimo abierto; con Plano, el punto. (Antes era siempre la trama de
   Halftone, `PrismSprite.halftone`, con celdas de ~3 px: la que sigue usando la lupa de Halftone.) Apoyada, es parte de la
