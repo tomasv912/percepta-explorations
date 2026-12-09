@@ -123,6 +123,9 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
 .loupe-h[data-d="0"], .loupe-h[data-d="2"] { cursor: ew-resize; } .loupe-h[data-d="1"], .loupe-h[data-d="3"] { cursor: ns-resize; }
 /* (a grid: the rows' labels, sliders and values in columns, so the sliders line up) */
 .loupe-zoom label { display: contents; }
+.loupe-zoom input[type=checkbox] { appearance: none; position: relative; width: 28px; height: 16px; justify-self: start; margin: 0; border-radius: 8px; background: var(--line); cursor: pointer; transition: background .15s; }
+.loupe-zoom input[type=checkbox]::after { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / .2); transition: transform .15s; }
+.loupe-zoom input[type=checkbox]:checked { background: var(--text); } .loupe-zoom input[type=checkbox]:checked::after { transform: translateX(12px); }
 .loupe-zoom { position: absolute; left: 0; top: 0; z-index: 5; display: grid; grid-template-columns: auto 110px auto; align-items: center; gap: 4px 8px; white-space: nowrap; padding: 6px 10px; border-radius: 10px; background: var(--surface); color: var(--text-2); font-size: 12px; box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .08); }
 .loupe-zoom input { width: 110px; accent-color: var(--text); } .loupe-zoom output { min-width: 40px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
 .view { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
@@ -397,6 +400,8 @@ function drawPlan(x, k, noBg) {
   x.setTransform(1, 0, 0, 1, 0, 0);
   if (noBg) x.clearRect(0, 0, x.canvas.width, x.canvas.height); else { x.fillStyle = plan.bg; x.fillRect(0, 0, x.canvas.width, x.canvas.height); }
   x.setTransform(k, 0, 0, k, 0, 0);
+  // (the loupe's Lupa toggle: outside it, the picture as it is, its own colours; only the loupe has the screen)
+  if (loupeOnly()) { if (image) { x.imageSmoothingQuality = 'high'; x.drawImage(image.el, 0, 0, plan.W, plan.H); } return; }
   for (const L of plan.layers) {
     const P = new Path2D(); layerPath(L, P);
     x.globalCompositeOperation = plan.multiply && !noBg ? 'multiply' : 'source-over'; x.fillStyle = L.color; x.fill(P);
@@ -406,6 +411,10 @@ function drawPlan(x, k, noBg) {
 // the plan as SVG (vector): each layer one path, circles as two arcs; CMYK layers multiplied
 function planSVG(noBg) {
   const f = v => Math.round(v * 100) / 100, parts = [];
+  if (loupeOnly()) { // (Lupa on: the original picture, embedded at twice the design's width; only the loupe is screened)
+    const pic = image ? `<image href="${sourceCanvas(plan.W * 2).toDataURL('image/png')}" width="${plan.W}" height="${plan.H}"/>` : '';
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${plan.W}" height="${plan.H}" viewBox="0 0 ${plan.W} ${plan.H}">${noBg ? '' : `<rect width="100%" height="100%" fill="${plan.bg}"/>`}${pic}</svg>`;
+  }
   for (const L of plan.layers) {
     let d = '';
     if (S.shape === 'circle') { const p = L.dots; for (let q = 0; q < p.length; q += 3) { const h = p[q + 2] / 2; d += `M${f(p[q] - h)} ${f(p[q + 1])}a${f(h)} ${f(h)} 0 1 0 ${f(2 * h)} 0a${f(h)} ${f(h)} 0 1 0 ${f(-2 * h)} 0`; } }
@@ -468,7 +477,10 @@ view.addEventListener('wheel', e => {
 // picture (LP.at, LP.r in the design's pixels): every export draws it (PNG, JPG, the video; the SVG as a picture
 // inside it), without the cross and the slider.
 const LOUPE_PX = 170, LOUPE_CELL = 3; // (its size, and the screen's cells, in pixels of a 170 px loupe)
-const LP = { on: false, at: null, r: 0, mag: 6, ps: 1, ls: 1 }; // (ps: Tamaño, each dot's own scale inside it; ls: Espacio entre líneas)
+const LP = { on: false, at: null, r: 0, mag: 6, ps: 1, ls: 1, only: false }; // (only: the Lupa toggle, the screen only inside it)
+const loupeOnly = () => LP.on && LP.only;
+// Aumento's slider: 1.25, 1.5 and 2 as stops (the slider's -2, 0 and 2), then continuous up to 48 as before
+const MAG_MIN = 1.25, magOfSlider = u => u >= 2 ? u : u < -1 ? 1.25 : u < 1 ? 1.5 : 2, sliderOfMag = m => m >= 2 ? m : m < 1.375 ? -2 : m < 1.75 ? 0 : 2; // (ps: Tamaño, each dot's own scale inside it; ls: Espacio entre líneas)
 let viewK = 1, loupeMouse = null, loupeCv = null, loupeBuf = null, loupeUI = null, loupeDrag = null;
 const htUnits = new Map();
 // a dot of radius 100 as the screen, n halvings deep (scaled to each dot's size). n goes part way too (in 32nds, kept
@@ -536,18 +548,19 @@ function loupePaint() {
   view.appendChild(bar);
   for (const t of ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel']) bar.addEventListener(t, e => e.stopPropagation());
   const btn = bar.querySelector('#tool-lupa'), syncBtn = () => btn.setAttribute('aria-pressed', LP.on);
-  const lupaOff = () => { LP.on = false; LP.at = null; syncBtn(); loupePaint(); };
+  const lupaOff = () => { LP.on = false; LP.at = null; syncBtn(); loupePaint(); if (LP.only) schedule(); };
   btn.addEventListener('click', () => {
     if (LP.on) return lupaOff(), toast('Lupa apagada');
-    LP.on = true; LP.at = null; syncBtn(); loupePaint(); toast('Lupa: hacé clic para apoyarla');
+    LP.on = true; LP.at = null; syncBtn(); loupePaint(); if (LP.only) schedule(); toast('Lupa: hacé clic para apoyarla');
   });
   loupeCv = document.createElement('canvas'); loupeCv.className = 'loupe'; loupeCv.style.display = 'none'; loupeCv.setAttribute('aria-hidden', 'true'); frame.appendChild(loupeCv);
   loupeUI = document.createElement('div'); loupeUI.className = 'loupe-ui'; loupeUI.hidden = true;
   loupeUI.innerHTML = '<button class="loupe-x" title="Salir de la lupa" aria-label="Salir de la lupa"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>'
     + [0, 1, 2, 3].map(d => `<span class="loupe-h" data-d="${d}" title="Arrastrá para agrandar o achicar la lupa"></span>`).join('')
-    + '<div class="loupe-zoom"><label title="Cuánto agranda la lupa">Aumento <input class="lz-mag" type="range" min="2" max="48" step="0.1" aria-label="Aumento"><output class="lz-mag"></output></label>'
+    + '<div class="loupe-zoom"><label title="Cuánto agranda la lupa">Aumento <input class="lz-mag" type="range" min="-2" max="48" step="0.1" aria-label="Aumento"><output class="lz-mag"></output></label>'
     + '<label title="El tamaño de cada punto adentro de la lupa, en su propia escala (no hace zoom)">Tamaño <input class="lz-ps" type="range" min="1" max="4" step="0.05" aria-label="Tamaño de cada punto"><output class="lz-ps"></output></label>'
-    + '<label title="El espacio entre las líneas de puntos adentro de la lupa (no hace zoom: los puntos no cambian)">Espacio entre líneas <input class="lz-ls" type="range" min="0.25" max="2" step="0.05" aria-label="Espacio entre líneas"><output class="lz-ls"></output></label></div>';
+    + '<label title="El espacio entre las líneas de puntos adentro de la lupa (no hace zoom: los puntos no cambian)">Espacio entre líneas <input class="lz-ls" type="range" min="0.25" max="2" step="0.05" aria-label="Espacio entre líneas"><output class="lz-ls"></output></label>'
+    + '<label title="Solo lo de adentro de la lupa en halftone: afuera, la imagen original">Lupa <input class="lz-only" type="checkbox" role="switch" aria-label="Solo la lupa en halftone"><span></span></label></div>';
   frame.appendChild(loupeUI);
   for (const t of ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel']) loupeUI.addEventListener(t, e => e.stopPropagation());
   const zr = loupeUI.querySelector('input.lz-mag'), zo = loupeUI.querySelector('output.lz-mag');
@@ -558,8 +571,11 @@ function loupePaint() {
   const lr = loupeUI.querySelector('input.lz-ls'), lo = loupeUI.querySelector('output.lz-ls');
   const lShow = () => { lr.value = LP.ls; lo.textContent = Math.round(LP.ls * 100) + ' %'; };
   lShow(); lr.addEventListener('input', () => { LP.ls = +lr.value; lShow(); loupePaint(); });
-  const zShow = () => { zr.value = LP.mag; zo.textContent = '×' + (+LP.mag).toFixed(1).replace('.0', ''); };
-  zShow(); zr.addEventListener('input', () => { LP.mag = magTo = +zr.value; zShow(); loupePaint(); });
+  const zShow = () => { zr.value = sliderOfMag(LP.mag); zo.textContent = '×' + (+LP.mag).toFixed(2).replace(/\.?0+$/, ''); };
+  zShow(); zr.addEventListener('input', () => { LP.mag = magTo = magOfSlider(+zr.value); zShow(); loupePaint(); });
+  // Lupa: the picture outside it as it is, the screen only inside it
+  const oc = loupeUI.querySelector('input.lz-only');
+  oc.addEventListener('change', () => { LP.only = oc.checked; schedule(); });
   // With the pointer on the loupe, the wheel zooms what is inside it, and only that (not the picture's whole screen): Aumento
   // follows the wheel (eased, by factors: each notch the same step at any Aumento), and the dots inside subdivide as
   // they grow (each dot's screen splits by halvings, part way while it zooms). Up zooms in, as in Pixel. (Up to ×48 here, deeper than Pixel's ×16: the wheel is how one goes in.)
@@ -573,7 +589,7 @@ function loupePaint() {
   view.addEventListener('wheel', e => {
     if (!LP.on || !overLoupe(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    magTo = Math.min(48, Math.max(2, magTo * 2 ** (-e.deltaY * .0025))); // (up zooms in, as in Pixel)
+    magTo = Math.min(48, Math.max(MAG_MIN, magTo * 2 ** (-e.deltaY * .0025))); // (up zooms in, as in Pixel)
     if (!magRaf) magRaf = requestAnimationFrame(magTick);
   }, { capture: true, passive: false });
   loupeUI.querySelector('.loupe-x').addEventListener('click', () => { lupaOff(); toast('Lupa apagada'); });

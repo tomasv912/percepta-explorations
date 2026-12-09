@@ -84,7 +84,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   cada punto de la trama, agrandado, es la trama de Halftone de su disco (`PrismSprite.halftone`; carga
   `prism-sprite.js`); apoyada sale en PNG, JPG y video, y en el SVG como una imagen adentro (`loupeExport`, `loupeOnto`).
   **Con el puntero sobre la lupa, la rueda hace zoom solo adentro de ella** (apoyada, afuera subdivide como siempre; tiene los mismos manejadores de tamaño que la de Pixel) (no subdivide el cuadro entero). Abajo de Aumento, **Tamaño** y **Espacio entre líneas**, como en Pixel (`LP.ps`,
-  `LP.ls`: cada punto con su trama, más grande desde su centro; las líneas más juntas o separadas). Aumento sigue a la
+  `LP.ls`: cada punto con su trama, más grande desde su centro; las líneas más juntas o separadas). Abajo, el toggle **Lupa**
+  (`LP.only`): prendido, afuera de la lupa se ve la imagen original (sus colores, sin trama) y solo lo de adentro va en
+  halftone; las exportaciones también (en el SVG, la imagen original adentro). El Aumento de Halftone baja hasta **×1,25**:
+  el slider se detiene en ×1,25, ×1,5 y ×2 y de ahí sigue continuo hasta ×48 (`magOfSlider`); la rueda baja continua hasta ×1,25. Aumento sigue a la
   rueda (suavizado, por factores; hacia arriba acerca, como en Pixel, ×2 a **×48**, más que el ×16 de Pixel) y los puntos de adentro se
   subdividen a medida que crecen, de a poco (la trama de cada punto con niveles a medias, en 32 avos, sin saltos).
   **Timeline** (la de Pixel, para videos): pistas **Celda** (entre dos keys los puntos se subdividen o se juntan como
