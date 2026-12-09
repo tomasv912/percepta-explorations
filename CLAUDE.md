@@ -175,10 +175,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option A** (por defecto) y **Option B**. **Por ahora solo se ofrecen estas dos** (a pedido): la **A** es la que era D
-  (`'oh'`, la de Halftone, **2 Subdivisiones** por defecto) y la **B** la que era E (`'oi'`, la de Figma 6434:3378); las demás
+  **Option A** (por defecto), **Option B** y **Option C**. **Por ahora solo se ofrecen estas tres** (a pedido): la **A** es la que era D
+  (`'oh'`, la de Halftone, **2 Subdivisiones** por defecto) y la **B** la que era E (`'oi'`, la de Figma 6434:3378) y la **C** (`'oj'`, la trama radial); las demás
   (`'oe'`, `'of'`, `'og'` y las viejas A–D) siguen en el código y en la barra, con `hidden` ("(vieja)"), y `PTYPES` es
-  `['oh', 'oi']`; un preset con otra abre la A. Abajo, por su letra de código (E–I). Cada píxel es un punto de color hasta **Morph desde**.
+  `['oh', 'oi', 'oj']`; un preset con otra abre la A. Abajo, por su letra de código (E–I). Cada píxel es un punto de color hasta **Morph desde**.
 - **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×17 por defecto:
   menos, son puntos) y **Morph hasta** (×285: enteras); entre los dos se reparte **toda** la animación de la partícula,
   pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
@@ -231,6 +231,14 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   gradual** (el campo de la C, `drawMeta`): el campo entra de a poco en el primer 30 % (al principio, los círculos como
   en Figma), los bordes se redondean en cuellos, cada gota se derrite al llegar al centro (se achica desde que su
   centro queda adentro: sin bultos parados en el borde) y todo se cierra en un solo punto, sin saltos.
+  **J** (la que se ofrece como **Option C**, `radialHT`, de una referencia que mandó la persona: cuatro logos en trama
+  radial): una grilla de 13 × 13 puntos en un parche redondo un cuarto más ancho que el disco, los más grandes en el
+  medio y cada vez más chicos hacia afuera (tamaño = (1 − distancia / radio)^0,9). Al alejarte **se sigue achicando hasta
+  un solo círculo**: ningún punto se mueve, cada uno solo escala de 100 % a 0; el radio del parche se achica (a 0,85 queda
+  solo el del medio), así los de afuera llegan a 0 primero, anillo por anillo, y siempre es la misma trama; el del medio
+  crece hasta el disco entero (u³: poco al principio). Usa Giro de la grilla (0°: en cuadrado, 45°: en rombo); las
+  Subdivisiones, Espacio y Tamaño no se aplican. Se probó que el del medio creciera parejo y se comiera a los de al lado
+  (cada uno achicándose al llegarle el borde): tapaba la trama, se veía un disco en un campo de puntos.
 **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
   sombras ni relieve (el shading de la marca, Figma 6263:850, `GLOSS` / `glossBall`, sigue en el código sin usarse). Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px

@@ -941,6 +941,24 @@ void main() {
     if (optSub.round) return { meta: true, core: mid / 2, w: 9, balls, dots: [], mid: 0, flat: 0 };
     return { dots, mid, flat: 0 };
   }
+  // J (shown as "Option C"): a radial halftone, as in the reference the user sent (a grid of dots, the largest in the
+  // middle and smaller outwards, in a round patch). Going away it keeps shrinking down to one circle, as the
+  // reference's four marks do: no dot moves, each one only scales (from 100 % to 0), always as the same halftone, the
+  // dots sized by their distance over the patch's radius, and the patch's radius shrinks (so the outermost reach 0
+  // first, ring by ring inwards); meanwhile the middle one scales up, slowly at first, to the whole disc. The grid is
+  // 13 dots a side over a patch a quarter wider than the disc, turned by Giro de la grilla.
+  const RADIAL_N = 6, RADIAL_R = 170;
+  function radialHT(u) {
+    const c = 2 * RADIAL_R / (2 * RADIAL_N + 1), m0 = c * .95, R = Math.max(1e-6, RADIAL_R * (1 - u / .85) + c * .6 * Math.min(1, u / .85));
+    const a = (optSub.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), dots = [];
+    for (let j = -RADIAL_N; j <= RADIAL_N; j++) for (let i = -RADIAL_N; i <= RADIAL_N; i++) {
+      if (!i && !j) continue;
+      const x = i * c, y = j * c, rho = Math.hypot(x, y) / R; if (rho >= 1) continue;
+      dots.push([x * ca - y * sa, x * sa + y * ca, m0 * Math.pow(1 - rho, .9)]);
+    }
+    dots.push([0, 0, m0 + (272 - m0) * u * u * u]);
+    return { dots, mid: 0, flat: 0 };
+  }
   const OPTS = {
     // A: the others shrink where they are (to 0.15), the middle grows from 72 to 272 over them; the flat colour comes in
     // over the last 62.5 %
@@ -964,6 +982,7 @@ void main() {
     og: { end: 136, gloss: false, at: u => metaballs(136, u) },
     oh: { end: 136, gloss: false, at: u => ({ dots: halftoned(136, optSub.levels * (1 - u)), mid: 0, flat: 0 }) },
     oi: { end: 136, gloss: false, at: u => clusterE(u) },
+    oj: { end: 136, gloss: false, at: u => radialHT(u) },
     // D: eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat colour
     // from 25 % to 75 %
     od: { end: 118, gloss: true, at: u => ({ dots: ORBIT.map(([x, y, d]) => [x * (1 - u), y * (1 - u), d]), mid: 96 + 140 * u, flat: win(u, .25, .75) }) },
