@@ -270,12 +270,14 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   siempre entera): se cambió a pedido por el uno a uno. Usa Giro de la grilla (0°: en cuadrado, 45°: en rombo); las
   Subdivisiones, Espacio y Tamaño no se aplican. Se probó que el del medio creciera parejo y se comiera a los de al lado
   (cada uno achicándose al llegarle el borde): tapaba la trama, se veía un disco en un campo de puntos.
-  **K** (la que se ofrece como **Option D**, `inks4`, `drawInks`): la partícula como **cuatro tintas**, una roseta de
-  halftone CMYK pero con **4 tonos del color de la partícula** (el color, uno más claro y dos más oscuros: `shade` +1, −1,
-  −2), **sin partirse más**. De cerca, 4 puntos alrededor del medio a un cuarto de vuelta (Giro de la grilla + 15°), cada
-  uno de su tamaño (132, 124, 112, 100 de 272), un poco encimados y **multiplicados** donde se pisan, como tinta. Al
-  alejarte van al medio, crecen hasta el disco y sus tonos pasan al color; la multiplicación se va antes ((1 − u)³: pareja,
-  los cuatro apilados se oscurecían mucho a mitad de camino y se aclaraban después): al final, el punto plano.
+  **K** (la que se ofrece como **Option D**, `inks4`, `drawInks`): la partícula como **tintas**, una roseta de halftone
+  CMYK pero con **tonos parecidos del color de la partícula** (poco contraste, a pedido: el color, medio shade más claro,
+  medio y uno más oscuro; `shadeF`), **sin partirse más**. De cerca, **8 puntos iguales** (91 de 272): uno en el medio y 7
+  alrededor a un séptimo de vuelta (Giro de la grilla + 15°), apenas encimados y **multiplicados** donde se pisan, como
+  tinta. Al alejarte van al medio, crecen hasta el disco y sus tonos pasan al color; la multiplicación se va antes
+  ((1 − u)³: pareja, los apilados se oscurecían mucho a mitad de camino): al final, el punto plano. Antes: 4 de distinto
+  tamaño, con más contraste (un shade más claro y dos más oscuros); un anillo de 8 sin el del medio se pisaba tanto que
+  se veía una flor oscura con un agujero.
 **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
   sombras ni relieve (el shading de la marca, Figma 6263:850, `GLOSS` / `glossBall`, sigue en el código sin usarse). Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px

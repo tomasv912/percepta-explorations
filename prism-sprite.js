@@ -970,16 +970,18 @@ void main() {
     dots.push([0, 0, m0 + (272 - m0) * u * u * u]);
     return { dots, mid: 0, flat: 0 };
   }
-  // K (shown as "Option D"): the particle as four inks, as a CMYK halftone's rosette, but every ink a tone of the
-  // particle's own colour (the colour, one lighter, two darker: its brand shades). Up close, four dots round the middle,
-  // a quarter turn apart (turned by Giro de la grilla and 15° more, as the screens are), each its own size, a little
-  // over each other and multiplied where they meet, as inks on paper. Going away they slide into the middle, grow to
-  // the whole disc and turn to the colour itself, and the multiplying goes with them, early ((1 − u)³: with it going
-  // evenly, the four piled up in the middle turned much darker half way and light again after): at the end, the flat dot.
-  const INK4 = [[0, 132], [1, 124], [-1, 112], [-2, 100]], INK4_R = 70; // ([shade step, diameter] each, and how far out from the middle)
+  // K (shown as "Option D"): the particle as inks, as a CMYK halftone's rosette, but every ink a tone of the particle's
+  // own colour, close to it (the colour, half a brand shade lighter, half and one darker: little contrast, at the user's
+  // request). Up close, eight dots of one size: one in the middle and seven round it, a seventh of a turn apart (turned
+  // by Giro de la grilla and 15° more, as the screens are), barely over each other and multiplied where they meet, as
+  // inks on paper. (A ring of eight with no middle one overlapped so much it read as a dark flower with a hole.)
+  // Going away they slide into the middle, grow to the whole disc and turn to the colour itself, and the multiplying
+  // goes with them, early ((1 − u)³: with it going evenly, the ones piled up in the middle turned much darker half way
+  // and light again after): at the end, the flat dot. (First four of their own sizes, one lighter and two darker shades.)
+  const INK4 = [0, .5, -.5, -1, .5, -.5, -1, .5], INK4_R = 90, INK4_D = 91; // (each one's shade step; how far out from the middle, and their size, of 272)
   function inks4(u) {
-    const a0 = ((optSub.rot || 0) + 15) * Math.PI / 180;
-    return { inks: INK4.map(([step, d], i) => { const a = a0 + i * Math.PI / 2, r = INK4_R * (1 - u); return [r * Math.cos(a), r * Math.sin(a), d + (272 - d) * u, step]; }), mul: (1 - u) ** 3, u, dots: [], mid: 0, flat: 0 };
+    const a0 = ((optSub.rot || 0) + 15) * Math.PI / 180, n = INK4.length - 1, r = INK4_R * (1 - u), d = INK4_D + (272 - INK4_D) * u;
+    return { inks: INK4.map((step, i) => { if (!i) return [0, 0, d, step]; const a = a0 + i * 2 * Math.PI / n; return [r * Math.cos(a), r * Math.sin(a), d, step]; }), mul: (1 - u) ** 3, u, dots: [], mid: 0, flat: 0 };
   }
   const OPTS = {
     // A: the others shrink where they are (to 0.15), the middle grows from 72 to 272 over them; the flat colour comes in
@@ -1089,11 +1091,13 @@ void main() {
   // meet, multiplied (a second pass of the same dots, multiplied on a layer, laid over by how much: none at the end,
   // where the four are one disc of the colour)
   const rgbHex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  // a part of a shade step: the colour mixed with its next shade by that much
+  const shadeF = (m, step) => { if (!step) return rgbHex(m); const a = rgbHex(m), z = rgbHex(shade(m, Math.sign(step) * Math.ceil(Math.abs(step)))), f = Math.abs(step) / Math.ceil(Math.abs(step)); return a.map((v, j) => v + (z[j] - v) * f); };
   let inkLayer = null;
   function drawInks(out, x, s, m, S, k, c, amp, variant) {
     const base = rgbHex(m), e = s.u * s.u * (3 - 2 * s.u);
     const dots = s.inks.map(([dx, dy, d, step], i) => {
-      const t = rgbHex(step ? shade(m, step) : m), col = `rgb(${t.map((v, j) => Math.round(v + (base[j] - v) * e)).join(',')})`;
+      const t = shadeF(m, step), col = `rgb(${t.map((v, j) => Math.round(v + (base[j] - v) * e)).join(',')})`;
       if (amp) { const [wx, wy] = wander(variant, i, dx, dy); dx += wx * amp; dy += wy * amp; }
       return [c + dx * k, c + dy * k, d / 2 * k, col];
     });
