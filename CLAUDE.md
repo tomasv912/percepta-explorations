@@ -83,6 +83,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   **Lupa** (barra izquierda, la misma de Pixel: mismo botón, vidrio, clic para apoyarla, arrastrar, cruz, Aumento ×6):
   cada punto de la trama, agrandado, es la trama de Halftone de su disco (`PrismSprite.halftone`; carga
   `prism-sprite.js`); apoyada sale en PNG, JPG y video, y en el SVG como una imagen adentro (`loupeExport`, `loupeOnto`).
+  **Con la lupa prendida, la rueda hace zoom solo adentro de la lupa** (no subdivide el cuadro entero): Aumento sigue a la
+  rueda (suavizado, por factores; hacia abajo acerca, ×2 a **×48**, más que el ×16 de Pixel) y los puntos de adentro se
+  subdividen a medida que crecen, de a poco (la trama de cada punto con niveles a medias, en 32 avos, sin saltos).
   **Timeline** (la de Pixel, para videos): pistas **Celda** (entre dos keys los puntos se subdividen o se juntan como
   con la rueda: tantas mitades enteras como la razón más cercana a una potencia de 2, y el resto de la razón lo hace la
   celda misma, así llega a la key siguiente sin nada a medias), **Ángulo** (y los cuatro de CMYK), **Puntos** (mínimo y

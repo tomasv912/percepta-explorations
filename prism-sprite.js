@@ -1240,7 +1240,7 @@ void main() {
     // Pixel's Lupa: a particle of radius r as Halftone's screen, n halvings deep (0: the one dot, the disc), the grid
     // turned rot degrees ([x, y, diameter] from its middle); and the loupe's glass (see lensDraw)
     halftone(r, n, rot = 45) {
-      const o = optSub; optSub = { ...o, levels: Math.max(1, n), rot };
+      const o = optSub; optSub = { ...o, levels: Math.max(1, Math.ceil(n - 1e-9)), rot }; // (n may be part way: its dots splitting into the next level's)
       try { return n <= 0 ? [[0, 0, 2 * r]] : halftoned(r, n); } finally { optSub = o; }
     },
     lens: lensDraw,

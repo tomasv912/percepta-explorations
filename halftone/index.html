@@ -465,8 +465,9 @@ const LOUPE_PX = 170, LOUPE_CELL = 3; // (its size, and the screen's cells, in p
 const LP = { on: false, at: null, r: 0, mag: 6 };
 let viewK = 1, loupeMouse = null, loupeCv = null, loupeBuf = null, loupeUI = null, loupeDrag = null;
 const htUnits = new Map();
-// a dot of radius 100 as the screen, n halvings deep (scaled to each dot's size)
-function htUnit(n) { let u = htUnits.get(n); if (!u) htUnits.set(n, u = PrismSprite.halftone(100, n, 45)); return u; }
+// a dot of radius 100 as the screen, n halvings deep (scaled to each dot's size). n goes part way too (in 32nds, kept
+// once each): zooming the loupe, its dots split as the wheel splits the picture's, never jumping a level at once.
+function htUnit(n) { n = Math.round(n * 32) / 32; let u = htUnits.get(n); if (!u) htUnits.set(n, u = PrismSprite.halftone(100, n, 45)); return u; }
 // the loupe as a picture S device pixels square: the plan within r of (cx, cy) (design px), magnified, through its glass
 function loupeImage(cx, cy, r, S2) {
   const B = loupeBuf ||= document.createElement('canvas'); if (B.width !== S2) { B.width = B.height = S2; }
@@ -478,7 +479,7 @@ function loupeImage(cx, cy, r, S2) {
     for (let q = 0; q < d.length; q += 3) {
       const z = d[q + 2], m = z / 2 + R; if (Math.abs(d[q] - cx) > m || Math.abs(d[q + 1] - cy) > m) continue;
       const X = S2 / 2 + (d[q] - cx) * sc, Y = S2 / 2 + (d[q + 1] - cy) * sc, Z = z * sc;
-      const n = Math.max(0, Math.min(5, Math.round(Math.log2(Z / .95 / cell)))), u = htUnit(n), k = Z / 200;
+      const n = Math.max(0, Math.min(5, Math.log2(Z / .95 / cell))), u = htUnit(n), k = Z / 200;
       for (const e of u) { const a = X + e[0] * k, b = Y + e[1] * k, h = e[2] * k / 2; P.moveTo(a + h, b); P.arc(a, b, h, 0, Math.PI * 2); }
     }
     x.globalCompositeOperation = plan.multiply ? 'multiply' : 'source-over'; x.fillStyle = L.color; x.fill(P);
@@ -531,12 +532,27 @@ function loupePaint() {
   loupeCv = document.createElement('canvas'); loupeCv.className = 'loupe'; loupeCv.style.display = 'none'; loupeCv.setAttribute('aria-hidden', 'true'); frame.appendChild(loupeCv);
   loupeUI = document.createElement('div'); loupeUI.className = 'loupe-ui'; loupeUI.hidden = true;
   loupeUI.innerHTML = '<button class="loupe-x" title="Salir de la lupa" aria-label="Salir de la lupa"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>'
-    + '<label class="loupe-zoom" title="Cuánto agranda la lupa">Aumento <input type="range" min="2" max="16" step="0.1" aria-label="Aumento"><output></output></label>';
+    + '<label class="loupe-zoom" title="Cuánto agranda la lupa">Aumento <input type="range" min="2" max="48" step="0.1" aria-label="Aumento"><output></output></label>';
   frame.appendChild(loupeUI);
   for (const t of ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel']) loupeUI.addEventListener(t, e => e.stopPropagation());
   const zr = loupeUI.querySelector('input'), zo = loupeUI.querySelector('output');
   const zShow = () => { zr.value = LP.mag; zo.textContent = '×' + (+LP.mag).toFixed(1).replace('.0', ''); };
-  zShow(); zr.addEventListener('input', () => { LP.mag = +zr.value; zShow(); loupePaint(); });
+  zShow(); zr.addEventListener('input', () => { LP.mag = magTo = +zr.value; zShow(); loupePaint(); });
+  // With the loupe on, the wheel zooms what is inside it, and only that (not the picture's whole screen): Aumento
+  // follows the wheel (eased, by factors: each notch the same step at any Aumento), and the dots inside subdivide as
+  // they grow (each dot's screen splits by halvings, part way while it zooms). Down zooms in, as the wheel splits the
+  // picture's dots. (Up to ×48 here, deeper than Pixel's ×16: the wheel is how one goes in.)
+  let magTo = LP.mag, magRaf = 0;
+  const magTick = () => {
+    const d = magTo - LP.mag; LP.mag = Math.abs(d) < .005 ? magTo : LP.mag + d * .25; zShow(); loupePaint();
+    magRaf = LP.mag === magTo ? 0 : requestAnimationFrame(magTick);
+  };
+  view.addEventListener('wheel', e => {
+    if (!LP.on) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    magTo = Math.min(48, Math.max(2, magTo * 2 ** (e.deltaY * .0025)));
+    if (!magRaf) magRaf = requestAnimationFrame(magTick);
+  }, { capture: true, passive: false });
   loupeUI.querySelector('.loupe-x').addEventListener('click', () => { lupaOff(); toast('Lupa apagada'); });
   const toPic = e => { const r = frame.getBoundingClientRect(); return [(e.clientX - r.left) / viewK, (e.clientY - r.top) / viewK]; };
   frame.addEventListener('pointermove', e => { const r = frame.getBoundingClientRect(); loupeMouse = [e.clientX - r.left, e.clientY - r.top]; if (LP.on && !LP.at) loupePaint(); });
@@ -555,7 +571,7 @@ function loupePaint() {
   loupeCv.addEventListener('pointermove', e => { if (!loupeDrag) return; e.stopPropagation(); const p = toPic(e); LP.at = [p[0] - loupeDrag[0], p[1] - loupeDrag[1]]; loupePaint(); });
   const dragEnd = e => { if (!loupeDrag) return; e.stopPropagation(); loupeDrag = null; loupeCv.classList.remove('dragging'); };
   loupeCv.addEventListener('pointerup', dragEnd); loupeCv.addEventListener('pointercancel', dragEnd);
-  for (const t of ['click', 'dblclick', 'wheel']) loupeCv.addEventListener(t, e => LP.at && e.stopPropagation());
+  for (const t of ['click', 'dblclick']) loupeCv.addEventListener(t, e => LP.at && e.stopPropagation());
 }
 
 // ---------- panel ----------
