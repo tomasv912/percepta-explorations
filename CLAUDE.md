@@ -83,7 +83,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   **Lupa** (barra izquierda, la misma de Pixel: mismo botón, vidrio, clic para apoyarla, arrastrar, cruz, Aumento ×6):
   cada punto de la trama, agrandado, es la trama de Halftone de su disco (`PrismSprite.halftone`; carga
   `prism-sprite.js`); apoyada sale en PNG, JPG y video, y en el SVG como una imagen adentro (`loupeExport`, `loupeOnto`).
-  **Con la lupa prendida, la rueda hace zoom solo adentro de la lupa** (no subdivide el cuadro entero): Aumento sigue a la
+  **Con el puntero sobre la lupa, la rueda hace zoom solo adentro de ella** (apoyada, afuera subdivide como siempre; tiene los mismos manejadores de tamaño que la de Pixel) (no subdivide el cuadro entero): Aumento sigue a la
   rueda (suavizado, por factores; hacia abajo acerca, ×2 a **×48**, más que el ×16 de Pixel) y los puntos de adentro se
   subdividen a medida que crecen, de a poco (la trama de cada punto con niveles a medias, en 32 avos, sin saltos).
   **Timeline** (la de Pixel, para videos): pistas **Celda** (entre dos keys los puntos se subdividen o se juntan como
@@ -146,7 +146,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   a dos tercios de la franja, y casi nada en el borde (las líneas hacen rulos ahí); `FS_LOUPE` en `prism-sprite.js`, no
   el vidrio de los Orbs. Prendida, sigue al mouse; **un clic la apoya** (sin girar ni nada más) y apoyada se **arrastra**
   para moverla. Apoyada muestra una **cruz** (arriba a la derecha: sale de la lupa) y abajo el slider **Aumento** (×2 a
-  ×16, ×6 por defecto). **La lupa está atada a la Partícula**: adentro, cada píxel es la
+  ×16, ×6 por defecto). **Manejadores** en el borde (derecha, abajo, izquierda, arriba): arrastrados, el borde va al puntero (40 a 400 px
+  en pantalla; `LP.r`, así sale en las exportaciones). **La rueda con el puntero sobre la lupa** cambia Aumento (suavizado,
+  por factores; hacia arriba acerca, como el zoom de Pixel); afuera, la rueda hace zoom en la imagen como siempre. **La lupa está atada a la Partícula**: adentro, cada píxel es la
   partícula elegida en su unidad más chica, subdividida del todo (`g = 0`, sea cual sea el zoom; `loupeIn` en `draw`): con
   Option A, su trama de semitono; con Option B, el racimo abierto; con Plano, el punto. (Antes era siempre la trama de
   Halftone, `PrismSprite.halftone`, con celdas de ~3 px: la que sigue usando la lupa de Halftone.) Apoyada, es parte de la

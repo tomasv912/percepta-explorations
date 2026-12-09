@@ -118,6 +118,9 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
 .loupe-ui[hidden] { display: none; }
 .loupe-x { position: absolute; left: 0; top: 0; z-index: 5; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 2px 8px rgb(0 0 0 / .1); cursor: pointer; }
 .loupe-x:hover { background: var(--fill); }
+.loupe-h { position: absolute; left: 0; top: 0; z-index: 5; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 1px 4px rgb(0 0 0 / .15); touch-action: none; }
+.loupe-h:hover, .loupe-h.on { background: var(--text); }
+.loupe-h[data-d="0"], .loupe-h[data-d="2"] { cursor: ew-resize; } .loupe-h[data-d="1"], .loupe-h[data-d="3"] { cursor: ns-resize; }
 .loupe-zoom { position: absolute; left: 0; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; white-space: nowrap; padding: 6px 10px; border-radius: 10px; background: var(--surface); color: var(--text-2); font-size: 12px; box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .08); }
 .loupe-zoom input { width: 110px; accent-color: var(--text); } .loupe-zoom output { min-width: 32px; color: var(--text); font-variant-numeric: tabular-nums; }
 .view { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
@@ -518,6 +521,8 @@ function loupePaint() {
     const q = D / 2 * Math.SQRT1_2;
     loupeUI.querySelector('.loupe-x').style.transform = `translate(${X + q - 2}px, ${Y - q - 22}px)`;
     loupeUI.querySelector('.loupe-zoom').style.transform = `translate(calc(${X}px - 50%), ${Y + D / 2 + 12}px)`;
+    // the resize handles: on its rim, right, below, left, above
+    loupeUI.querySelectorAll('.loupe-h').forEach(h => { const t = h.dataset.d * Math.PI / 2; h.style.transform = `translate(${X + Math.cos(t) * D / 2 - 6}px, ${Y + Math.sin(t) * D / 2 - 6}px)`; });
   }
 }
 {
@@ -534,13 +539,14 @@ function loupePaint() {
   loupeCv = document.createElement('canvas'); loupeCv.className = 'loupe'; loupeCv.style.display = 'none'; loupeCv.setAttribute('aria-hidden', 'true'); frame.appendChild(loupeCv);
   loupeUI = document.createElement('div'); loupeUI.className = 'loupe-ui'; loupeUI.hidden = true;
   loupeUI.innerHTML = '<button class="loupe-x" title="Salir de la lupa" aria-label="Salir de la lupa"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>'
+    + [0, 1, 2, 3].map(d => `<span class="loupe-h" data-d="${d}" title="Arrastrá para agrandar o achicar la lupa"></span>`).join('')
     + '<label class="loupe-zoom" title="Cuánto agranda la lupa">Aumento <input type="range" min="2" max="48" step="0.1" aria-label="Aumento"><output></output></label>';
   frame.appendChild(loupeUI);
   for (const t of ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel']) loupeUI.addEventListener(t, e => e.stopPropagation());
   const zr = loupeUI.querySelector('input'), zo = loupeUI.querySelector('output');
   const zShow = () => { zr.value = LP.mag; zo.textContent = '×' + (+LP.mag).toFixed(1).replace('.0', ''); };
   zShow(); zr.addEventListener('input', () => { LP.mag = magTo = +zr.value; zShow(); loupePaint(); });
-  // With the loupe on, the wheel zooms what is inside it, and only that (not the picture's whole screen): Aumento
+  // With the pointer on the loupe, the wheel zooms what is inside it, and only that (not the picture's whole screen): Aumento
   // follows the wheel (eased, by factors: each notch the same step at any Aumento), and the dots inside subdivide as
   // they grow (each dot's screen splits by halvings, part way while it zooms). Down zooms in, as the wheel splits the
   // picture's dots. (Up to ×48 here, deeper than Pixel's ×16: the wheel is how one goes in.)
@@ -549,14 +555,29 @@ function loupePaint() {
     const d = magTo - LP.mag; LP.mag = Math.abs(d) < .005 ? magTo : LP.mag + d * .25; zShow(); loupePaint();
     magRaf = LP.mag === magTo ? 0 : requestAnimationFrame(magTick);
   };
+  // Only with the pointer on the loupe (following, it always is): set down, the wheel elsewhere subdivides the picture.
+  const overLoupe = e => { if (!LP.at) return true; const p = toPic(e); return Math.hypot(p[0] - LP.at[0], p[1] - LP.at[1]) <= LP.r; };
   view.addEventListener('wheel', e => {
-    if (!LP.on) return;
+    if (!LP.on || !overLoupe(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     magTo = Math.min(48, Math.max(2, magTo * 2 ** (e.deltaY * .0025)));
     if (!magRaf) magRaf = requestAnimationFrame(magTick);
   }, { capture: true, passive: false });
   loupeUI.querySelector('.loupe-x').addEventListener('click', () => { lupaOff(); toast('Lupa apagada'); });
   const toPic = e => { const r = frame.getBoundingClientRect(); return [(e.clientX - r.left) / viewK, (e.clientY - r.top) / viewK]; };
+  // Its handles resize it: dragged, the rim goes under the pointer (the radius is the pointer's distance to the
+  // center), 40 to 400 px on screen. The radius lives in the picture's units, as its place does, so the exports
+  // carry the new size; Aumento stays, so a bigger loupe shows more around the same point.
+  loupeUI.querySelectorAll('.loupe-h').forEach(h => {
+    let on = false;
+    h.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); on = true; h.setPointerCapture(e.pointerId); h.classList.add('on'); });
+    h.addEventListener('pointermove', e => {
+      if (!on || !LP.at) return; const k = viewK, p = toPic(e);
+      LP.r = Math.min(400 / k, Math.max(40 / k, Math.hypot(p[0] - LP.at[0], p[1] - LP.at[1]))); loupePaint();
+    });
+    const end = () => { on = false; h.classList.remove('on'); };
+    h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+  });
   frame.addEventListener('pointermove', e => { const r = frame.getBoundingClientRect(); loupeMouse = [e.clientX - r.left, e.clientY - r.top]; if (LP.on && !LP.at) loupePaint(); });
   frame.addEventListener('pointerleave', () => { loupeMouse = null; if (LP.on && !LP.at) loupePaint(); });
   // following: a click sets it down (and does nothing else)
