@@ -1433,7 +1433,7 @@ function loupeImage(list, cx, cy, r, S) {
 // draws it at (X, Y) on ctx, S device pixels across, with its shadow
 function loupeOnto(ctx, list, cx, cy, r, X, Y, S) {
   const { glass, flat } = loupeImage(list, cx, cy, r, S);
-  ctx.save(); ctx.shadowColor = 'rgba(0, 0, 0, .1)'; ctx.shadowBlur = 10 * S / LOUPE_PX;
+  PrismSprite.loupeShadow(ctx, X, Y, S); ctx.save();
   if (glass) ctx.drawImage(glass, 0, glass.height - S, S, S, X - S / 2, Y - S / 2, S, S);
   else { ctx.beginPath(); ctx.arc(X, Y, S / 2, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(flat, X - S / 2, Y - S / 2); }
   ctx.restore();

@@ -1248,6 +1248,14 @@ void main() {
     // faint light rim inside the glass's edge. Drawn on ctx over a loupe S device px across centred at (X, Y), in
     // Figma's units scaled to it (S / 170). Made as the shadow of a frame round the circle (its hole shrunk by the
     // spread), thrown in by the offset and clipped to the circle.
+    // The Lupa's drop shadow (10 px at 10 % black in Figma's units, S / 170) for a loupe S device px across centred at
+    // (X, Y), on a ctx with no transform. Thrown by a disc drawn far off with the offset bringing the shadow back:
+    // the shadow of the glass itself, drawn from the WebGL canvas, came out of exports all but empty.
+    loupeShadow(ctx, X, Y, S) {
+      const far = 4 * S + 1e3;
+      ctx.save(); ctx.shadowColor = 'rgba(0, 0, 0, .1)'; ctx.shadowBlur = 10 * S / 170; ctx.shadowOffsetX = far;
+      ctx.beginPath(); ctx.arc(X - far, Y, Math.max(0, S / 2 - .5), 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill(); ctx.restore();
+    },
     loupeInner(ctx, X, Y, S, bg) {
       const m = /^#?([0-9a-f]{6})$/i.exec(bg) || null, c = m ? [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)) : (String(bg).match(/[\d.]+/g) || [255, 255, 255]).map(Number);
       if (.2126 * c[0] + .7152 * c[1] + .0722 * c[2] > 128) return; // (light mode: none)

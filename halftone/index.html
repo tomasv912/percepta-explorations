@@ -551,7 +551,7 @@ function loupeImage(cx, cy, r, S2) {
 function loupeOnto(ctx, X, Y, S2) {
   const { glass, flat } = loupeImage(LP.at[0], LP.at[1], LP.r, S2);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  ctx.shadowColor = 'rgba(0, 0, 0, .1)'; ctx.shadowBlur = 10 * S2 / LOUPE_PX;
+  PrismSprite.loupeShadow(ctx, X, Y, S2);
   if (glass) ctx.drawImage(glass, 0, glass.height - S2, S2, S2, X - S2 / 2, Y - S2 / 2, S2, S2);
   else { ctx.beginPath(); ctx.arc(X, Y, S2 / 2, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(flat, X - S2 / 2, Y - S2 / 2); }
   ctx.restore();
