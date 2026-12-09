@@ -118,6 +118,9 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
 .loupe-ui[hidden] { display: none; }
 .loupe-x { position: absolute; left: 0; top: 0; z-index: 5; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 2px 8px rgb(0 0 0 / .1); cursor: pointer; }
 .loupe-x:hover { background: var(--fill); }
+.loupe-ui:not(.sel) .loupe-h { display: none; } /* (the handles show while the loupe is selected) */
+.loupe-guide { position: absolute; z-index: 4; background: #7B52D4; pointer-events: none; }
+.loupe-guide[hidden] { display: none; } .loupe-guide.v { left: 50%; top: 0; bottom: 0; width: 1px; margin-left: -.5px; } .loupe-guide.h { top: 50%; left: 0; right: 0; height: 1px; margin-top: -.5px; }
 .loupe-h { position: absolute; left: 0; top: 0; z-index: 5; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 1px 4px rgb(0 0 0 / .15); touch-action: none; }
 .loupe-h:hover, .loupe-h.on { background: var(--text); }
 .loupe-h[data-d="0"], .loupe-h[data-d="2"] { cursor: ew-resize; } .loupe-h[data-d="1"], .loupe-h[data-d="3"] { cursor: ns-resize; }
@@ -134,7 +137,7 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
 .kf-tab:hover { background: var(--fill); }
 .kf-tab b { font: 600 10px var(--mono); padding: 1px 5px; border-radius: 4px; background: var(--fill); color: var(--text-2); }
 .kf { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: var(--kfh); display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--line); font: 12px var(--font); color: var(--text); user-select: none; }
-main.kf-open { --kfh: 250px; }
+main.kf-open { --kfh: 275px; }
 main.kf-open .kf-tab { display: none; }
 main.kf-open { padding-bottom: var(--kfh); }
 .kf-head select#kf-fmt { width: 80px; }
@@ -154,14 +157,14 @@ main.kf-open { padding-bottom: var(--kfh); }
 .kf-head input#kf-dur { width: 44px; }
 .kf-head .sp { flex: 1; }
 .kf-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 92px 1fr; }
-.kf-names { display: grid; grid-template-rows: 22px repeat(6, 1fr); border-right: 1px solid var(--line); color: var(--text-2); }
+.kf-names { display: grid; grid-template-rows: 22px repeat(7, 1fr); border-right: 1px solid var(--line); color: var(--text-2); }
 .kf-names span { display: flex; align-items: center; padding: 0 12px; }
 .kf-area { position: relative; margin: 0 18px; touch-action: none; }
 .kf-ruler { position: absolute; left: 0; right: 0; top: 0; height: 22px; cursor: ew-resize; border-bottom: 1px solid var(--line); }
 .kf-ruler i { position: absolute; top: 12px; width: 1px; height: 9px; background: var(--line); }
 .kf-ruler i.s { top: 6px; height: 15px; background: var(--text-3); }
 .kf-ruler em { position: absolute; top: 2px; transform: translateX(4px); font: normal 9px var(--mono); color: var(--text-3); }
-.kf-rows { position: absolute; left: 0; right: 0; top: 22px; bottom: 0; display: grid; grid-template-rows: repeat(6, 1fr); }
+.kf-rows { position: absolute; left: 0; right: 0; top: 22px; bottom: 0; display: grid; grid-template-rows: repeat(7, 1fr); }
 .kf-row { position: relative; cursor: ew-resize; }
 .kf-row::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); }
 .kf-row .seg { position: absolute; top: 50%; height: 1px; background: var(--text-3); }
@@ -209,10 +212,10 @@ main.kf-open { padding-bottom: var(--kfh); }
         <button class="ic" id="kf-fold" title="Plegar la línea de tiempo" aria-label="Plegar la línea de tiempo"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg></button>
       </div>
       <div class="kf-body">
-        <div class="kf-names"><span></span><span>Celda</span><span>Ángulo</span><span>Puntos</span><span>Tono</span><span>Textura</span><span>Color</span></div>
+        <div class="kf-names"><span></span><span>Celda</span><span>Ángulo</span><span>Puntos</span><span>Tono</span><span>Textura</span><span>Color</span><span>Lupa</span></div>
         <div class="kf-area" id="kf-area">
           <div class="kf-ruler" id="kf-ruler"></div>
-          <div class="kf-rows" id="kf-rows"><div class="kf-row" data-track="cell"></div><div class="kf-row" data-track="angle"></div><div class="kf-row" data-track="dots"></div><div class="kf-row" data-track="tone"></div><div class="kf-row" data-track="tex"></div><div class="kf-row" data-track="color"></div></div>
+          <div class="kf-rows" id="kf-rows"><div class="kf-row" data-track="cell"></div><div class="kf-row" data-track="angle"></div><div class="kf-row" data-track="dots"></div><div class="kf-row" data-track="tone"></div><div class="kf-row" data-track="tex"></div><div class="kf-row" data-track="color"></div><div class="kf-row" data-track="loupe"></div></div>
           <div class="kf-play" id="kf-play"></div>
         </div>
       </div>
@@ -477,7 +480,9 @@ view.addEventListener('wheel', e => {
 // picture (LP.at, LP.r in the design's pixels): every export draws it (PNG, JPG, the video; the SVG as a picture
 // inside it), without the cross and the slider.
 const LOUPE_PX = 170, LOUPE_CELL = 3; // (its size, and the screen's cells, in pixels of a 170 px loupe)
-const LP = { on: false, at: null, r: 0, mag: 6, ps: 1, ls: 1, only: false }; // (only: the Lupa toggle, the screen only inside it)
+const LP = { on: false, at: null, r: 0, mag: 6, ps: 1, ls: 1, sel: false, only: false };
+let loupeShow = () => {};
+const loupeKey = () => kfAutoKey(); // (a change of the loupe, with the playhead on its key, rewrites it) // (the loupe's sliders, showing LP: after a keyframe sets it) // (only: the Lupa toggle, the screen only inside it)
 const loupeOnly = () => LP.on && LP.only;
 // Aumento's slider: 1.25, 1.5 and 2 as stops (the slider's -2, 0 and 2), then continuous up to 48 as before
 const MAG_MIN = 1.25, magOfSlider = u => u >= 2 ? u : u < -1 ? 1.25 : u < 1 ? 1.5 : 2, sliderOfMag = m => m >= 2 ? m : m < 1.375 ? -2 : m < 1.75 ? 0 : 2; // (ps: Tamaño, each dot's own scale inside it; ls: Espacio entre líneas)
@@ -535,6 +540,7 @@ function loupePaint() {
   else { o.save(); o.beginPath(); o.arc(S2 / 2, S2 / 2, S2 / 2, 0, Math.PI * 2); o.clip(); o.drawImage(flat, 0, 0); o.restore(); }
   PrismSprite.loupeInner(o, S2 / 2, S2 / 2, S2, plan.bg);
   if (LP.at) {
+    loupeUI.classList.toggle('sel', !!LP.sel); loupeShow();
     const q = D / 2 * Math.SQRT1_2;
     loupeUI.querySelector('.loupe-x').style.transform = `translate(${X + q - 2}px, ${Y - q - 22}px)`;
     loupeUI.querySelector('.loupe-zoom').style.transform = `translate(calc(${X}px - 50%), ${Y + D / 2 + 12}px)`;
@@ -567,12 +573,13 @@ function loupePaint() {
   // Tamaño and Espacio entre líneas: as in Pixel, only inside the loupe (and its exports), never the picture
   const pr = loupeUI.querySelector('input.lz-ps'), po = loupeUI.querySelector('output.lz-ps');
   const pShow = () => { pr.value = LP.ps; po.textContent = '×' + (+LP.ps).toFixed(2).replace(/\.?0+$/, ''); };
-  pShow(); pr.addEventListener('input', () => { LP.ps = +pr.value; pShow(); loupePaint(); });
+  pShow(); pr.addEventListener('input', () => { LP.ps = +pr.value; pShow(); loupePaint(); loupeKey(); });
   const lr = loupeUI.querySelector('input.lz-ls'), lo = loupeUI.querySelector('output.lz-ls');
   const lShow = () => { lr.value = LP.ls; lo.textContent = Math.round(LP.ls * 100) + ' %'; };
-  lShow(); lr.addEventListener('input', () => { LP.ls = +lr.value; lShow(); loupePaint(); });
+  lShow(); lr.addEventListener('input', () => { LP.ls = +lr.value; lShow(); loupePaint(); loupeKey(); });
+  loupeShow = () => { zShow(); pShow(); lShow(); };
   const zShow = () => { zr.value = sliderOfMag(LP.mag); zo.textContent = '×' + (+LP.mag).toFixed(2).replace(/\.?0+$/, ''); };
-  zShow(); zr.addEventListener('input', () => { LP.mag = magTo = magOfSlider(+zr.value); zShow(); loupePaint(); });
+  zShow(); zr.addEventListener('input', () => { LP.mag = magTo = magOfSlider(+zr.value); zShow(); loupePaint(); loupeKey(); });
   // Lupa: the picture outside it as it is, the screen only inside it
   const oc = loupeUI.querySelector('input.lz-only');
   oc.addEventListener('change', () => { LP.only = oc.checked; schedule(); });
@@ -582,13 +589,14 @@ function loupePaint() {
   let magTo = LP.mag, magRaf = 0;
   const magTick = () => {
     const d = magTo - LP.mag; LP.mag = Math.abs(d) < .005 ? magTo : LP.mag + d * .25; zShow(); loupePaint();
-    magRaf = LP.mag === magTo ? 0 : requestAnimationFrame(magTick);
+    magRaf = LP.mag === magTo ? (loupeKey(), 0) : requestAnimationFrame(magTick);
   };
   // Only with the pointer on the loupe (following, it always is): set down, the wheel elsewhere subdivides the picture.
   const overLoupe = e => { if (!LP.at) return true; const p = toPic(e); return Math.hypot(p[0] - LP.at[0], p[1] - LP.at[1]) <= LP.r; };
   view.addEventListener('wheel', e => {
     if (!LP.on || !overLoupe(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();
+    if (!magRaf) magTo = LP.mag;
     magTo = Math.min(48, Math.max(MAG_MIN, magTo * 2 ** (-e.deltaY * .0025))); // (up zooms in, as in Pixel)
     if (!magRaf) magRaf = requestAnimationFrame(magTick);
   }, { capture: true, passive: false });
@@ -599,12 +607,12 @@ function loupePaint() {
   // carry the new size; Aumento stays, so a bigger loupe shows more around the same point.
   loupeUI.querySelectorAll('.loupe-h').forEach(h => {
     let on = false;
-    h.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); on = true; h.setPointerCapture(e.pointerId); h.classList.add('on'); });
+    h.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); on = true; LP.sel = true; h.setPointerCapture(e.pointerId); h.classList.add('on'); });
     h.addEventListener('pointermove', e => {
       if (!on || !LP.at) return; const k = viewK, p = toPic(e);
       LP.r = Math.min(400 / k, Math.max(40 / k, Math.hypot(p[0] - LP.at[0], p[1] - LP.at[1]))); loupePaint();
     });
-    const end = () => { on = false; h.classList.remove('on'); };
+    const end = () => { if (on) loupeKey(); on = false; h.classList.remove('on'); };
     h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
   });
   frame.addEventListener('pointermove', e => { const r = frame.getBoundingClientRect(); loupeMouse = [e.clientX - r.left, e.clientY - r.top]; if (LP.on && !LP.at) loupePaint(); });
@@ -613,16 +621,33 @@ function loupePaint() {
   frame.addEventListener('pointerdown', e => {
     if (!(LP.on && !LP.at) || e.button !== 0 || loupeUI.contains(e.target)) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    LP.at = toPic(e); LP.r = LOUPE_PX / 2 / viewK; loupePaint();
+    LP.at = toPic(e); LP.sel = true; LP.r = LOUPE_PX / 2 / viewK; loupePaint();
   }, true);
-  // set down: dragged to move it
+  // Set down: dragged to move it (and pressed, it is selected: its handles show, and I keys it). Its middle snaps to
+  // the frame's middle lines, across and down (within 8 px on screen; a guide shows the line); with Shift it moves
+  // along one axis only, the one it has gone further along since the press.
+  const guides = ['v', 'h'].map(c => { const g = document.createElement('div'); g.className = 'loupe-guide ' + c; g.hidden = true; frame.appendChild(g); return g; });
+  let loupeFrom = null;
   loupeCv.addEventListener('pointerdown', e => {
     if (!LP.at || e.button !== 0) return; e.stopPropagation(); e.preventDefault();
-    const p = toPic(e); loupeDrag = [p[0] - LP.at[0], p[1] - LP.at[1]]; loupeCv.setPointerCapture(e.pointerId); loupeCv.classList.add('dragging');
+    const p = toPic(e); LP.sel = true; loupeFrom = LP.at.slice(); loupeDrag = [p[0] - LP.at[0], p[1] - LP.at[1]]; loupeCv.setPointerCapture(e.pointerId); loupeCv.classList.add('dragging'); loupePaint();
   });
-  loupeCv.addEventListener('pointermove', e => { if (!loupeDrag) return; e.stopPropagation(); const p = toPic(e); LP.at = [p[0] - loupeDrag[0], p[1] - loupeDrag[1]]; loupePaint(); });
-  const dragEnd = e => { if (!loupeDrag) return; e.stopPropagation(); loupeDrag = null; loupeCv.classList.remove('dragging'); };
+  loupeCv.addEventListener('pointermove', e => {
+    if (!loupeDrag) return; e.stopPropagation();
+    const p = toPic(e), at = [p[0] - loupeDrag[0], p[1] - loupeDrag[1]], k = viewK, f = frame.getBoundingClientRect();
+    const lock = e.shiftKey ? (Math.abs(at[0] - loupeFrom[0]) > Math.abs(at[1] - loupeFrom[1]) ? 1 : 0) : -1; // (the axis held)
+    if (lock >= 0) at[lock] = loupeFrom[lock];
+    const mid = toPic({ clientX: f.left + f.width / 2, clientY: f.top + f.height / 2 });
+    for (const i of [0, 1]) { const on = i !== lock && Math.abs(at[i] - mid[i]) * k < 8; if (on) at[i] = mid[i]; guides[i].hidden = !on; }
+    LP.at = at; loupePaint();
+  });
+  const dragEnd = e => { if (!loupeDrag) return; e.stopPropagation(); loupeDrag = null; loupeCv.classList.remove('dragging'); guides.forEach(g => g.hidden = true); loupeKey(); };
   loupeCv.addEventListener('pointerup', dragEnd); loupeCv.addEventListener('pointercancel', dragEnd);
+  // a press anywhere else on the picture leaves it unselected (the timeline, the panel and the loupe's own controls don't)
+  addEventListener('pointerdown', e => {
+    if (!LP.sel || loupeCv.contains(e.target) || loupeUI.contains(e.target) || !frame.parentElement.contains(e.target)) return;
+    LP.sel = false; loupePaint();
+  }, true);
   for (const t of ['click', 'dblclick']) loupeCv.addEventListener(t, e => LP.at && e.stopPropagation());
 }
 
@@ -721,8 +746,8 @@ addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])][0
 // value eases on the curve of that stretch (its button in the middle: Suave, Lineal, Entrada suave, Salida suave,
 // Constante). I opens the menu to insert a key at the playhead with the screen as it is now; with the playhead on a
 // key, changing a value rewrites it. The video (MP4, 2K or Full HD) follows the timeline.
-const KF = { dur: 5, t: 0, cell: [], angle: [], dots: [], tone: [], tex: [], color: [], multi: new Set(), sel: null, playing: false, open: false };
-const KF_TRACKS = { cell: 'celda', angle: 'ángulo', dots: 'puntos', tone: 'tono', tex: 'textura', color: 'color' };
+const KF = { dur: 5, t: 0, cell: [], angle: [], dots: [], tone: [], tex: [], color: [], loupe: [], multi: new Set(), sel: null, playing: false, open: false };
+const KF_TRACKS = { cell: 'celda', angle: 'ángulo', dots: 'puntos', tone: 'tono', tex: 'textura', color: 'color', loupe: 'lupa' };
 const KF_FIELDS = { angle: ['angle', 'aC', 'aM', 'aY', 'aK'], dots: ['dotMin', 'dotMax'], tone: ['contrast', 'bright', 'smooth'], tex: ['grain', 'jitter'] };
 const EASES = [['inout', 'Suave', u => u * u * (3 - 2 * u)], ['linear', 'Lineal', u => u], ['in', 'Entrada suave', u => u * u * u], ['out', 'Salida suave', u => 1 - (1 - u) ** 3], ['hold', 'Constante', u => u < 1 ? 0 : 1]];
 const easeFn = k => (EASES.find(e => e[0] === k) || EASES[0])[2];
@@ -743,7 +768,9 @@ function kfSpan(K, t) {
   const a = K[i], b = K[i + 1]; return [a, b, easeFn(a.ease)((t - a.t) / ((b.t - a.t) || 1))];
 }
 // what each key holds: the screen as it is now (the cell as it is seen, the wheel's part way halvings counted in)
-const kfStateOf = tr => tr === 'cell' ? [S.cell * 2 ** -sub] : tr === 'color' ? { mode: S.mode, dark: S.dark, invert: S.invert } : KF_FIELDS[tr].map(f => S[f]);
+// (Lupa: its place, Aumento, Tamaño, Espacio entre líneas and its size; none while it isn't set down)
+const kfLoupeState = () => LP.on && LP.at ? [LP.at[0], LP.at[1], LP.mag, LP.ps, LP.ls, LP.r] : null;
+const kfStateOf = tr => tr === 'loupe' ? kfLoupeState() : tr === 'cell' ? [S.cell * 2 ** -sub] : tr === 'color' ? { mode: S.mode, dark: S.dark, invert: S.invert } : KF_FIELDS[tr].map(f => S[f]);
 // The screen at time t, into S. Celda: from one key's cell to the next's by whole halvings, as the wheel (n of them:
 // the ratio's nearest power of two), every dot splitting into four (or four gathering into one) on the way, the cell
 // itself easing the rest of the way (by the ratio left over), so it lands on the next key's cell with nothing part way.
@@ -757,6 +784,12 @@ function kfApplyT(t) {
   for (const tr of Object.keys(KF_FIELDS)) {
     if (!KF[tr].length) continue;
     const [a, b, e] = kfSpan(KF[tr], t); KF_FIELDS[tr].forEach((f, j) => S[f] = a.v[j] + (b.v[j] - a.v[j]) * e);
+  }
+  // Lupa (set down): its place and the sliders in a straight line, Aumento and its size evenly in scale (×2 → ×8
+  // passes ×4 halfway), as Pixel's zoom
+  if (KF.loupe.length && LP.on && LP.at) {
+    const [a, b, e] = kfSpan(KF.loupe, t), lin = i => a.v[i] + (b.v[i] - a.v[i]) * e, log = i => a.v[i] * (b.v[i] / a.v[i]) ** e;
+    LP.at = [lin(0), lin(1)]; LP.mag = log(2); LP.ps = lin(3); LP.ls = lin(4); LP.r = log(5);
   }
   kfMix = null;
   if (KF.color.length) {
@@ -829,6 +862,7 @@ function kfSeek(t) {
   window.PerceptaDialPull?.(); // (the dials show the moment)
 }
 function kfInsert(track) {
+  if (track === 'loupe' && !kfLoupeState()) return toast('Apoyá la lupa para ponerle keyframes.');
   const t = KF.t, K = KF[track], v = kfStateOf(track), same = K.find(k => Math.abs(k.t - t) < 1e-3);
   if (same) same.v = v; else { K.push({ t, v, ease: 'inout' }); K.sort((a, b) => a.t - b.t); }
   KF.sel = { tr: track, k: same || K.find(k => Math.abs(k.t - t) < 1e-3) }; KF.multi = new Set([KF.sel.k]);
@@ -842,7 +876,7 @@ function kfAutoKey() {
   let changed = false;
   for (const tr of Object.keys(KF_TRACKS)) {
     const k = kfNow(tr); if (!k) continue;
-    const v = kfStateOf(tr);
+    const v = kfStateOf(tr); if (v === null) continue;
     if (JSON.stringify(v) !== JSON.stringify(k.v)) { k.v = v; changed = true; }
   }
   if (changed && KF.open) kfDraw();
@@ -862,8 +896,8 @@ let kfMouse = null;
 addEventListener('pointermove', e => { kfMouse = [e.clientX, e.clientY]; });
 function kfInsertMenu(x, y) {
   const it = (v, label, key) => `<button role="menuitem" data-v="${v}" data-key="${key}">${label}<kbd>${key.toUpperCase()}</kbd></button>`;
-  kfMenu(`<h4>Insertar keyframe</h4>${it('cell', 'Celda (tamaño: se subdivide)', 'c')}${it('angle', 'Ángulo', 'a')}${it('dots', 'Puntos (mínimo y máximo)', 'p')}${it('tone', 'Tono (contraste, brillo, suavizado)', 'o')}${it('tex', 'Textura (grano y desorden)', 'x')}${it('color', 'Color (modo, claro / oscuro, invertir)', 'l')}<hr>${it('all', 'Todas las propiedades', 't')}`, x, y,
-    v => v === 'all' ? Object.keys(KF_TRACKS).forEach(kfInsert) : kfInsert(v));
+  kfMenu(`<h4>Insertar keyframe</h4>${it('cell', 'Celda (tamaño: se subdivide)', 'c')}${it('angle', 'Ángulo', 'a')}${it('dots', 'Puntos (mínimo y máximo)', 'p')}${it('tone', 'Tono (contraste, brillo, suavizado)', 'o')}${it('tex', 'Textura (grano y desorden)', 'x')}${it('color', 'Color (modo, claro / oscuro, invertir)', 'l')}${it('loupe', 'Lupa (posición, aumento, tamaño, espacio, escala)', 'u')}<hr>${it('all', 'Todas las propiedades', 't')}`, x, y,
+    v => v === 'all' ? Object.keys(KF_TRACKS).filter(tr => tr !== 'loupe' || kfLoupeState()).forEach(kfInsert) : kfInsert(v));
 }
 addEventListener('keydown', e => {
   if (kfMenuEl) {
@@ -880,6 +914,7 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'i' || e.key === 'I') {
     e.preventDefault();
+    if (LP.sel && kfLoupeState()) return kfInsert('loupe'); // (the loupe selected: its keyframe, straight away)
     const f = frame.getBoundingClientRect(), [x, y] = kfMouse && kfMouse[0] >= f.left && kfMouse[0] <= f.right && kfMouse[1] >= f.top && kfMouse[1] <= f.bottom ? kfMouse : [f.left + f.width / 2 - 95, f.top + f.height / 2 - 80];
     kfInsertMenu(x, y);
   } else if ((e.key === 'Delete' || e.key === 'Backspace') && (KF.multi.size || KF.sel) && KF.open) {

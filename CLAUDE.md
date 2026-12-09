@@ -94,7 +94,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   con la rueda: tantas mitades enteras como la razón más cercana a una potencia de 2, y el resto de la razón lo hace la
   celda misma, así llega a la key siguiente sin nada a medias), **Ángulo** (y los cuatro de CMYK), **Puntos** (mínimo y
   máximo), **Tono** (Contraste, Brillo, Suavizado), **Textura** (Grano, Desorden) y **Color** (Un color / CMYK, claro /
-  oscuro, Invertir: un aspecto se funde en el otro; entre claro y oscuro, los mismos puntos con la otra tinta). Curvas
+  oscuro, Invertir: un aspecto se funde en el otro; entre claro y oscuro, los mismos puntos con la otra tinta) y **Lupa**
+  (como en Pixel: I con la lupa seleccionada; snap al medio y Shift también). Curvas
   por tramo, I inserta, con el cabezal sobre una key cambiar un valor la reescribe, arrastrar / caja / Shift / Supr como
   en Pixel. Exporta **MP4** 2K / Full HD (`kfApplyT`, `paintFrame`). El campo suavizado se guarda por desenfoque, en
   octavos de octava (`readField`; antes, uno nuevo por cuadro: medio segundo cada uno). No es la "Separaciones" descartada (esa usaba las tintas de la marca):
@@ -155,7 +156,14 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   por factores; hacia arriba acerca, como el zoom de Pixel); afuera, la rueda hace zoom en la imagen como siempre. Abajo de Aumento, **Tamaño** (×1 a ×4, `LP.ps`): cada partícula de adentro
   se agranda en su propia escala, desde su centro (no es zoom: quedan más juntas); solo en la lupa y sus exportaciones. Y **Espacio entre
   líneas** (25 % a 200 %, `LP.ls`): las líneas de partículas se juntan o se separan desde el medio de la lupa (las
-  partículas no cambian de tamaño ni de lugar a lo largo de su línea). Los tres sliders, en una grilla alineada. **La lupa está atada a la Partícula**: adentro, cada píxel es la
+  partículas no cambian de tamaño ni de lugar a lo largo de su línea). Los tres sliders, en una grilla alineada.
+  **Seleccionada** (al apoyarla o al apretarla; un clic en otro lugar del cuadro la deselecciona; la timeline y el panel
+  no) muestra sus manejadores. **Al arrastrarla, su centro se pega a las líneas del medio del cuadro** (horizontal y
+  vertical, a menos de 8 px, con una guía violeta), y **con Shift se mueve en un solo eje** (el que más se movió desde
+  que la apretaste). **I con la lupa seleccionada** pone un keyframe en la pista **Lupa** de la timeline (también en el
+  menú de I, con la U): posición, Aumento, Tamaño, Espacio entre líneas y su tamaño (`kfLoupeState`; Aumento y tamaño
+  van parejos en escala, el resto en línea recta); con el cabezal sobre una key, mover o cambiar la lupa la reescribe, y
+  el video la sigue. Todo igual en la lupa de Halftone. **La lupa está atada a la Partícula**: adentro, cada píxel es la
   partícula elegida en su unidad más chica, subdividida del todo (`g = 0`, sea cual sea el zoom; `loupeIn` en `draw`): con
   Option A, su trama de semitono; con Option B, el racimo abierto; con Plano, el punto. (Antes era siempre la trama de
   Halftone, `PrismSprite.halftone`, con celdas de ~3 px: la que sigue usando la lupa de Halftone.) Apoyada, es parte de la
@@ -167,7 +175,7 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Timeline
 
 - Pistas: Rotación, Posición, Zoom, Forma (morph entre modelos), Profundidad, Tamaño del píxel y Color (una pista
-  Reveal para el morph de las partículas se probó y se sacó a pedido: "está bien raro"). Curvas por tramo: Suave, Lineal, Entrada, Salida, Constante.
+  Reveal para el morph de las partículas se probó y se sacó a pedido: "está bien raro"). Curvas por tramo: Suave, Lineal, Entrada, Salida, Constante. Y **Lupa** (la lupa apoyada; ver Lupa).
 - **Morph** (Forma): los píxeles se reutilizan (pares por transporte óptimo); Giro (180° por defecto, sigue la curva
   del tramo y nada más), Dispersión y Ruido. Para mantener una forma quieta: dos keyframes iguales con curva Constante.
 - Se pega a los keyframes puestos; con Shift, a las marcas de la regla. Selección por caja para mover o borrar varios.
