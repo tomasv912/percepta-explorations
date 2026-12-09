@@ -137,7 +137,7 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
 .kf-tab:hover { background: var(--fill); }
 .kf-tab b { font: 600 10px var(--mono); padding: 1px 5px; border-radius: 4px; background: var(--fill); color: var(--text-2); }
 .kf { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: var(--kfh); display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--line); font: 12px var(--font); color: var(--text); user-select: none; }
-main.kf-open { --kfh: 275px; }
+main.kf-open { --kfh: 350px; }
 main.kf-open .kf-tab { display: none; }
 main.kf-open { padding-bottom: var(--kfh); }
 .kf-head select#kf-fmt { width: 80px; }
@@ -156,15 +156,15 @@ main.kf-open { padding-bottom: var(--kfh); }
 .kf-head { gap: 6px !important; }
 .kf-head input#kf-dur { width: 44px; }
 .kf-head .sp { flex: 1; }
-.kf-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 92px 1fr; }
-.kf-names { display: grid; grid-template-rows: 22px repeat(7, 1fr); border-right: 1px solid var(--line); color: var(--text-2); }
-.kf-names span { display: flex; align-items: center; padding: 0 12px; }
+.kf-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 112px 1fr; }
+.kf-names { display: grid; grid-template-rows: 22px repeat(11, minmax(0, 1fr)); border-right: 1px solid var(--line); color: var(--text-2); }
+.kf-names span { display: flex; align-items: center; min-height: 0; overflow: hidden; white-space: nowrap; padding: 0 12px; }
 .kf-area { position: relative; margin: 0 18px; touch-action: none; }
 .kf-ruler { position: absolute; left: 0; right: 0; top: 0; height: 22px; cursor: ew-resize; border-bottom: 1px solid var(--line); }
 .kf-ruler i { position: absolute; top: 12px; width: 1px; height: 9px; background: var(--line); }
 .kf-ruler i.s { top: 6px; height: 15px; background: var(--text-3); }
 .kf-ruler em { position: absolute; top: 2px; transform: translateX(4px); font: normal 9px var(--mono); color: var(--text-3); }
-.kf-rows { position: absolute; left: 0; right: 0; top: 22px; bottom: 0; display: grid; grid-template-rows: repeat(7, 1fr); }
+.kf-rows { position: absolute; left: 0; right: 0; top: 22px; bottom: 0; display: grid; grid-template-rows: repeat(11, minmax(0, 1fr)); }
 .kf-row { position: relative; cursor: ew-resize; }
 .kf-row::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); }
 .kf-row .seg { position: absolute; top: 50%; height: 1px; background: var(--text-3); }
@@ -212,10 +212,10 @@ main.kf-open { padding-bottom: var(--kfh); }
         <button class="ic" id="kf-fold" title="Plegar la línea de tiempo" aria-label="Plegar la línea de tiempo"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg></button>
       </div>
       <div class="kf-body">
-        <div class="kf-names"><span></span><span>Celda</span><span>Ángulo</span><span>Puntos</span><span>Tono</span><span>Textura</span><span>Color</span><span>Lupa</span></div>
+        <div class="kf-names"><span></span><span>Celda</span><span>Ángulo</span><span>Puntos</span><span>Tono</span><span>Textura</span><span>Color</span><span>Lupa posición</span><span>Lupa aumento</span><span>Lupa tamaño</span><span>Lupa espacio</span><span>Lupa escala</span></div>
         <div class="kf-area" id="kf-area">
           <div class="kf-ruler" id="kf-ruler"></div>
-          <div class="kf-rows" id="kf-rows"><div class="kf-row" data-track="cell"></div><div class="kf-row" data-track="angle"></div><div class="kf-row" data-track="dots"></div><div class="kf-row" data-track="tone"></div><div class="kf-row" data-track="tex"></div><div class="kf-row" data-track="color"></div><div class="kf-row" data-track="loupe"></div></div>
+          <div class="kf-rows" id="kf-rows"><div class="kf-row" data-track="cell"></div><div class="kf-row" data-track="angle"></div><div class="kf-row" data-track="dots"></div><div class="kf-row" data-track="tone"></div><div class="kf-row" data-track="tex"></div><div class="kf-row" data-track="color"></div><div class="kf-row" data-track="lPos"></div><div class="kf-row" data-track="lMag"></div><div class="kf-row" data-track="lSize"></div><div class="kf-row" data-track="lSpace"></div><div class="kf-row" data-track="lScale"></div></div>
           <div class="kf-play" id="kf-play"></div>
         </div>
       </div>
@@ -481,8 +481,9 @@ view.addEventListener('wheel', e => {
 // inside it), without the cross and the slider.
 const LOUPE_PX = 170, LOUPE_CELL = 3; // (its size, and the screen's cells, in pixels of a 170 px loupe)
 const LP = { on: false, at: null, r: 0, mag: 6, ps: 1, ls: 1, sel: false, only: false };
-let loupeShow = () => {};
-const loupeKey = () => kfAutoKey(); // (a change of the loupe, with the playhead on its key, rewrites it) // (the loupe's sliders, showing LP: after a keyframe sets it) // (only: the Lupa toggle, the screen only inside it)
+// (only: the Lupa toggle, the screen only inside it)
+let loupeShow = () => {}; // (the loupe's sliders, showing LP: after a keyframe sets it)
+const loupeKey = () => kfAutoKey(); // (a change of the loupe, with the playhead on its key, rewrites it)
 const loupeOnly = () => LP.on && LP.only;
 // Aumento's slider: 1.25, 1.5 and 2 as stops (the slider's -2, 0 and 2), then continuous up to 48 as before
 const MAG_MIN = 1.25, magOfSlider = u => u >= 2 ? u : u < -1 ? 1.25 : u < 1 ? 1.5 : 2, sliderOfMag = m => m >= 2 ? m : m < 1.375 ? -2 : m < 1.75 ? 0 : 2; // (ps: Tamaño, each dot's own scale inside it; ls: Espacio entre líneas)
@@ -746,8 +747,25 @@ addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])][0
 // value eases on the curve of that stretch (its button in the middle: Suave, Lineal, Entrada suave, Salida suave,
 // Constante). I opens the menu to insert a key at the playhead with the screen as it is now; with the playhead on a
 // key, changing a value rewrites it. The video (MP4, 2K or Full HD) follows the timeline.
-const KF = { dur: 5, t: 0, cell: [], angle: [], dots: [], tone: [], tex: [], color: [], loupe: [], multi: new Set(), sel: null, playing: false, open: false };
-const KF_TRACKS = { cell: 'celda', angle: 'ángulo', dots: 'puntos', tone: 'tono', tex: 'textura', color: 'color', loupe: 'lupa' };
+// The Lupa's tracks, each on its own (I with the loupe selected opens their menu): its place, Aumento, Tamaño, Espacio
+// entre líneas and Escala (the loupe's own size). Aumento and Escala move evenly in scale (×2 → ×8 passes ×4 halfway),
+// the rest in a straight line. They key and play only while the loupe is set down.
+const LOUPE_TR = {
+  lPos: { name: 'posición de la lupa', row: 'Lupa posición', item: 'Posición', key: 'p', get: () => [LP.at[0], LP.at[1]], set: v => { LP.at = [v[0], v[1]]; } },
+  lMag: { name: 'aumento de la lupa', row: 'Lupa aumento', item: 'Aumento', key: 'a', log: true, get: () => [LP.mag], set: v => { LP.mag = v[0]; } },
+  lSize: { name: 'tamaño en la lupa', row: 'Lupa tamaño', item: 'Tamaño (de cada punto)', key: 's', get: () => [LP.ps], set: v => { LP.ps = v[0]; } },
+  lSpace: { name: 'espacio entre líneas de la lupa', row: 'Lupa espacio', item: 'Espacio entre líneas', key: 'e', get: () => [LP.ls], set: v => { LP.ls = v[0]; } },
+  lScale: { name: 'escala de la lupa', row: 'Lupa escala', item: 'Escala (el tamaño de la lupa)', key: 'r', log: true, get: () => [LP.r], set: v => { LP.r = v[0]; } },
+};
+const loupeSet = () => !!(LP.on && LP.at);
+const loupeLerp = (tr, a, b, e) => a.map((x, j) => LOUPE_TR[tr].log ? x * (b[j] / x) ** e : x + (b[j] - x) * e);
+const LOUPE_NAMES = Object.fromEntries(Object.entries(LOUPE_TR).map(([k, d]) => [k, d.name]));
+const KF = { dur: 5, t: 0, cell: [], angle: [], dots: [], tone: [], tex: [], color: [], lPos: [], lMag: [], lSize: [], lSpace: [], lScale: [], multi: new Set(), sel: null, playing: false, open: false };
+const KF_TRACKS = { cell: 'celda', angle: 'ángulo', dots: 'puntos', tone: 'tono', tex: 'textura', color: 'color', ...LOUPE_NAMES };
+// the timeline's clipboard (Ctrl / ⌘ C, V): copies of keys, with their track; Forma's keys share their model
+let kfClip = null;
+const kfClone = (tr, v) => Array.isArray(v) ? v.slice() : tr === 'shape' ? { ...v } : structuredClone(v);
+
 const KF_FIELDS = { angle: ['angle', 'aC', 'aM', 'aY', 'aK'], dots: ['dotMin', 'dotMax'], tone: ['contrast', 'bright', 'smooth'], tex: ['grain', 'jitter'] };
 const EASES = [['inout', 'Suave', u => u * u * (3 - 2 * u)], ['linear', 'Lineal', u => u], ['in', 'Entrada suave', u => u * u * u], ['out', 'Salida suave', u => 1 - (1 - u) ** 3], ['hold', 'Constante', u => u < 1 ? 0 : 1]];
 const easeFn = k => (EASES.find(e => e[0] === k) || EASES[0])[2];
@@ -768,9 +786,7 @@ function kfSpan(K, t) {
   const a = K[i], b = K[i + 1]; return [a, b, easeFn(a.ease)((t - a.t) / ((b.t - a.t) || 1))];
 }
 // what each key holds: the screen as it is now (the cell as it is seen, the wheel's part way halvings counted in)
-// (Lupa: its place, Aumento, Tamaño, Espacio entre líneas and its size; none while it isn't set down)
-const kfLoupeState = () => LP.on && LP.at ? [LP.at[0], LP.at[1], LP.mag, LP.ps, LP.ls, LP.r] : null;
-const kfStateOf = tr => tr === 'loupe' ? kfLoupeState() : tr === 'cell' ? [S.cell * 2 ** -sub] : tr === 'color' ? { mode: S.mode, dark: S.dark, invert: S.invert } : KF_FIELDS[tr].map(f => S[f]);
+const kfStateOf = tr => LOUPE_TR[tr] ? (loupeSet() ? LOUPE_TR[tr].get() : null) : tr === 'cell' ? [S.cell * 2 ** -sub] : tr === 'color' ? { mode: S.mode, dark: S.dark, invert: S.invert } : KF_FIELDS[tr].map(f => S[f]);
 // The screen at time t, into S. Celda: from one key's cell to the next's by whole halvings, as the wheel (n of them:
 // the ratio's nearest power of two), every dot splitting into four (or four gathering into one) on the way, the cell
 // itself easing the rest of the way (by the ratio left over), so it lands on the next key's cell with nothing part way.
@@ -785,12 +801,8 @@ function kfApplyT(t) {
     if (!KF[tr].length) continue;
     const [a, b, e] = kfSpan(KF[tr], t); KF_FIELDS[tr].forEach((f, j) => S[f] = a.v[j] + (b.v[j] - a.v[j]) * e);
   }
-  // Lupa (set down): its place and the sliders in a straight line, Aumento and its size evenly in scale (×2 → ×8
-  // passes ×4 halfway), as Pixel's zoom
-  if (KF.loupe.length && LP.on && LP.at) {
-    const [a, b, e] = kfSpan(KF.loupe, t), lin = i => a.v[i] + (b.v[i] - a.v[i]) * e, log = i => a.v[i] * (b.v[i] / a.v[i]) ** e;
-    LP.at = [lin(0), lin(1)]; LP.mag = log(2); LP.ps = lin(3); LP.ls = lin(4); LP.r = log(5);
-  }
+  // the Lupa's tracks (set down)
+  if (loupeSet()) for (const tr of Object.keys(LOUPE_TR)) if (KF[tr].length) { const [a, b, e] = kfSpan(KF[tr], t); LOUPE_TR[tr].set(loupeLerp(tr, a.v, b.v, e)); }
   kfMix = null;
   if (KF.color.length) {
     const [a, b, e] = kfSpan(KF.color, t), same = JSON.stringify(a.v) === JSON.stringify(b.v);
@@ -862,7 +874,7 @@ function kfSeek(t) {
   window.PerceptaDialPull?.(); // (the dials show the moment)
 }
 function kfInsert(track) {
-  if (track === 'loupe' && !kfLoupeState()) return toast('Apoyá la lupa para ponerle keyframes.');
+  if (LOUPE_TR[track] && !loupeSet()) return toast('Apoyá la lupa para ponerle keyframes.');
   const t = KF.t, K = KF[track], v = kfStateOf(track), same = K.find(k => Math.abs(k.t - t) < 1e-3);
   if (same) same.v = v; else { K.push({ t, v, ease: 'inout' }); K.sort((a, b) => a.t - b.t); }
   KF.sel = { tr: track, k: same || K.find(k => Math.abs(k.t - t) < 1e-3) }; KF.multi = new Set([KF.sel.k]);
@@ -896,9 +908,16 @@ let kfMouse = null;
 addEventListener('pointermove', e => { kfMouse = [e.clientX, e.clientY]; });
 function kfInsertMenu(x, y) {
   const it = (v, label, key) => `<button role="menuitem" data-v="${v}" data-key="${key}">${label}<kbd>${key.toUpperCase()}</kbd></button>`;
-  kfMenu(`<h4>Insertar keyframe</h4>${it('cell', 'Celda (tamaño: se subdivide)', 'c')}${it('angle', 'Ángulo', 'a')}${it('dots', 'Puntos (mínimo y máximo)', 'p')}${it('tone', 'Tono (contraste, brillo, suavizado)', 'o')}${it('tex', 'Textura (grano y desorden)', 'x')}${it('color', 'Color (modo, claro / oscuro, invertir)', 'l')}${it('loupe', 'Lupa (posición, aumento, tamaño, espacio, escala)', 'u')}<hr>${it('all', 'Todas las propiedades', 't')}`, x, y,
-    v => v === 'all' ? Object.keys(KF_TRACKS).filter(tr => tr !== 'loupe' || kfLoupeState()).forEach(kfInsert) : kfInsert(v));
+  kfMenu(`<h4>Insertar keyframe</h4>${it('cell', 'Celda (tamaño: se subdivide)', 'c')}${it('angle', 'Ángulo', 'a')}${it('dots', 'Puntos (mínimo y máximo)', 'p')}${it('tone', 'Tono (contraste, brillo, suavizado)', 'o')}${it('tex', 'Textura (grano y desorden)', 'x')}${it('color', 'Color (modo, claro / oscuro, invertir)', 'l')}${it('loupe', 'Lupa (todas sus propiedades)', 'u')}<hr>${it('all', 'Todas las propiedades', 't')}`, x, y,
+    v => v === 'loupe' ? kfLoupeAll() : v === 'all' ? Object.keys(KF_TRACKS).filter(tr => !LOUPE_TR[tr] || loupeSet()).forEach(kfInsert) : kfInsert(v));
 }
+// I with the loupe selected: a menu of its own tracks, each on its own, or all of them at once
+function kfLoupeMenu(x, y) {
+  const it = (v, label, key) => `<button role="menuitem" data-v="${v}" data-key="${key}">${label}<kbd>${key.toUpperCase()}</kbd></button>`;
+  kfMenu(`<h4>Keyframes de la lupa</h4>${Object.entries(LOUPE_TR).map(([tr, d]) => it(tr, d.item, d.key)).join('')}<hr>${it('loupe', 'Todas las de la lupa', 't')}`, x, y, v => v === 'loupe' ? kfLoupeAll() : kfInsert(v));
+}
+function kfLoupeAll() { if (!loupeSet()) return toast('Apoyá la lupa para ponerle keyframes.'); Object.keys(LOUPE_TR).forEach(kfInsert); toast(`Keyframes de la lupa en ${KF.t.toFixed(2)} s`); }
+
 addEventListener('keydown', e => {
   if (kfMenuEl) {
     const m = kfMenuEl, bs = [...m.querySelectorAll('button')], i = bs.indexOf(document.activeElement), hot = bs.find(b => b.dataset.key === e.key.toLowerCase());
@@ -910,13 +929,35 @@ addEventListener('keydown', e => {
     e.preventDefault(); e.stopImmediatePropagation(); return;
   }
   if (e.target.closest('input, textarea, select')) return;
+  // Ctrl / ⌘ C copies the selected keyframes, Ctrl / ⌘ V pastes them at the playhead (each on its own track, at the
+  // same distances from one another; a key already at that time is replaced). The pasted ones end up selected.
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'c' || e.key === 'C' || e.key === 'v' || e.key === 'V') && KF.open && !e.target.closest('input, textarea, select')) {
+    const copy = e.key === 'c' || e.key === 'C';
+    if (copy) {
+      const sel = new Set(KF.multi); if (KF.sel) sel.add(KF.sel.k);
+      const items = [...sel].map(k => ({ tr: kfTrackOf(k), k })).filter(g => g.tr);
+      if (!items.length) return;
+      e.preventDefault(); kfClip = items.map(({ tr, k }) => ({ tr, t: k.t, v: kfClone(tr, k.v), ease: k.ease }));
+      toast(kfClip.length > 1 ? `${kfClip.length} keyframes copiados` : 'Keyframe copiado');
+    } else if (kfClip?.length) {
+      e.preventDefault();
+      const t0 = Math.min(...kfClip.map(c => c.t)), pasted = new Set();
+      for (const c of kfClip) {
+        const t = Math.min(KF.dur, KF.t + c.t - t0), K = KF[c.tr], same = K.find(k => Math.abs(k.t - t) < 1e-3), v = kfClone(c.tr, c.v);
+        if (same) { same.v = v; same.ease = c.ease; same.cache = null; pasted.add(same); }
+        else { const k = { t, v, ease: c.ease }; K.push(k); K.sort((a, b) => a.t - b.t); pasted.add(k); }
+      }
+      KF.multi = pasted; KF.sel = null; kfDraw(); kfSeek(KF.t); 
+      toast(pasted.size > 1 ? `${pasted.size} keyframes pegados en ${KF.t.toFixed(2)} s` : `Keyframe pegado en ${KF.t.toFixed(2)} s`);
+    }
+    return;
+  }
   if ((e.key === 'a' || e.key === 'A') && (e.metaKey || e.ctrlKey) && KF.open) { e.preventDefault(); KF.multi = new Set(Object.keys(KF_TRACKS).flatMap(tr => KF[tr])); kfDraw(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'i' || e.key === 'I') {
     e.preventDefault();
-    if (LP.sel && kfLoupeState()) return kfInsert('loupe'); // (the loupe selected: its keyframe, straight away)
     const f = frame.getBoundingClientRect(), [x, y] = kfMouse && kfMouse[0] >= f.left && kfMouse[0] <= f.right && kfMouse[1] >= f.top && kfMouse[1] <= f.bottom ? kfMouse : [f.left + f.width / 2 - 95, f.top + f.height / 2 - 80];
-    kfInsertMenu(x, y);
+    if (LP.sel && loupeSet()) kfLoupeMenu(x, y); else kfInsertMenu(x, y); // (the loupe selected: the menu of its tracks)
   } else if ((e.key === 'Delete' || e.key === 'Backspace') && (KF.multi.size || KF.sel) && KF.open) {
     e.preventDefault(); const gone = new Set(KF.multi); if (KF.sel) gone.add(KF.sel.k);
     for (const tr of Object.keys(KF_TRACKS)) KF[tr] = KF[tr].filter(k => !gone.has(k));

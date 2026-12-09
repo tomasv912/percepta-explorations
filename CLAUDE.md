@@ -160,10 +160,11 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   **Seleccionada** (al apoyarla o al apretarla; un clic en otro lugar del cuadro la deselecciona; la timeline y el panel
   no) muestra sus manejadores. **Al arrastrarla, su centro se pega a las líneas del medio del cuadro** (horizontal y
   vertical, a menos de 8 px, con una guía violeta), y **con Shift se mueve en un solo eje** (el que más se movió desde
-  que la apretaste). **I con la lupa seleccionada** pone un keyframe en la pista **Lupa** de la timeline (también en el
-  menú de I, con la U): posición, Aumento, Tamaño, Espacio entre líneas y su tamaño (`kfLoupeState`; Aumento y tamaño
-  van parejos en escala, el resto en línea recta); con el cabezal sobre una key, mover o cambiar la lupa la reescribe, y
-  el video la sigue. Todo igual en la lupa de Halftone. **La lupa está atada a la Partícula**: adentro, cada píxel es la
+  que la apretaste). **I con la lupa seleccionada** abre el menú **Keyframes de la lupa**: cada propiedad en su pista,
+  por separado (**Lupa posición**, **aumento**, **tamaño**, **espacio**, **escala** —el tamaño de la lupa—; `LOUPE_TR`)
+  o **Todas las de la lupa** (T); en el menú general de I, "Lupa (todas sus propiedades)" con la U. Aumento y escala van
+  parejos en escala, el resto en línea recta; con el cabezal sobre una key, mover o cambiar la lupa la reescribe, y el
+  video la sigue. Todo igual en la lupa de Halftone. **La lupa está atada a la Partícula**: adentro, cada píxel es la
   partícula elegida en su unidad más chica, subdividida del todo (`g = 0`, sea cual sea el zoom; `loupeIn` en `draw`): con
   Option A, su trama de semitono; con Option B, el racimo abierto; con Plano, el punto. (Antes era siempre la trama de
   Halftone, `PrismSprite.halftone`, con celdas de ~3 px: la que sigue usando la lupa de Halftone.) Apoyada, es parte de la
@@ -179,6 +180,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 - **Morph** (Forma): los píxeles se reutilizan (pares por transporte óptimo); Giro (180° por defecto, sigue la curva
   del tramo y nada más), Dispersión y Ruido. Para mantener una forma quieta: dos keyframes iguales con curva Constante.
 - Se pega a los keyframes puestos; con Shift, a las marcas de la regla. Selección por caja para mover o borrar varios.
+  **Ctrl / ⌘ C** copia los keyframes elegidos y **Ctrl / ⌘ V** los pega en el cabezal (cada uno en su pista, a las mismas
+  distancias; reemplaza uno que ya esté en ese tiempo; quedan elegidos los pegados), en Pixel y en Halftone (`kfClip`).
+  Columna de nombres de 112 px, sin cortar en dos líneas; la barra de animación nunca baja de la timeline (`placeBar`).
 - Videos 2K / Full HD (**sin 4K**, se sacó a pedido), MP4 / GIF / PNG; la exportación sigue la timeline. Cada cuadro
   se calcula una sola vez (el recorte de las animaciones en loop sale de los píxeles en reposo más su margen, no de un
   recorrido previo de todos los cuadros); las animaciones en loop salen en 2K.
