@@ -121,8 +121,10 @@ footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-d
 .loupe-h { position: absolute; left: 0; top: 0; z-index: 5; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 1px 4px rgb(0 0 0 / .15); touch-action: none; }
 .loupe-h:hover, .loupe-h.on { background: var(--text); }
 .loupe-h[data-d="0"], .loupe-h[data-d="2"] { cursor: ew-resize; } .loupe-h[data-d="1"], .loupe-h[data-d="3"] { cursor: ns-resize; }
-.loupe-zoom { position: absolute; left: 0; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; white-space: nowrap; padding: 6px 10px; border-radius: 10px; background: var(--surface); color: var(--text-2); font-size: 12px; box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .08); }
-.loupe-zoom input { width: 110px; accent-color: var(--text); } .loupe-zoom output { min-width: 32px; color: var(--text); font-variant-numeric: tabular-nums; }
+/* (a grid: the rows' labels, sliders and values in columns, so the sliders line up) */
+.loupe-zoom label { display: contents; }
+.loupe-zoom { position: absolute; left: 0; top: 0; z-index: 5; display: grid; grid-template-columns: auto 110px auto; align-items: center; gap: 4px 8px; white-space: nowrap; padding: 6px 10px; border-radius: 10px; background: var(--surface); color: var(--text-2); font-size: 12px; box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .08); }
+.loupe-zoom input { width: 110px; accent-color: var(--text); } .loupe-zoom output { min-width: 40px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
 .view { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
 /* Keyframes: a timeline docked under the picture, folded away until it is opened or gets keys */
 .kf-tab { position: absolute; right: 14px; bottom: 14px; z-index: 2; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .06); font: 500 12px var(--font); cursor: pointer; }
@@ -453,7 +455,8 @@ view.addEventListener('wheel', e => {
   e.preventDefault();
   const lo = Math.log2(S.cell / 120), hi = Math.log2(S.cell / 2);
   if (performance.now() - subIdle > 160) subBase = Math.round(subTo); // (a new turn: from the step it is on)
-  subTo = clamp(subTo + e.deltaY * .004, lo, hi); subIdle = performance.now();
+  // (up zooms in, as Pixel's wheel: the dots split; down, they join)
+  subTo = clamp(subTo - e.deltaY * .004, lo, hi); subIdle = performance.now();
   if (!subRaf) subRaf = requestAnimationFrame(subTick);
 }, { passive: false });
 
@@ -465,7 +468,7 @@ view.addEventListener('wheel', e => {
 // picture (LP.at, LP.r in the design's pixels): every export draws it (PNG, JPG, the video; the SVG as a picture
 // inside it), without the cross and the slider.
 const LOUPE_PX = 170, LOUPE_CELL = 3; // (its size, and the screen's cells, in pixels of a 170 px loupe)
-const LP = { on: false, at: null, r: 0, mag: 6 };
+const LP = { on: false, at: null, r: 0, mag: 6, ps: 1, ls: 1 }; // (ps: Tamaño, each dot's own scale inside it; ls: Espacio entre líneas)
 let viewK = 1, loupeMouse = null, loupeCv = null, loupeBuf = null, loupeUI = null, loupeDrag = null;
 const htUnits = new Map();
 // a dot of radius 100 as the screen, n halvings deep (scaled to each dot's size). n goes part way too (in 32nds, kept
@@ -480,9 +483,11 @@ function loupeImage(cx, cy, r, S2) {
   for (const L of plan.layers) {
     const d = L.dots, P = new Path2D();
     for (let q = 0; q < d.length; q += 3) {
-      const z = d[q + 2], m = z / 2 + R; if (Math.abs(d[q] - cx) > m || Math.abs(d[q + 1] - cy) > m) continue;
-      const X = S2 / 2 + (d[q] - cx) * sc, Y = S2 / 2 + (d[q + 1] - cy) * sc, Z = z * sc;
-      const n = Math.max(0, Math.min(5, Math.log2(Z / .95 / cell))), u = htUnit(n), k = Z / 200;
+      // Tamaño grows each dot around its own middle (its screen with it: the same subdivision, larger); Espacio entre
+      // líneas moves each dot up or down from the loupe's middle (the rows come closer or spread). Neither zooms.
+      const z = d[q + 2], m = z * LP.ps / 2 + R; if (Math.abs(d[q] - cx) > m || Math.abs(d[q + 1] - cy) * LP.ls > m) continue;
+      const X = S2 / 2 + (d[q] - cx) * sc, Y = S2 / 2 + (d[q + 1] - cy) * sc * LP.ls, Z = z * sc;
+      const n = Math.max(0, Math.min(5, Math.log2(Z / .95 / cell))), u = htUnit(n), k = Z * LP.ps / 200;
       for (const e of u) { const a = X + e[0] * k, b = Y + e[1] * k, h = e[2] * k / 2; P.moveTo(a + h, b); P.arc(a, b, h, 0, Math.PI * 2); }
     }
     x.globalCompositeOperation = plan.multiply ? 'multiply' : 'source-over'; x.fillStyle = L.color; x.fill(P);
@@ -540,16 +545,24 @@ function loupePaint() {
   loupeUI = document.createElement('div'); loupeUI.className = 'loupe-ui'; loupeUI.hidden = true;
   loupeUI.innerHTML = '<button class="loupe-x" title="Salir de la lupa" aria-label="Salir de la lupa"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>'
     + [0, 1, 2, 3].map(d => `<span class="loupe-h" data-d="${d}" title="Arrastrá para agrandar o achicar la lupa"></span>`).join('')
-    + '<label class="loupe-zoom" title="Cuánto agranda la lupa">Aumento <input type="range" min="2" max="48" step="0.1" aria-label="Aumento"><output></output></label>';
+    + '<div class="loupe-zoom"><label title="Cuánto agranda la lupa">Aumento <input class="lz-mag" type="range" min="2" max="48" step="0.1" aria-label="Aumento"><output class="lz-mag"></output></label>'
+    + '<label title="El tamaño de cada punto adentro de la lupa, en su propia escala (no hace zoom)">Tamaño <input class="lz-ps" type="range" min="1" max="4" step="0.05" aria-label="Tamaño de cada punto"><output class="lz-ps"></output></label>'
+    + '<label title="El espacio entre las líneas de puntos adentro de la lupa (no hace zoom: los puntos no cambian)">Espacio entre líneas <input class="lz-ls" type="range" min="0.25" max="2" step="0.05" aria-label="Espacio entre líneas"><output class="lz-ls"></output></label></div>';
   frame.appendChild(loupeUI);
   for (const t of ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel']) loupeUI.addEventListener(t, e => e.stopPropagation());
-  const zr = loupeUI.querySelector('input'), zo = loupeUI.querySelector('output');
+  const zr = loupeUI.querySelector('input.lz-mag'), zo = loupeUI.querySelector('output.lz-mag');
+  // Tamaño and Espacio entre líneas: as in Pixel, only inside the loupe (and its exports), never the picture
+  const pr = loupeUI.querySelector('input.lz-ps'), po = loupeUI.querySelector('output.lz-ps');
+  const pShow = () => { pr.value = LP.ps; po.textContent = '×' + (+LP.ps).toFixed(2).replace(/\.?0+$/, ''); };
+  pShow(); pr.addEventListener('input', () => { LP.ps = +pr.value; pShow(); loupePaint(); });
+  const lr = loupeUI.querySelector('input.lz-ls'), lo = loupeUI.querySelector('output.lz-ls');
+  const lShow = () => { lr.value = LP.ls; lo.textContent = Math.round(LP.ls * 100) + ' %'; };
+  lShow(); lr.addEventListener('input', () => { LP.ls = +lr.value; lShow(); loupePaint(); });
   const zShow = () => { zr.value = LP.mag; zo.textContent = '×' + (+LP.mag).toFixed(1).replace('.0', ''); };
   zShow(); zr.addEventListener('input', () => { LP.mag = magTo = +zr.value; zShow(); loupePaint(); });
   // With the pointer on the loupe, the wheel zooms what is inside it, and only that (not the picture's whole screen): Aumento
   // follows the wheel (eased, by factors: each notch the same step at any Aumento), and the dots inside subdivide as
-  // they grow (each dot's screen splits by halvings, part way while it zooms). Down zooms in, as the wheel splits the
-  // picture's dots. (Up to ×48 here, deeper than Pixel's ×16: the wheel is how one goes in.)
+  // they grow (each dot's screen splits by halvings, part way while it zooms). Up zooms in, as in Pixel. (Up to ×48 here, deeper than Pixel's ×16: the wheel is how one goes in.)
   let magTo = LP.mag, magRaf = 0;
   const magTick = () => {
     const d = magTo - LP.mag; LP.mag = Math.abs(d) < .005 ? magTo : LP.mag + d * .25; zShow(); loupePaint();
@@ -560,7 +573,7 @@ function loupePaint() {
   view.addEventListener('wheel', e => {
     if (!LP.on || !overLoupe(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    magTo = Math.min(48, Math.max(2, magTo * 2 ** (e.deltaY * .0025)));
+    magTo = Math.min(48, Math.max(2, magTo * 2 ** (-e.deltaY * .0025))); // (up zooms in, as in Pixel)
     if (!magRaf) magRaf = requestAnimationFrame(magTick);
   }, { capture: true, passive: false });
   loupeUI.querySelector('.loupe-x').addEventListener('click', () => { lupaOff(); toast('Lupa apagada'); });

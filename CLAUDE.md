@@ -64,8 +64,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   blanco), va sobre papel negro, con Invertir y en oscuro (#FAFAFA sobre #111111); si es **oscuro**, sobre papel blanco,
   sin Invertir y en claro: nunca queda vacía (antes, un SVG blanco sobre el papel blanco no daba ningún punto). Después
   se puede cambiar a mano (`lookOf`, `image.paper`).
-  **La rueda subdivide**: hacia abajo, cada punto se parte en cuatro (sus cuartos de celda: la celda a la mitad), que
-  salen de su lugar al de cada uno y toman su propio tamaño; hacia arriba, cada cuatro se juntan en uno. Sigue a la
+  **La rueda subdivide**: hacia arriba (acercarse, como en Pixel), cada punto se parte en cuatro (sus cuartos de celda: la celda a la mitad), que
+  salen de su lugar al de cada uno y toman su propio tamaño; hacia abajo, cada cuatro se juntan en uno. Sigue a la
   rueda (suavizado, lineal) y al soltarla se asienta en la mitad o el doble entero: Tamaño de la celda queda en ese valor (2 a
   120 px). **Cada giro avanza al menos un nivel** hacia su lado (redondear al más cercano hacía un "amague": un giro corto
   partía los puntos a medias y los volvía), y **al asentarse no se redibuja nada**: el grano y el desorden dependen solo
@@ -83,8 +83,9 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   **Lupa** (barra izquierda, la misma de Pixel: mismo botón, vidrio, clic para apoyarla, arrastrar, cruz, Aumento ×6):
   cada punto de la trama, agrandado, es la trama de Halftone de su disco (`PrismSprite.halftone`; carga
   `prism-sprite.js`); apoyada sale en PNG, JPG y video, y en el SVG como una imagen adentro (`loupeExport`, `loupeOnto`).
-  **Con el puntero sobre la lupa, la rueda hace zoom solo adentro de ella** (apoyada, afuera subdivide como siempre; tiene los mismos manejadores de tamaño que la de Pixel) (no subdivide el cuadro entero): Aumento sigue a la
-  rueda (suavizado, por factores; hacia abajo acerca, ×2 a **×48**, más que el ×16 de Pixel) y los puntos de adentro se
+  **Con el puntero sobre la lupa, la rueda hace zoom solo adentro de ella** (apoyada, afuera subdivide como siempre; tiene los mismos manejadores de tamaño que la de Pixel) (no subdivide el cuadro entero). Abajo de Aumento, **Tamaño** y **Espacio entre líneas**, como en Pixel (`LP.ps`,
+  `LP.ls`: cada punto con su trama, más grande desde su centro; las líneas más juntas o separadas). Aumento sigue a la
+  rueda (suavizado, por factores; hacia arriba acerca, como en Pixel, ×2 a **×48**, más que el ×16 de Pixel) y los puntos de adentro se
   subdividen a medida que crecen, de a poco (la trama de cada punto con niveles a medias, en 32 avos, sin saltos).
   **Timeline** (la de Pixel, para videos): pistas **Celda** (entre dos keys los puntos se subdividen o se juntan como
   con la rueda: tantas mitades enteras como la razón más cercana a una potencia de 2, y el resto de la razón lo hace la
