@@ -340,13 +340,19 @@ function tone(f, ch, x, y) {
 // has in the grid of half the cell): so the dots a split ends on are exactly those of the new cell size at rest.
 // (Linear: on a smooth step the first and last bit of every turn of the wheel barely moved anything.)
 let sub = 0, subTo = 0;
-// One level past the finest screen (a cell under 2 px) is the picture itself: zooming in from the finest cell, the
-// original fades in over the dots (its own colours, no screen); out of it, the dots come back. Past the finest cell,
-// sub is that fade (origMix, 0 to 1): the screen stays at its finest level (subHT) while the picture crosses over it.
+// One level past the finest screen (a cell under 2 px) is the picture itself. On the way there nothing fades: every dot
+// grows until it covers its cell, and what shows inside the dots is the picture (the dots are windows onto it, their
+// ink turning into its colours over the first half), so the paper between them closes and what is left is the
+// original, exactly (no jump at the end). Out of it, the dots shrink back. Past the finest cell, sub is that growth
+// (origMix, 0 to 1): the screen stays at its finest level (subHT). (A cross-fade, picture over the dots, was tried:
+// it read as a fade, with a small jump.)
 const subFine = () => Math.floor(Math.log2(S.cell / 2) + 1e-9); // (how many halvings the cell has left before 2 px)
 const subHT = () => Math.min(sub, subFine()), origMix = () => clamp(sub - subFine(), 0, 1);
 function screen(f0, ch, angle, k) {
   const hs = subHT(), out = [], n = Math.floor(hs + 1e-9), fr = hs - n, C = S.cell * 2 ** -n, e = fr;
+  // (on the way to the picture: g, how far each dot has grown to cover its cell, cover being the size that does it
+  // for the shape; Desorden goes as it grows, so the windows close on the grid)
+  const m = origMix(), g = m * m * (3 - 2 * m), cover = C * ({ circle: 1.42, square: 1.14, line: 1.3 }[S.shape] || 1.6) + .3;
   const f = readField(C), f2 = fr < 1e-4 ? f : readField(C / 2);
   const th = angle * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), cx = f.W / 2, cy = f.H / 2, N = Math.ceil(Math.hypot(f.W, f.H) / 2 / C) + 1;
   // a dot of the grid of cell c (level L: its own grain and place, the same at whatever moment it shows), at grid
@@ -361,10 +367,10 @@ function screen(f0, ch, angle, k) {
     // Grano: each dot a little bigger or smaller; Desorden: a little off its place
     const kk = k;
     s *= 1 + S.grain * (hash(i, j, kk) - .5) * 1.4;
-    x += (hash(i, j, kk + 11) - .5) * S.jitter * c; y += (hash(i, j, kk + 23) - .5) * S.jitter * c;
+    x += (hash(i, j, kk + 11) - .5) * S.jitter * c * (1 - g); y += (hash(i, j, kk + 23) - .5) * S.jitter * c * (1 - g);
     return [x, y, Math.max(0, s * c)];
   };
-  const push = (x, y, d) => { if (d >= .35 && x > -d && y > -d && x < f.W + d && y < f.H + d) out.push(x, y, d); };
+  const push = (x, y, d) => { if (g) d += (cover - d) * g; if (d >= .35 && x > -d && y > -d && x < f.W + d && y < f.H + d) out.push(x, y, d); };
   for (let i = -N; i < N; i++) for (let j = -N; j < N; j++) {
     const u = (i + .5) * C, v = (j + .5) * C;
     if (Math.abs(u) > N * C + C || Math.abs(v) > N * C + C) continue;
@@ -411,15 +417,32 @@ function drawPlan(x, k, noBg) {
   // (the loupe's Lupa toggle, or the wheel's last level: the picture as it is, its own colours, no screen)
   const m = origMix(), pic = a => { if (image) { x.globalAlpha = a; x.imageSmoothingQuality = 'high'; x.drawImage(image.el, 0, 0, plan.W, plan.H); x.globalAlpha = 1; } };
   if (loupeOnly() || m >= 1) return pic(1);
-  // On the way to the picture the two cross without a dip: the dots stay whole while the picture comes in (the first
-  // half), then go while it is whole (the second); a plain cross-fade let the paper show through at halfway.
-  x.globalAlpha = Math.min(1, 2 * (1 - m));
+  // (on the way to the picture: inside the grown dots, the picture on its background, its colours coming over the ink
+  // in the first half; the dots close over the paper, so at the end it is the original. Filled with the picture as a
+  // pattern: clipping to that many dots cost three times as much)
+  const a = clamp(m / .5), ca = m > 0 && image ? a * a * (3 - 2 * a) : 0, all = ca ? new Path2D() : null;
   for (const L of plan.layers) {
-    const P = new Path2D(); layerPath(L, P);
+    const P = new Path2D(); layerPath(L, P); all?.addPath(P);
+    if (ca >= 1) continue; // (the ink all covered by now)
     x.globalCompositeOperation = plan.multiply && !noBg ? 'multiply' : 'source-over'; x.fillStyle = L.color; x.fill(P);
   }
-  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
-  if (m > 0) pic(Math.min(1, 2 * m));
+  x.globalCompositeOperation = 'source-over';
+  if (ca) {
+    const pat = x.createPattern(picOnBg(x.canvas.width, x.canvas.height, k, noBg), 'no-repeat'); pat.setTransform(new DOMMatrix([1 / k, 0, 0, 1 / k, 0, 0]));
+    x.globalAlpha = ca; x.fillStyle = pat; x.fill(all); x.globalAlpha = 1;
+  }
+}
+// the picture over the background (none for an export without one), at a canvas's size: what the dots open onto on the
+// way to the original (one canvas, kept while the size and the look stay)
+let picC = null, picKey = '';
+function picOnBg(w, h, k, noBg) {
+  const key = [image.id, w, h, k, noBg ? '' : plan.bg].join('|');
+  if (picKey === key) return picC;
+  picC = picC || document.createElement('canvas'); picC.width = w; picC.height = h;
+  const x = picC.getContext('2d'); x.clearRect(0, 0, w, h);
+  if (!noBg) { x.fillStyle = plan.bg; x.fillRect(0, 0, w, h); }
+  x.setTransform(k, 0, 0, k, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(image.el, 0, 0, plan.W, plan.H);
+  picKey = key; return picC;
 }
 // the plan as SVG (vector): each layer one path, circles as two arcs; CMYK layers multiplied
 function planSVG(noBg) {
