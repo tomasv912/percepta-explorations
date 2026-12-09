@@ -204,10 +204,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option A** (por defecto), **Option B** y **Option C**. **Por ahora solo se ofrecen estas tres** (a pedido): la **A** es la que era D
-  (`'oh'`, la de Halftone, **2 Subdivisiones** por defecto) y la **B** la que era E (`'oi'`, la de Figma 6434:3378) y la **C** (`'oj'`, la trama radial); las demás
+  **Option A** (por defecto), **Option B**, **Option C** y **Option D**. **Por ahora solo se ofrecen estas cuatro** (a pedido): la **A** es la que era D
+  (`'oh'`, la de Halftone, **2 Subdivisiones** por defecto) y la **B** la que era E (`'oi'`, la de Figma 6434:3378) y la **C** (`'oj'`, la trama radial) y la **D** (`'ok'`, cuatro tintas); las demás
   (`'oe'`, `'of'`, `'og'` y las viejas A–D) siguen en el código y en la barra, con `hidden` ("(vieja)"), y `PTYPES` es
-  `['oh', 'oi', 'oj']`; un preset con otra abre la A. Abajo, por su letra de código (E–I). Cada píxel es un punto de color hasta **Morph desde**.
+  `['oh', 'oi', 'oj', 'ok']`; un preset con otra abre la A. Abajo, por su letra de código (E–I). Cada píxel es un punto de color hasta **Morph desde**.
 - **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×17 por defecto:
   menos, son puntos) y **Morph hasta** (×285: enteras); entre los dos se reparte **toda** la animación de la partícula,
   pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
@@ -270,6 +270,12 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   siempre entera): se cambió a pedido por el uno a uno. Usa Giro de la grilla (0°: en cuadrado, 45°: en rombo); las
   Subdivisiones, Espacio y Tamaño no se aplican. Se probó que el del medio creciera parejo y se comiera a los de al lado
   (cada uno achicándose al llegarle el borde): tapaba la trama, se veía un disco en un campo de puntos.
+  **K** (la que se ofrece como **Option D**, `inks4`, `drawInks`): la partícula como **cuatro tintas**, una roseta de
+  halftone CMYK pero con **4 tonos del color de la partícula** (el color, uno más claro y dos más oscuros: `shade` +1, −1,
+  −2), **sin partirse más**. De cerca, 4 puntos alrededor del medio a un cuarto de vuelta (Giro de la grilla + 15°), cada
+  uno de su tamaño (132, 124, 112, 100 de 272), un poco encimados y **multiplicados** donde se pisan, como tinta. Al
+  alejarte van al medio, crecen hasta el disco y sus tonos pasan al color; la multiplicación se va antes ((1 − u)³: pareja,
+  los cuatro apilados se oscurecían mucho a mitad de camino y se aclaraban después): al final, el punto plano.
 **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
   sombras ni relieve (el shading de la marca, Figma 6263:850, `GLOSS` / `glossBall`, sigue en el código sin usarse). Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px

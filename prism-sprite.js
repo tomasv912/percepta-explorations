@@ -970,6 +970,17 @@ void main() {
     dots.push([0, 0, m0 + (272 - m0) * u * u * u]);
     return { dots, mid: 0, flat: 0 };
   }
+  // K (shown as "Option D"): the particle as four inks, as a CMYK halftone's rosette, but every ink a tone of the
+  // particle's own colour (the colour, one lighter, two darker: its brand shades). Up close, four dots round the middle,
+  // a quarter turn apart (turned by Giro de la grilla and 15° more, as the screens are), each its own size, a little
+  // over each other and multiplied where they meet, as inks on paper. Going away they slide into the middle, grow to
+  // the whole disc and turn to the colour itself, and the multiplying goes with them, early ((1 − u)³: with it going
+  // evenly, the four piled up in the middle turned much darker half way and light again after): at the end, the flat dot.
+  const INK4 = [[0, 132], [1, 124], [-1, 112], [-2, 100]], INK4_R = 70; // ([shade step, diameter] each, and how far out from the middle)
+  function inks4(u) {
+    const a0 = ((optSub.rot || 0) + 15) * Math.PI / 180;
+    return { inks: INK4.map(([step, d], i) => { const a = a0 + i * Math.PI / 2, r = INK4_R * (1 - u); return [r * Math.cos(a), r * Math.sin(a), d + (272 - d) * u, step]; }), mul: (1 - u) ** 3, u, dots: [], mid: 0, flat: 0 };
+  }
   const OPTS = {
     // A: the others shrink where they are (to 0.15), the middle grows from 72 to 272 over them; the flat colour comes in
     // over the last 62.5 %
@@ -994,6 +1005,7 @@ void main() {
     oh: { end: 136, gloss: false, at: u => ({ dots: halftoned(136, optSub.levels * (1 - u)), mid: 0, flat: 0 }) },
     oi: { end: 136, gloss: false, at: u => clusterE(u) },
     oj: { end: 136, gloss: false, at: u => radialHT(u) },
+    ok: { end: 136, gloss: false, at: u => inks4(u) },
     // D: eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat colour
     // from 25 % to 75 %
     od: { end: 118, gloss: true, at: u => ({ dots: ORBIT.map(([x, y, d]) => [x * (1 - u), y * (1 - u), d]), mid: 96 + 140 * u, flat: win(u, .25, .75) }) },
@@ -1056,6 +1068,7 @@ void main() {
     const stamp = (cx, cy, r, blur, inGoo = true) => { if (r < .2) return; const b = ballSprite(m, r, blur, flat); (inGoo || !s.gooOnly ? dst : x).drawImage(b.c, cx - b.o, cy - b.o); };
     const amp = optWarp.on ? optWarp.amount * 24 * (1 - Math.min(1, Math.max(0, g))) : 0; // (design px; none at the flat dot)
     if (s.meta) return drawMeta(out, x, s, m, S, k, c, amp, variant);
+    if (s.inks) return drawInks(out, x, s, m, S, k, c, amp, variant);
     s.dots.forEach(([dx, dy, d, inGoo], i) => {
       // (mixed: of the ones out of focus, each its own amount, from barely to all of Cuánto, more of them a little)
       const blur = optBlur.on && hashU(variant * 31 + 7, i) < optBlur.share ? optBlur.amount * (.06 + .94 * Math.pow(hashU(variant * 31 + 9, i), 1.6)) * k : 0;
@@ -1070,6 +1083,27 @@ void main() {
     let mx = c, my = c; if (amp) { const [wx, wy] = wander(variant, 99, 0, 0); mx += wx * amp * .5 * k; my += wy * amp * .5 * k; }
     if (flat) { x.fillStyle = m; x.beginPath(); x.arc(mx, my, rm, 0, Math.PI * 2); x.fill(); } else glossBall(x, mx, my, rm, glossOf(m.toLowerCase()));
     if (s.flat > 0) { x.globalAlpha = s.flat; x.fillStyle = m; x.beginPath(); x.arc(mx, my, rm, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
+    return out;
+  }
+  // Option D's drawing: the four inks laid one over another, their tones going to the colour itself with u; where they
+  // meet, multiplied (a second pass of the same dots, multiplied on a layer, laid over by how much: none at the end,
+  // where the four are one disc of the colour)
+  const rgbHex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  let inkLayer = null;
+  function drawInks(out, x, s, m, S, k, c, amp, variant) {
+    const base = rgbHex(m), e = s.u * s.u * (3 - 2 * s.u);
+    const dots = s.inks.map(([dx, dy, d, step], i) => {
+      const t = rgbHex(step ? shade(m, step) : m), col = `rgb(${t.map((v, j) => Math.round(v + (base[j] - v) * e)).join(',')})`;
+      if (amp) { const [wx, wy] = wander(variant, i, dx, dy); dx += wx * amp; dy += wy * amp; }
+      return [c + dx * k, c + dy * k, d / 2 * k, col];
+    });
+    const paint = (y, op) => { y.globalCompositeOperation = op; for (const [px, py, r, col] of dots) { if (r < .2) continue; y.fillStyle = col; y.beginPath(); y.arc(px, py, r, 0, Math.PI * 2); y.fill(); } y.globalCompositeOperation = 'source-over'; };
+    paint(x, 'source-over');
+    if (s.mul > .002) {
+      if (!inkLayer || inkLayer.width < S) inkLayer = canvas(S);
+      const L = inkLayer.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, S, S); paint(L, 'multiply');
+      x.globalAlpha = s.mul; x.drawImage(inkLayer, 0, 0, S, S, 0, 0, S, S); x.globalAlpha = 1;
+    }
     return out;
   }
   // Option C's drawing: the fields added on a layer (white, 'lighter'), cut at ½ (url(#pmeta…), its slope set so the
