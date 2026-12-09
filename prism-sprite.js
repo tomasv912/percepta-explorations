@@ -1244,6 +1244,19 @@ void main() {
       try { return n <= 0 ? [[0, 0, 2 * r]] : halftoned(r, n); } finally { optSub = o; }
     },
     lens: lensDraw,
+    // The loupe's inner shadow (Figma: white at 25 %, X 0, Y 1, blur 2.8, spread 1), only over a dark background: a
+    // faint light rim inside the glass's edge. Drawn on ctx over a loupe S device px across centred at (X, Y), in
+    // Figma's units scaled to it (S / 170). Made as the shadow of a frame round the circle (its hole shrunk by the
+    // spread), thrown in by the offset and clipped to the circle.
+    loupeInner(ctx, X, Y, S, bg) {
+      const m = /^#?([0-9a-f]{6})$/i.exec(bg) || null, c = m ? [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)) : (String(bg).match(/[\d.]+/g) || [255, 255, 255]).map(Number);
+      if (.2126 * c[0] + .7152 * c[1] + .0722 * c[2] > 128) return; // (light mode: none)
+      const k = S / 170, r = S / 2, far = 4 * S;
+      ctx.save(); ctx.beginPath(); ctx.arc(X, Y, r, 0, Math.PI * 2); ctx.clip();
+      ctx.shadowColor = 'rgba(255, 255, 255, .25)'; ctx.shadowBlur = 2.8 * k; ctx.shadowOffsetX = far; ctx.shadowOffsetY = 1 * k;
+      ctx.beginPath(); ctx.rect(X - far - 2 * S, Y - 2 * S, 4 * S, 4 * S); ctx.arc(X - far, Y, Math.max(0, r - k), 0, Math.PI * 2, true);
+      ctx.fillStyle = '#000'; ctx.fill('evenodd'); ctx.restore();
+    },
     // the bubbles' motion as a loop of this many seconds at this speed (0: off), for a video that loops without a seam
     setLoop(seconds, speed) { const v = seconds > 0 ? seconds * speed : 0; if (v !== loopTau) { loopTau = v; live = new Map(); liveKey = ''; } },
     // a frame starts (the page calls it before drawing the prisms): pending tells, after, whether some drawings were

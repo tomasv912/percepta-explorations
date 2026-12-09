@@ -140,7 +140,8 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   saltos en 0 por defecto; las líneas siguen la profundidad de la foto aunque Relieve sea 0.
 - Barra izquierda (tipo Adobe): **Profundidad** (Lejos / Cerca achica o agranda los puntos), Rotación (solo Imagen) y
   **Lupa**: la de Figma (6235:9559): 170 px de vidrio, Glass (refracción 1, profundidad 18, dispersión 1, luz 10 % a
-  0°) y sombra de 10 px al 10 % negro. **La refracción se midió sobre el render de Figma** (la lupa sobre un degradé y
+  0°), sombra de 10 px al 10 % negro (X 0, Y 0, sin spread) y, **solo en oscuro**, una sombra interior blanca sutil (25 %, X 0,
+  Y 1, desenfoque 2,8, spread 1; `PrismSprite.loupeInner`, también en las exportaciones y en la lupa de Halftone). **La refracción se midió sobre el render de Figma** (la lupa sobre un degradé y
   sobre una grilla, a 4×): el centro no se mueve; en la franja de 18 px del borde muestra lo de más adentro, hasta 18 px
   a dos tercios de la franja, y casi nada en el borde (las líneas hacen rulos ahí); `FS_LOUPE` en `prism-sprite.js`, no
   el vidrio de los Orbs. Prendida, sigue al mouse; **un clic la apoya** (sin girar ni nada más) y apoyada se **arrastra**

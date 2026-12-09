@@ -495,6 +495,7 @@ function loupeOnto(ctx, X, Y, S2) {
   if (glass) ctx.drawImage(glass, 0, glass.height - S2, S2, S2, X - S2 / 2, Y - S2 / 2, S2, S2);
   else { ctx.beginPath(); ctx.arc(X, Y, S2 / 2, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(flat, X - S2 / 2, Y - S2 / 2); }
   ctx.restore();
+  { const t = ctx.getTransform(); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); PrismSprite.loupeInner(ctx, X, Y, S2, plan.bg); ctx.restore(); ctx.setTransform(t); } // (in dark mode, its faint light rim)
 }
 // an export at k canvas px per design px: the loupe over it, once set down
 function loupeExport(ctx, k) { if (LP.on && LP.at) loupeOnto(ctx, LP.at[0] * k, LP.at[1] * k, Math.max(8, Math.round(2 * LP.r * k))); }
@@ -512,6 +513,7 @@ function loupePaint() {
   const { glass, flat } = loupeImage(cx, cy, r, S2);
   if (glass) o.drawImage(glass, 0, glass.height - S2, S2, S2, 0, 0, S2, S2);
   else { o.save(); o.beginPath(); o.arc(S2 / 2, S2 / 2, S2 / 2, 0, Math.PI * 2); o.clip(); o.drawImage(flat, 0, 0); o.restore(); }
+  PrismSprite.loupeInner(o, S2 / 2, S2 / 2, S2, plan.bg);
   if (LP.at) {
     const q = D / 2 * Math.SQRT1_2;
     loupeUI.querySelector('.loupe-x').style.transform = `translate(${X + q - 2}px, ${Y - q - 22}px)`;
