@@ -204,10 +204,10 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
 ## Prism (la Partícula de Pixel)
 
 - Pixel y Prism son **una sola herramienta**. Sección **Partícula**: **Plano** (siempre un punto de color) y
-  **Option A** (por defecto), **Option B**, **Option C** y **Option D**. **Por ahora solo se ofrecen estas cuatro** (a pedido): la **A** es la que era D
-  (`'oh'`, la de Halftone, **2 Subdivisiones** por defecto) y la **B** la que era E (`'oi'`, la de Figma 6434:3378) y la **C** (`'oj'`, la trama radial) y la **D** (`'ok'`, cuatro tintas); las demás
+  **Option A** (por defecto), **Option B**, **Option C**, **Option D** y **Option E**. **Por ahora solo se ofrecen estas cinco** (a pedido): la **A** es la que era D
+  (`'oh'`, la de Halftone, **2 Subdivisiones** por defecto) y la **B** la que era E (`'oi'`, la de Figma 6434:3378) y la **C** (`'oj'`, la trama radial) y la **D** (`'ok'`, tintas) y la **E** (`'ol'`, el punto de Halftone); las demás
   (`'oe'`, `'of'`, `'og'` y las viejas A–D) siguen en el código y en la barra, con `hidden` ("(vieja)"), y `PTYPES` es
-  `['oh', 'oi', 'oj', 'ok']`; un preset con otra abre la A. Abajo, por su letra de código (E–I). Cada píxel es un punto de color hasta **Morph desde**.
+  `['oh', 'oi', 'oj', 'ok', 'ol']`; un preset con otra abre la A. Abajo, por su letra de código (E–I). Cada píxel es un punto de color hasta **Morph desde**.
 - **Morph** (de punto a partícula), en **Escala** (el zoom, lo que mueve la rueda): **Morph desde** (×17 por defecto:
   menos, son puntos) y **Morph hasta** (×285: enteras); entre los dos se reparte **toda** la animación de la partícula,
   pareja en escala (`prismGrow`). Antes iban en px en pantalla y el mismo valor caía en otro zoom con cada Tamaño del
@@ -278,6 +278,12 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   ((1 − u)³: pareja, los apilados se oscurecían mucho a mitad de camino): al final, el punto plano. Antes: 4 de distinto
   tamaño, con más contraste (un shade más claro y dos más oscuros); un anillo de 8 sin el del medio se pisaba tanto que
   se veía una flor oscura con un agujero.
+  **L** (la que se ofrece como **Option E**, `deepHT`): **el punto de Halftone como lo dibuja su lupa**
+  (`PrismSprite.halftone`): el disco en trama fina, hasta 5 mitades (32 celdas de lado), con los valores por defecto de
+  Halftone (oscuro y denso, con sus agujeros), girada por Giro de la grilla. **Se anima como en Halftone**: la
+  profundidad sale del tamaño de la partícula en pantalla, celdas de ~4 px (`deepG` en `draw`), así al acercarte los puntos
+  se parten nivel por nivel y al alejarte se juntan; desde Morph desde esa profundidad entra con el morph (sin salto). En la
+  caché, 32 pasos por nivel (160), como la lupa de Halftone.
 **Todas planas** (a pedido): cada círculo de un solo color, el de la partícula, sin
   sombras ni relieve (el shading de la marca, Figma 6263:850, `GLOSS` / `glossBall`, sigue en el código sin usarse). Cada bola se dibuja una vez por tamaño y desenfoque
   y se estampa (`ballSprite`). **Desenfoque** (toggle): algunas bolas al azar, desenfocadas (**Cuántas**, **Cuánto**, en px

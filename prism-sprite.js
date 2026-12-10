@@ -888,6 +888,15 @@ void main() {
     }
     return dots;
   }
+  // L (shown as "Option E"): Halftone's own dot, as its Lupa draws each one (PrismSprite.halftone): the disc as the
+  // screen, as deep as five halvings (32 cells across), with Halftone's defaults (dark and dense, its holes between the
+  // dots), turned by Giro de la grilla. Its time is set by the page from the particle's size on screen, so the cells
+  // stay about 3 px there, as in Halftone's loupe: zooming in, the dots split level by level; out, they gather.
+  const HT_DEEP = 5;
+  function deepHT(u) {
+    const o = optSub; optSub = { ...o, levels: HT_DEEP };
+    try { const sub = HT_DEEP * (1 - u); return { dots: sub <= 0 ? [[0, 0, 272]] : halftoned(136, sub), mid: 0, flat: 0 }; } finally { optSub = o; }
+  }
   function subdivided(r, sub) {
     const top = Math.max(1, optSub.levels); sub = Math.max(0, Math.min(top, sub));
     const n = Math.min(top - 1, Math.floor(sub)), fr = sub - n, P = subLevel(r, n), Q = subLevel(r, n + 1), m = 2 ** n, raw = [];
@@ -1008,6 +1017,7 @@ void main() {
     oi: { end: 136, gloss: false, at: u => clusterE(u) },
     oj: { end: 136, gloss: false, at: u => radialHT(u) },
     ok: { end: 136, gloss: false, at: u => inks4(u) },
+    ol: { end: 136, gloss: false, at: u => deepHT(u) },
     // D: eight round the middle (four of 64, four of 40) go into it; the middle grows from 96 to 236; the flat colour
     // from 25 % to 75 %
     od: { end: 118, gloss: true, at: u => ({ dots: ORBIT.map(([x, y, d]) => [x * (1 - u), y * (1 - u), d]), mid: 96 + 140 * u, flat: win(u, .25, .75) }) },
@@ -1364,14 +1374,14 @@ void main() {
       const m = main.toLowerCase(), others = (palette || []).map(x => x.toLowerCase()).filter(x => x !== m);
       const st = this.style, cols = colsOf(m, others, variant, st, palette), sd = st === 'c' || st === 'd' || st === 'e' || st === 'g' ? this.seed : 0;
       if (anim && anim.move > 0) { const [img, , sx, sy, sz] = this.frames(main, palette, variant, anim, px, g)[0]; if (sx === undefined) return img; const c = canvas(sz); c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, sz, sz); return c; }
-      const gq = st === 'g' || st === 'i' ? 0 : Math.round(g * this.G_STEPS) / this.G_STEPS; // (Caracteres, Imágenes: the change is drawn over it, glyphOverlay)
+      const GS = st === 'ol' ? 160 : this.G_STEPS, gq = st === 'g' || st === 'i' ? 0 : Math.round(g * GS) / GS; // (Option E: 32 steps a level, as Halftone's loupe) // (Caracteres, Imágenes: the change is drawn over it, glyphOverlay)
       const res = px > 600 ? 1024 : px > 300 ? 512 : SIZE, kb = st + '|' + cols.join() + '|' + variant + '|' + sd + '|' + res + '|', tail = st === 'g' ? '|' + glyphRows + glyphTrans + glyphSize : '', k = kb + gq + tail;
       let s = cache.get(k);
       if (!s) {
         // (a frame makes new drawings for BUDGET ms at most; past it, the nearest step already drawn stands in, and
         // the page draws again to go on: zooming through the change keeps its pace instead of stopping for them all)
         if (this._t0 && performance.now() - this._t0 > BUDGET) {
-          for (let d = 1; d <= this.G_STEPS && !s; d++) for (const sg of [-1, 1]) { const q2 = Math.round((gq + sg * d / this.G_STEPS) * this.G_STEPS) / this.G_STEPS; if (q2 < 0 || q2 > 1) continue; const f = cache.get(kb + q2 + tail); if (f) { s = f; break; } }
+          for (let d = 1; d <= GS && !s; d++) for (const sg of [-1, 1]) { const q2 = Math.round((gq + sg * d / GS) * GS) / GS; if (q2 < 0 || q2 > 1) continue; const f = cache.get(kb + q2 + tail); if (f) { s = f; break; } }
           if (s) { this.pending = true; return s; }
         }
         if (cache.size > 200) cache.clear(); eQ = 1; s = build(cols, variant, 0, 0, 1, res, st, sd, gq); cache.set(k, s);
