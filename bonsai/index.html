@@ -1,0 +1,1774 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bonsai</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --page: #f4f2ee;
+  --stage: #e9e6e0;
+  --surface: #fbfaf8;
+  --fill: #efece7;
+  --line: #dcd7cf;
+  --text: #1a1714;
+  --text-2: #5e5850;
+  --text-3: #8f887e;
+  --accent: #1a1714;
+  --accent-text: #fbfaf8;
+  --font: Inter, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #161513; --stage: #11100f; --surface: #1d1c1a; --fill: #282624; --line: #34312d;
+    --text: #eeeae4; --text-2: #b0a99f; --text-3: #7d776e; --accent: #eeeae4; --accent-text: #161513;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #161513; --stage: #11100f; --surface: #1d1c1a; --fill: #282624; --line: #34312d;
+  --text: #eeeae4; --text-2: #b0a99f; --text-3: #7d776e; --accent: #eeeae4; --accent-text: #161513;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--page); color: var(--text); font: 13px/1.4 var(--font); -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+
+.app { display: grid; flex: 1; min-height: 0; grid-template-columns: 1fr 280px; }
+main { position: relative; display: grid; place-items: center; overflow: hidden; background: var(--stage); min-width: 0; min-height: 0; padding: 92px 24px 120px; }
+.frame { position: relative; box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 0 0 1px var(--line); }
+.frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.frame { cursor: grab; touch-action: none; }
+.frame:active { cursor: grabbing; }
+.frame.moving, .frame.moving:active { cursor: move; }
+.busy { position: absolute; top: 12px; right: 14px; font: 11px var(--mono); color: var(--text-3); }
+.hud { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--surface); color: var(--text-2); border-radius: 8px; padding: 6px 12px; font-size: 12px; box-shadow: 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
+.send { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 1; }
+.send .btn { height: 32px; padding: 0 14px; }
+.tt { position: absolute; bottom: 58px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 4px 16px rgb(0 0 0 / .06); white-space: nowrap; z-index: 1; }
+.tt { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 24px); }
+.tt-sep { width: 1px; height: 28px; background: var(--line); flex: none; }
+.tt-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); cursor: pointer; }
+.tt-check input { accent-color: var(--text); margin: 0; }
+.tt-play { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--fill); color: var(--text); font: 500 12px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+.tt-play:hover { background: var(--line); }
+.tt-play[aria-pressed="true"] { background: var(--text); color: var(--surface); box-shadow: none; }
+.tt-play .i-stop, .tt-play[aria-pressed="true"] .i-play { display: none; }
+.tt-play[aria-pressed="true"] .i-stop { display: block; }
+.tt-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tt .slider { width: 120px; gap: 0 8px; }
+.tt .slider label { font-size: 11px; }
+.tt .slider output { font-size: 11px; }
+.tt .seg button { flex: none; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.drop { position: absolute; inset: 12px; display: grid; place-items: center; border-radius: 12px; border: 1.5px dashed var(--text-2); background: color-mix(in srgb, var(--stage) 85%, transparent); color: var(--text); font-weight: 500; pointer-events: none; z-index: 2; }
+
+aside { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-left: 1px solid var(--line); }
+.controls { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 24px; }
+section { display: flex; flex-direction: column; gap: 10px; }
+h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.seg { display: flex; background: var(--fill); border-radius: 8px; padding: 2px; gap: 2px; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--text-2); font: 500 12px var(--font); height: 26px; border-radius: 6px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px var(--line); }
+.seg button:focus-visible, .btn:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
+.slider label { color: var(--text-2); font-size: 12px; }
+.slider output { font: 12px var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
+.slider input { grid-column: 1 / -1; }
+.slider.emph label { color: var(--text); font-weight: 500; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; background: transparent; margin: 0; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(var(--text), var(--text)) 0 / var(--p, 50%) 100% no-repeat, var(--line); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--text); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--text); }
+input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--text); }
+.row { display: grid; grid-template-columns: 56px 1fr auto; gap: 8px; align-items: center; }
+.row > span { color: var(--text-2); font-size: 12px; }
+.text { font: 12px var(--mono); height: 28px; min-width: 0; border-radius: 8px; border: 0; background: var(--fill); color: var(--text); padding: 0 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; border: 0; background: var(--fill);
+  color: var(--text); font: 500 12px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+.btn:hover { background: var(--line); }
+.btn.icon { width: 28px; padding: 0; }
+.btn.primary { background: var(--accent); color: var(--accent-text); box-shadow: none; }
+.btn.primary:hover { opacity: .9; }
+.btn.big { height: 40px; width: 100%; border-radius: 12px; }
+.note { margin: 0; color: var(--text-3); font-size: 11px; line-height: 1.45; }
+.check { display: flex; gap: 8px; align-items: center; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.check input { accent-color: var(--text); margin: 0; }
+.swatch { position: relative; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 4px; border-radius: 8px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); font: 12px var(--mono); min-width: 0; }
+.swatch i { width: 20px; height: 20px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); flex: none; }
+.bg-pick select { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--text); font: 12px var(--font); cursor: pointer; padding: 0; }
+.bg-pick select:focus-visible { outline: none; }
+.bg-pick:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.presets button { appearance: none; border: 0; height: 28px; border-radius: 6px; background: var(--fill); color: var(--text-2); font: 500 12px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+.presets button[aria-pressed="true"] { background: var(--text); color: var(--surface); box-shadow: none; }
+.levels { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.levels button { appearance: none; border: 0; height: 26px; border-radius: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); position: relative; }
+.levels button[aria-pressed="false"] { opacity: .25; }
+.levels button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+footer { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--text); padding: 6px 12px; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); font-size: 12px; z-index: 5; }
+@media (max-width: 767px) {
+  html, body { height: auto; min-height: 100%; }
+  .app { flex: none; grid-template-columns: 1fr; grid-template-rows: minmax(300px, 55vh) auto; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+  .controls { overflow: visible; }
+  .tt { max-width: calc(100% - 16px); overflow-x: auto; }
+}
+#building-controls { display: flex; flex-direction: column; gap: 10px; }
+#building-controls .seg { flex-wrap: wrap; }
+#building-controls .seg button, #shape-controls .seg button { flex: 1 0 30%; }
+#shape-controls .seg { flex-wrap: wrap; }
+#bonsai-controls { display: flex; flex-direction: column; gap: 10px; }
+#block-controls { display: flex; flex-direction: column; gap: 10px; }
+.crop-hud { position: absolute; bottom: 72px; left: 14px; flex-direction: column; align-items: stretch; display: flex; gap: 4px; align-items: center; white-space: nowrap; z-index: 4; padding: 4px; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-size: 12px; color: var(--text-2); }
+.crop-hud b { color: var(--text); font-weight: 500; margin: 4px 6px; }
+.crop-hud button { height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--fill); color: var(--text); font: 500 12px var(--font); cursor: pointer; }
+.crop-hud button:hover { background: var(--line); }
+.crop-hud button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.crop-box { position: absolute; z-index: 5; pointer-events: none; border: 1px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .55), 0 0 0 9999px rgb(0 0 0 / .18); }
+.frame.cropping, .frame.cropping:active { cursor: crosshair; }
+</style>
+</head>
+<body>
+<script src="toolbar.js"></script>
+<script src="stipple3d.js"></script>
+<script src="../vendor/mp4-muxer.js"></script>
+<div class="app">
+  <main id="stage">
+    <div class="frame" id="frame"><canvas id="cv" role="img" aria-label="Un modelo 3D dibujado con píxeles"></canvas></div>
+    <div class="drop" id="drop" hidden>Soltá el modelo (.obj, .fbx, .glb, .gltf)</div>
+    <div class="hud" id="stats">—</div>
+    <div class="crop-hud" id="crop-hud"><button id="crop-tool" aria-pressed="false" title="Recortar (C): arrastrá un recuadro sobre el modelo, o clic para acercar ×2. Las flechas lo desplazan">Recortar</button><b id="crop-label" hidden>Recorte</b><button id="crop-back" hidden title="Vuelve al recorte anterior">Vista anterior</button><button id="crop-clear" hidden title="Muestra el cuadro entero">Quitar recorte</button></div>
+    <div class="send" hidden role="group" aria-label="Enviar a otra tool"><button class="btn primary" id="to-waves" title="Renderiza la vista actual (luz, sombras y profundidad) y la abre en Pixel Waves como imagen">Enviar a Pixel Waves</button><button class="btn primary" id="to-depth" title="Lleva el modelo tal cual está a Pixel Depth, sobre su plano">Enviar a Pixel Depth</button></div>
+    <div class="tt" role="toolbar" aria-label="Animación">
+      <div class="seg" data-key="anim" aria-label="Animación">
+        <button data-v="none">Quieta</button><button data-v="boil">A mano</button><button data-v="float">Flotar</button><button data-v="hover">Hover</button><button data-v="reveal">Reveal</button><button data-v="enter">Entrada</button><button data-v="paint" title="Mantené apretado sobre el lienzo: los píxeles salen del cursor y van a su lugar">Interactivo</button>
+      </div>
+      <button class="tt-play" id="turn" aria-pressed="false" title="Turntable: una vuelta entera, sola o junto a la animación elegida">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.6 3.8"/><path d="M13.5 2.5v3h-3"/></svg>
+        Turntable
+      </button>
+      <i class="tt-sep" data-for="boil float hover turn"></i>
+      <div id="sl-fps" data-for="boil"></div>
+      <div id="sl-boil" data-for="boil"></div>
+      <div id="sl-handJit" data-for="boil"></div>
+      <div id="sl-floatAmp" data-for="float"></div>
+      <div id="sl-floatSpeed" data-for="float"></div>
+      <div id="sl-floatScale" data-for="float"></div>
+      <div id="sl-hoverRadius" data-for="hover"></div>
+      <div id="sl-hoverForce" data-for="hover"></div>
+      <div class="seg" data-key="revDir" aria-label="Dirección del reveal" data-for="reveal">
+        <button data-v="up" title="De abajo hacia arriba">↑</button><button data-v="down" title="De arriba hacia abajo">↓</button><button data-v="ltr" title="De izquierda a derecha">→</button><button data-v="rtl" title="De derecha a izquierda">←</button><button data-v="center" title="Desde el centro hacia afuera">Centro</button><button data-v="random" title="Al azar, por todo el modelo">Azar</button>
+      </div>
+      <div id="sl-revOrg" data-for="reveal"></div>
+      <div id="sl-revSoft" data-for="reveal"></div>
+      <label class="tt-check" data-for="reveal" title="Cada píxel crece de 0 a 100% al aparecer; apagado, aparece de golpe"><input type="checkbox" data-check="revScale"> Crecen de 0 a 100%</label>
+      <div class="seg" data-key="entDir" aria-label="Desde dónde entran" data-for="enter">
+        <button data-v="top" title="Desde arriba">↓</button><button data-v="left" title="Desde la izquierda">→</button><button data-v="bottom" title="Desde abajo">↑</button><button data-v="right" title="Desde la derecha">←</button>
+      </div>
+      <div id="sl-entSpread" data-for="enter"></div>
+      <div id="sl-entStagger" data-for="enter"></div>
+      <label class="tt-check" data-for="enter" title="El modelo se forma y los píxeles siguen entrando por un lado mientras otros tantos se van por el opuesto, en loop"><input type="checkbox" data-check="entInf"> Infinito</label>
+      <div id="sl-entStay" data-for="enter"></div>
+      <div id="sl-paintRate" data-for="paint"></div>
+      <div id="sl-paintDur" data-for="paint"></div>
+      <label class="tt-check" data-for="paint" title="Cada píxel cae en un lugar al azar del modelo, no en el más cercano al cursor"><input type="checkbox" data-check="paintRand"> Lugar al azar</label>
+      <button class="tt-play" id="paint-reset" data-for="paint" title="Vacía el lienzo para pintar de nuevo">Reiniciar</button>
+      <button class="tt-play" id="paint-all" data-for="paint" title="Completa el modelo desde el cursor (o el centro)">Completar</button>
+      <div class="seg" data-key="ease" aria-label="Curva de movimiento" data-for="reveal enter paint">
+        <button data-v="lin" title="Lineal">Lineal</button><button data-v="in" title="Arranca lento y acelera">Acelera</button><button data-v="out" title="Arranca rápido y frena">Frena</button><button data-v="inOut" title="Lento, rápido, lento">Suave</button><button data-v="back" title="Se pasa un poco y vuelve">Rebote</button>
+      </div>
+      <div id="sl-revHold" data-for="reveal enter"></div>
+      <div class="seg" data-key="ttDir" aria-label="Sentido" data-for="turn">
+        <button data-v="1" title="A la derecha" aria-label="A la derecha">→</button><button data-v="-1" title="A la izquierda" aria-label="A la izquierda">←</button>
+      </div>
+      <label class="tt-check" data-for="turn" title="Los píxeles quedan pegados al modelo y giran con él; apagado, cada cuadro se dibuja de nuevo"><input type="checkbox" data-check="ttFixed"> Píxeles fijos</label>
+      <div id="sl-ttDur" data-for="boil float hover turn reveal enter"></div>
+      <i class="tt-sep" data-for="boil float hover turn reveal enter paint"></i>
+      <div class="seg" data-key="ttFps" aria-label="Cuadros por segundo del video" data-for="boil float hover turn reveal enter paint">
+        <button data-v="8">8</button><button data-v="9">9</button><button data-v="12">12</button><button data-v="15">15</button><button data-v="24">24</button><button data-v="30">30</button><button data-v="60">60</button>
+      </div>
+      <div class="seg" data-key="vidFmt" aria-label="Formato del video" data-for="boil float hover turn reveal enter paint">
+        <button data-v="mp4" title="MP4 4K, a calidad máxima">MP4</button><button data-v="png" title="Secuencia de imágenes: cada cuadro como PNG, sin pérdida, en un .zip (pesa mucho más)">Secuencia PNG (.zip)</button>
+      </div>
+      <button class="btn primary" id="video" data-for="boil float hover turn reveal enter paint" title="MP4 4K en loop, recortado al modelo, con el fondo (MP4 no tiene transparencia)">Exportar video</button>
+    </div>
+  </main>
+
+  <aside>
+    <div class="controls">
+      <section>
+        <h2>Modelo</h2>
+        <div class="presets" id="presets" aria-label="Modelos"></div>
+        <div id="bonsai-controls">
+          <div id="sl-bzFlowers"></div>
+          <p class="hint" id="bonsai-hint">Cada semilla (R) arma otro bonsái. Sus colores (tronco, hojas y flores) se ven con Color → Original.</p>
+        </div>
+        <div id="block-controls">
+          <div class="seg" data-key="mzCount" aria-label="Cantidad de manzanas"><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div>
+          <div id="sl-mzHeight"></div>
+          <p class="hint">Cada semilla (R) arma otras manzanas.</p>
+        </div>
+        <div id="shape-controls">
+          <div class="seg" data-key="shape" aria-label="Forma"><button data-v="cube">Cubo</button><button data-v="sphere">Esfera</button><button data-v="ico">Icosfera</button><button data-v="cyl">Cilindro</button><button data-v="cone">Cono</button><button data-v="pyramid">Pirámide</button><button data-v="tetra">Tetraedro</button><button data-v="torus">Toro</button><button data-v="disc">Círculo</button><button data-v="wave">Ola</button></div>
+        </div>
+        <div id="building-controls">
+          <div class="seg" data-key="bKind" aria-label="Tipo de edificio">
+            <button data-v="auto" title="Según la semilla">Al azar</button><button data-v="setback">Escalonado</button><button data-v="cyl">Cilindro</button><button data-v="taper">Afinado</button><button data-v="twist">Torcido</button>
+          </div>
+          <div id="sl-bH"></div>
+          <div id="sl-bW"></div>
+          <div id="sl-bD"></div>
+          <div id="sl-bFloors"></div>
+          <div id="sl-bTiers"></div>
+          <div id="sl-bTaper"></div>
+          <div id="sl-bTwist"></div>
+          <div id="sl-bFins"></div>
+          <div id="sl-bSlab"></div>
+          <label class="check"><input type="checkbox" data-check="bCrown"> Coronamiento y aguja</label>
+        </div>
+        <button class="btn" id="upload">Subir .obj, .fbx, .glb o .gltf</button>
+        <input type="file" id="file" accept=".obj,.fbx,.glb,.gltf" hidden>
+        <div id="sl-yaw"></div>
+        <div id="sl-pitch"></div>
+        <div id="sl-zoom"></div>
+      </section>
+
+      <section>
+        <h2>Luz</h2>
+        <div id="sl-lightAz"></div>
+        <div id="sl-lightEl"></div>
+        <div id="sl-ambient"></div>
+        <div id="sl-shadow"></div>
+      </section>
+
+      <section>
+        <h2>Píxeles</h2>
+        <div id="sl-count"></div>
+        <div id="sl-size"></div>
+        <div id="sl-contrast"></div>
+        <div id="sl-threshold"></div>
+        <div id="sl-edge"></div>
+        <div id="sl-jitter"></div>
+        <label class="check" id="lines-row" title="En vez de salpicados, los píxeles corren en líneas horizontales que siguen la forma del modelo: más juntos donde es oscuro (frecuencia modulada)"><input type="checkbox" data-check="lines"> Líneas horizontales (frecuencia modulada)</label>
+        <div id="sl-lineGap"></div>
+        <div id="sl-lineDot"></div>
+        <div id="sl-lineFollow"></div>
+        <label class="check" id="lineAM-row" title="Los píxeles quedan parejos sobre la línea y se achican con la luz hasta desaparecer"><input type="checkbox" data-check="lineAM"> Modular el tamaño con la luz</label>
+        <label class="check" id="snap-row" title="Los píxeles se ubican en una grilla de su tamaño, uno por celda: uno al lado del otro, sin encimarse"><input type="checkbox" data-check="snap"> Engrillar (uno al lado del otro, sin encimarse)</label>
+        <div id="sl-cell"></div>
+        <div id="sl-cellGap"></div>
+        <div id="blend-controls">
+<p class="hint">Arrastrá los manejadores sobre el lienzo: <b>Caos</b> marca dónde empieza el orden y <b>Orden</b> dónde se completa; el punto del medio mueve los dos. Con Shift, la línea va en ángulos de 15°.</p>
+          <div class="btns"><button class="btn" id="blend-swap" type="button">Invertir</button><button class="btn" id="blend-reset" type="button">Restablecer</button></div>
+        </div>
+        <div class="row">
+          <span>Semilla</span>
+          <input class="text" id="seed" inputmode="numeric" aria-label="Semilla">
+          <button class="btn icon" id="reseed" title="Nueva semilla (R)" aria-label="Nueva semilla">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M13.5 8A5.5 5.5 0 1 1 11.6 3.8"/><path d="M13.5 2.5v3h-3"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Color</h2>
+        <div class="seg" data-key="colorSrc" aria-label="Color">
+          <button data-v="ink">Un color</button><button data-v="pal" title="Los 3 colores de la paleta, más el negro o el blanco opuesto al fondo">Paleta</button><button data-v="orig" title="El color original del modelo (sus materiales), uno por partícula">Original</button>
+        </div>
+        <div class="row" id="how-row" style="grid-template-columns:auto 1fr">
+          <span>Comportamiento</span>
+          <label class="swatch bg-pick"><select id="colorHow" aria-label="Comportamiento del color"><option value="tone">Por tono</option><option value="random">Al azar</option></select></label>
+        </div>
+        <label class="check" title="Cada partícula dibujada con su contorno en vez de rellena; la línea queda adentro, así no cambia el tamaño"><input type="checkbox" data-check="stroke"> Contorno (sin relleno)</label>
+        <div id="sl-strokeW"></div>
+        <div id="palsets"></div>
+        <div class="levels" id="inks" aria-label="Color"></div>
+        <div class="row" style="grid-template-columns:56px 1fr auto">
+          <span>Fondo</span>
+          <label class="swatch bg-pick"><i id="bg-chip"></i><select id="bg" aria-label="Fondo"></select></label><button class="btn icon bg-flip" id="bg-flip" hidden aria-label="Blanco o negro para el color del fondo"><i></i></button>
+        </div>
+        <label class="check" id="onlypal-row" title="Los cubos usan solamente los 3 colores de la paleta: nunca blanco ni negro (tampoco el color del fondo)"><input type="checkbox" data-check="onlyPal"> Solo los 3 colores (sin blanco ni negro)</label>
+        <label class="check"><input type="checkbox" data-check="bgExport"> Incluir el fondo al exportar</label>
+      </section>
+
+      <section>
+        <h2>Formato</h2>
+        <div class="seg" data-key="aspect" aria-label="Proporción">
+          <button data-v="3:2">3:2</button><button data-v="4:3">4:3</button><button data-v="1:1">1:1</button><button data-v="4:5">4:5</button><button data-v="16:9">16:9</button>
+        </div>
+        <div class="seg" data-key="orient" aria-label="Orientación">
+          <button data-v="h">Horizontal</button><button data-v="v">Vertical</button>
+        </div>
+      </section>
+    </div>
+    <footer>
+      <div class="seg" data-key="expScale" aria-label="Resolución al exportar" title="Resolución de PNG y SVG">
+        <button data-v="1">×1</button><button data-v="2">×2</button><button data-v="4">×4</button>
+      </div>
+      <button class="btn primary big" id="png">Exportar PNG</button>
+      <button class="btn big" id="svg">Exportar SVG</button>
+    </footer>
+  </aside>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+// ---------- State ----------
+// A 3D model drawn with overlapping square pixels: rendered with depth and a light with cast shadows
+// (stipple3d.js), then stippled — more pixels in the shade and on edges, where one part passes over another.
+// Drag the model to turn it.
+const BACKGROUNDS = window.PERCEPTA_BACKGROUNDS;
+const WHITE = '#F6F6F6', INK = '#272727';
+const onBg = (c, bg) => PerceptaBg.swap(c, bg, S.bgFlip);
+// The artboard: Formato's proportion, width to height, turned on its side in Vertical (as in Pixel Waves), its long
+// side 1600.
+let AW = 1600, AH = 1200;
+const RES = 2;
+function setArtboard() {
+  const [a, b] = S.aspect.split(':').map(Number), r = S.orient === 'v' ? b / a : a / b;
+  if (r >= 1) { AW = 1600; AH = Math.round(1600 / r); } else { AH = 1600; AW = Math.round(1600 * r); }
+}
+// The view box in model units: the model fits the artboard's short side, whatever its shape.
+function viewBoxNow() { const ar = AW / AH, h = 1.15 / S.zoom, hx = ar >= 1 ? h * ar : h, hy = ar >= 1 ? h : h / ar; return { x0: -hx, y0: -hy, x1: hx, y1: hy }; }
+const DEFAULTS = {
+  yaw: -20, pitch: 12, zoom: 1, panX: 0, panY: 0, lightAz: 220, lightEl: 40, ambient: .25, shadow: .65,
+  count: 40000, size: 3, contrast: 1, threshold: 0, edge: .8, jitter: 1, seed: 1,
+  anim: 'none', fps: 8, boil: .35, floatAmp: 6, floatSpeed: .4, floatScale: 1, hoverRadius: 140, hoverForce: 1,
+  ttDur: 6, ttFps: '24', ttDir: '1', ttFixed: true, turn: false, vidFmt: 'mp4',
+  colorMode: 'orig', colorSrc: 'orig', colorHow: 'tone', ink: '#272727', palette: window.PERCEPTA_PALETTES[0].colors.slice(), bg: '#F6F6F6', bgExport: false, stroke: false, strokeW: .5,
+  mzCount: '1', mzHeight: 1.5, bzFlowers: .5, shape: 'torus', bKind: 'auto', bW: 1, bD: .85, bH: 7, bFloors: 40, bTiers: 4, bTaper: .6, bTwist: 1.2, bFins: 3, bSlab: .4, bCrown: true, aspect: '4:3', orient: 'h', expScale: '1', lines: true, lineGap: 5, lineFollow: 1, lineAM: true, lineDot: 0, snap: false, cell: 6, cellGap: 1, onlyPal: false, square: false, round1a: false, dir: '1b', blend: false, blendA: [.25, .5], blendB: [.75, .5], chaos: 0, handJit: 1,
+  paintRate: 2500, paintDur: 1.4, paintRand: true, revDir: 'up', revSoft: .12, revOrg: .7, revScale: true, revHold: .25, ease: 'inOut', entDir: 'left', entSpread: .5, entStagger: .6, entInf: false, entStay: .6,
+};
+const S = structuredClone(DEFAULTS);
+// 1B spacing: circles keep apart by their distance; squares (Cuadrados) by the larger of their two offsets, so
+// their corners can't touch either.
+// Round pixels: 1B's circles (unless Cuadrados), or 1A with Círculos.
+const roundNow = () => S.dir === '1b' ? S.lines && !S.snap && !S.square : !!S.round1a;
+const apartD = (dx, dy) => S.square ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const mix = (a, b, t) => a + (b - a) * t;
+function rng(seed) {
+  let a = seed >>> 0 || 1;
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+// ---------- Model ----------
+// Built-in models, each with variations from the seed (R): a bonsai and a skyscraper (scans, simplified, in models/),
+// and Building, generated here and shaped by its own settings; or an uploaded file. Positions are centred and scaled
+// to fit a unit sphere.
+const PRESETS = [['bonsai', 'Bonsai']];
+let model = null, modelName = '', preset = 'bonsai', presetSeed = -1, loadingPreset = null;
+// An indexed mesh into 18-float triangles, with smooth normals (each vertex the area-weighted sum of its faces).
+function indexedTris(P, I) {
+  const N = new Float32Array(P.length), out = new Float32Array(I.length / 3 * 18);
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const v of [a, b, c]) { N[v] += nx; N[v + 1] += ny; N[v + 2] += nz; }
+  }
+  for (let t = 0; t < I.length; t += 3) for (let j = 0; j < 3; j++) {
+    const v = I[t + j] * 3, o = t / 3 * 18, l = Math.hypot(N[v], N[v + 1], N[v + 2]) || 1;
+    out[o + j * 3] = P[v]; out[o + j * 3 + 1] = P[v + 1]; out[o + j * 3 + 2] = P[v + 2];
+    out[o + 9 + j * 3] = N[v] / l; out[o + 10 + j * 3] = N[v + 1] / l; out[o + 11 + j * 3] = N[v + 2] / l;
+  }
+  return out;
+}
+// The bonsai, read once: 'PXM1', vertex and triangle counts, its box, positions as 16-bit steps across the box, indices.
+// The bonsai is the scan with no pot: its tray and the roots that ran over the tray's soil cut away.
+const pxmCache = {};
+async function bonsaiMesh(file = 'bonsai.pxm') {
+  if (pxmCache[file]) return pxmCache[file];
+  const buf = await (await fetch('models/' + file)).arrayBuffer(), dv = new DataView(buf), nv = dv.getUint32(4, true), nt = dv.getUint32(8, true);
+  const mn = [0, 1, 2].map(c => dv.getFloat32(12 + c * 4, true)), mx = [0, 1, 2].map(c => dv.getFloat32(24 + c * 4, true));
+  const q = new Uint16Array(buf, 36, nv * 3), P = new Float32Array(nv * 3);
+  for (let i = 0; i < nv * 3; i++) P[i] = mn[i % 3] + q[i] / 65535 * (mx[i % 3] - mn[i % 3]);
+  // PXM2 also carries a colour per triangle after the indices
+  const col = dv.getUint32(0, true) === 0x324d5850 ? new Uint32Array(buf.slice(36 + nv * 6 + nt * 12, 36 + nv * 6 + nt * 16)) : null;
+  return pxmCache[file] = { P, I: new Uint32Array(buf.slice(36 + nv * 6, 36 + nv * 6 + nt * 12)), mn, mx, col };
+}
+// The skyscraper, read once from its OBJ (each face keeps its own corners, so its faces stay flat).
+let skyBase = null;
+async function skyMesh() {
+  if (skyBase) return skyBase;
+  const mtl = Stipple3D.parseMTL(await (await fetch('models/skyscraper.mtl')).text()), P = Stipple3D.parseOBJ(await (await fetch('models/skyscraper.obj')).text(), mtl), mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (let i = 0; i < P.length; i += 3) for (let c = 0; c < 3; c++) { mn[c] = Math.min(mn[c], P[i + c]); mx[c] = Math.max(mx[c], P[i + c]); }
+  return skyBase = { P, I: Uint32Array.from({ length: P.length / 3 }, (_, i) => i), mn, mx, col: P.col };
+}
+// A variation of a scan (seed 1 is the scan as it is). Above `keep` (the bonsai's pot; nothing for the tower) it grows
+// taller or squatter, wider one way, narrows towards the top (taper), leans and bends, twists round its axis; it may
+// be mirrored.
+function variant(base, seed, o) {
+  const { P, mn, mx } = base, out = Float32Array.from(P);
+  if (seed === 1) return out;
+  const r = rng(seed * 7919 + 13), y0 = mn[1], H = mx[1] - mn[1], cx = (mn[0] + mx[0]) / 2, cz = (mn[2] + mx[2]) / 2;
+  const sy = 1 + (r() - .5) * 2 * o.tall, sx = 1 + (r() - .5) * 2 * o.wide, sz = 1 + (r() - .5) * 2 * o.wide, bend = (r() - .5) * o.bend, bendZ = (r() - .5) * o.bend * .6;
+  const twist = (r() - .5) * o.twist, taper = r() * o.taper, mirror = r() < .5 ? -1 : 1, potTop = o.keep;
+  const wOf = h => { if (!potTop) return 1; const t = Math.min(1, Math.max(0, (h - potTop) / .15)); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < out.length; i += 3) {
+    const h = (P[i + 1] - y0) / H, w = wOf(h), up = Math.max(0, h - potTop), tp = 1 - taper * up;
+    let x = (P[i] - cx) * (1 + (sx - 1) * w) * mirror * tp, z = (P[i + 2] - cz) * (1 + (sz - 1) * w) * tp;
+    const a = twist * up * w, c = Math.cos(a), s = Math.sin(a); [x, z] = [x * c - z * s, x * s + z * c];
+    out[i] = cx + x + bend * H * up * up * w; out[i + 1] = y0 + (h < potTop ? h : potTop + up * sy) * H; out[i + 2] = cz + z + bendZ * H * up * up * w;
+  }
+  return out;
+}
+const BONSAI_VAR = { keep: .05, tall: .22, wide: .22, bend: .9, twist: 1.6, taper: 0 };
+const SKY_VAR = { keep: 0, tall: .3, wide: .25, bend: .25, twist: 1.4, taper: .45 };
+// Building, from its settings (Tipo, Ancho, Profundidad, Altura, Pisos, Retiros, Afinado, Torsión, Aletas, Losas,
+// Coronamiento) and the seed for what they leave open (the type, when Al azar; tier proportions; the crown).
+// Escalonado: tiers, each narrower. Cilindro: a round shaft. Afinado: a square prism narrowing to the top.
+// Torcido: a stack of floor plates, each turned a little more. Floor slabs stand proud at every floor.
+// Manzanas: city blocks, built from the seed. Each block is a perfect square cut into lots (split again and again,
+// across the longer side, until the lots are building-sized) and every lot is built to its edges, so the block is
+// solid: flat roofs, stepped tops, gable roofs, a round tower on a podium, now and then a small square with a tree.
+// Alturas scales how tall they go; Cantidad lays 1, 2, 4, 6 or 8 blocks out on a grid with streets between.
+function blocks(seed) {
+  const T = [], quad = (a, b, c, d) => T.push(a, b, c, a, c, d);
+  const box = (x0, x1, y0, y1, z0, z1) => { const p = (x, y, z) => [x, y, z];
+    quad(p(x0, y0, z0), p(x1, y0, z0), p(x1, y1, z0), p(x0, y1, z0)); quad(p(x1, y0, z1), p(x0, y0, z1), p(x0, y1, z1), p(x1, y1, z1));
+    quad(p(x0, y0, z1), p(x0, y0, z0), p(x0, y1, z0), p(x0, y1, z1)); quad(p(x1, y0, z0), p(x1, y0, z1), p(x1, y1, z1), p(x1, y1, z0));
+    quad(p(x0, y1, z0), p(x1, y1, z0), p(x1, y1, z1), p(x0, y1, z1)); quad(p(x0, y0, z1), p(x1, y0, z1), p(x1, y0, z0), p(x0, y0, z0)); };
+  const cyl = (cx, cz, rad, y0, y1, k = 1, n = 20) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, P = (t, y, rr) => [cx + Math.cos(t) * rr, y, cz + Math.sin(t) * rr];
+    quad(P(a, y0, rad), P(b, y0, rad), P(b, y1, rad * k), P(a, y1, rad * k)); T.push([cx, y1, cz], P(b, y1, rad * k), P(a, y1, rad * k)); } };
+  const ball = (cx, cy, cz, rad, ry) => { const nu = 8, nv = 14, P = (i, j) => { const ph = i / nu * Math.PI, th = j / nv * Math.PI * 2; return [cx + Math.sin(ph) * Math.cos(th) * rad, cy + Math.cos(ph) * ry, cz + Math.sin(ph) * Math.sin(th) * rad]; };
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)); };
+  const gable = (x0, x1, y0, y1, z0, z1) => { const alongX = x1 - x0 >= z1 - z0;
+    if (alongX) { const zc = (z0 + z1) / 2; quad([x0, y0, z0], [x1, y0, z0], [x1, y1, zc], [x0, y1, zc]); quad([x1, y0, z1], [x0, y0, z1], [x0, y1, zc], [x1, y1, zc]); T.push([x0, y0, z1], [x0, y0, z0], [x0, y1, zc], [x1, y0, z0], [x1, y0, z1], [x1, y1, zc]); }
+    else { const xc = (x0 + x1) / 2; quad([x1, y0, z0], [x1, y0, z1], [xc, y1, z1], [xc, y1, z0]); quad([x0, y0, z1], [x0, y0, z0], [xc, y1, z0], [xc, y1, z1]); T.push([x0, y0, z0], [x1, y0, z0], [xc, y1, z0], [x1, y0, z1], [x0, y0, z1], [xc, y1, z1]); } };
+  const n = +S.mzCount, cols = { 1: 1, 2: 2, 4: 2, 6: 3, 8: 4 }[n], rows = Math.ceil(n / cols), B = 4, street = 1.1, curb = .06, H = S.mzHeight;
+  for (let k = 0; k < n; k++) {
+    const r = rng(seed * 7919 + k * 104729 + 3), pick = (a, b) => a + r() * (b - a), ox = (k % cols - (cols - 1) / 2) * (B + street), oz = (Math.floor(k / cols) - (rows - 1) / 2) * (B + street);
+    box(ox - B / 2, ox + B / 2, 0, curb, oz - B / 2, oz + B / 2);
+    // the lots: the square split across its longer side until a lot is under about one unit
+    const lots = [], split = (x0, x1, z0, z1) => {
+      const w = x1 - x0, d = z1 - z0, big = Math.max(w, d);
+      if (big < pick(.7, 1.4) || (big < 1.6 && r() < .25)) return lots.push([x0, x1, z0, z1]);
+      const t = pick(.35, .65);
+      if (w >= d) { const m = x0 + w * t; split(x0, m, z0, z1); split(m, x1, z0, z1); } else { const m = z0 + d * t; split(x0, x1, z0, m); split(x0, x1, m, z1); }
+    };
+    split(ox - B / 2, ox + B / 2, oz - B / 2, oz + B / 2);
+    let plaza = r() < .7 ? Math.floor(r() * lots.length) : -1;
+    lots.forEach(([x0, x1, z0, z1], li) => {
+      const y = curb, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, m = Math.min(w, d), q = r();
+      if (li === plaza) { // a small square: a low lawn slab and a tree
+        box(x0, x1, y, y + .02, z0, z1);
+        const th = pick(.35, .55); cyl(cx, cz, m * .05, y, y + th, 1, 8); ball(cx, y + th + m * .22, cz, m * .32, m * .28); return;
+      }
+      const h = (q < .12 ? pick(.9, 1.6) : pick(.15, .55)) * H;
+      const kind = r();
+      if (kind < .2 && h > .4) { // a round tower on a podium filling the lot
+        const ph = pick(.12, .25) * H; box(x0, x1, y, y + ph, z0, z1); cyl(cx, cz, m * pick(.3, .45), y + ph, y + h, 1, 24);
+      } else if (kind < .45 && h < .8 * H) { // a gable roof
+        box(x0, x1, y, y + h, z0, z1); gable(x0, x1, y + h, y + h + m * pick(.25, .45), z0, z1);
+      } else if (kind < .7) { // stepped top
+        box(x0, x1, y, y + h, z0, z1); const s2 = pick(.15, .3); box(x0 + w * s2, x1 - w * s2, y + h, y + h * pick(1.15, 1.35), z0 + d * s2, z1 - d * s2);
+      } else box(x0, x1, y, y + h, z0, z1);
+    });
+  }
+  const P = new Float32Array(T.length * 3), I = new Uint32Array(T.length);
+  T.forEach((v, i) => { P[i * 3] = v[0]; P[i * 3 + 1] = v[1]; P[i * 3 + 2] = v[2]; I[i] = i; });
+  return { P, I };
+}
+function building(seed) {
+  const r = rng(seed * 104729 + 7), T = [], pick = (a, b) => a + r() * (b - a);
+  const quad = (a, b, c, d) => { T.push(a, b, c, a, c, d); };
+  const prism = (n, rad, y0, y1, rot = 0, k = 1, sq = false, ax = 1, az = 1) => {
+    const P = (i, y, rr) => { const a = rot + (i + (sq ? .5 : 0)) / n * Math.PI * 2, f = sq ? Math.SQRT2 : 1; return [Math.cos(a) * rr * f * ax, y, Math.sin(a) * rr * f * az]; };
+    for (let i = 0; i < n; i++) {
+      quad(P(i, y0, rad), P(i + 1, y0, rad), P(i + 1, y1, rad * k), P(i, y1, rad * k));
+      T.push([0, y1, 0], P(i + 1, y1, rad * k), P(i, y1, rad * k));
+      T.push([0, y0, 0], P(i, y0, rad), P(i + 1, y0, rad));
+    }
+  };
+  const box = (w, d, y0, y1, cx = 0, cz = 0) => { const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2, p = (x, y, z) => [x, y, z];
+    quad(p(x0, y0, z0), p(x1, y0, z0), p(x1, y1, z0), p(x0, y1, z0)); quad(p(x1, y0, z1), p(x0, y0, z1), p(x0, y1, z1), p(x1, y1, z1));
+    quad(p(x0, y0, z1), p(x0, y0, z0), p(x0, y1, z0), p(x0, y1, z1)); quad(p(x1, y0, z0), p(x1, y0, z1), p(x1, y1, z1), p(x1, y1, z0));
+    quad(p(x0, y1, z0), p(x1, y1, z0), p(x1, y1, z1), p(x0, y1, z1)); quad(p(x0, y0, z1), p(x1, y0, z1), p(x1, y0, z0), p(x0, y0, z0)); };
+  const kind = S.bKind === 'auto' ? ['setback', 'cyl', 'taper', 'twist'][Math.floor(r() * 4)] : S.bKind;
+  const W = S.bW, D = S.bW * S.bD, Ht = S.bH, fl = Ht / S.bFloors, slab = S.bSlab * W * .15, slabH = Math.min(fl * .35, .03 + fl * .1);
+  let top = Ht, topW = W;
+  if (kind === 'setback') {
+    const tiers = S.bTiers, hs = Array.from({ length: tiers }, () => pick(.75, 1.25)), sum = hs.reduce((a, b) => a + b, 0);
+    let y = 0, w = W, d = D;
+    for (let t = 0; t < tiers; t++) {
+      const y1 = y + Ht * hs[t] / sum;
+      box(w, d, y, y1);
+      if (slab > 0) for (let f = y + fl; f < y1 - fl * .5; f += fl) box(w + slab * 2, d + slab * 2, f, f + slabH);
+      for (let i = 1; i < S.bFins + 1; i++) { const x = -w / 2 + w * i / (S.bFins + 1); box(W * .025, d + slab * 2 + W * .02, y, y1, x, 0); }
+      y = y1; const k = 1 - (1 - S.bTaper) * .45 * pick(.7, 1.3); w *= k; d *= k;
+    }
+    top = y; topW = w / (1 - (1 - S.bTaper) * .45);
+  } else if (kind === 'cyl') {
+    const n = 28, rad = W / 2, k = 1 - (1 - S.bTaper) * .5;
+    prism(n, rad, 0, Ht, 0, k, false, 1, S.bD);
+    if (slab > 0) for (let f = fl; f < Ht - fl * .5; f += fl) { const kk = 1 - (1 - k) * f / Ht; prism(n, rad * kk + slab, f, f + slabH, 0, 1, false, 1, S.bD); }
+    for (let i = 0; i < S.bFins; i++) { const a = i / Math.max(1, S.bFins) * Math.PI * 2, x = Math.cos(a) * rad, z = Math.sin(a) * rad * S.bD; box(W * .03, W * .03, 0, Ht * (1 - (1 - k) * .02), x, z); }
+  } else if (kind === 'taper') {
+    const rad = W / 2, k = Math.max(.1, S.bTaper);
+    prism(4, rad, 0, Ht, 0, k, true, 1, S.bD);
+    if (slab > 0) for (let f = fl; f < Ht - fl * .5; f += fl) { const kk = 1 - (1 - k) * f / Ht; prism(4, rad * kk + slab, f, f + slabH, 0, 1, true, 1, S.bD); }
+  } else {
+    // twisting: one plate per floor, a gap between, each turned on; narrowing with Afinado
+    const plates = Math.max(2, Math.round(S.bFloors)), tw = S.bTwist;
+    for (let i = 0; i < plates; i++) { const yy = i * fl, kk = 1 - (1 - S.bTaper) * .5 * i / plates; prism(4, W / 2 * kk, yy, yy + fl * .82, tw * i / plates, 1, true, 1, S.bD); }
+  }
+  if (kind === 'cyl' || kind === 'taper') topW = W * (kind === 'taper' ? Math.max(.1, S.bTaper) : 1 - (1 - S.bTaper) * .5);
+  if (kind === 'twist') topW = W * (1 - (1 - S.bTaper) * .5);
+  if (S.bCrown) { const cw = topW * .45; box(cw, cw * S.bD, top, top + fl * pick(2, 4)); prism(8, W * .025, top, top + Ht * pick(.08, .2), 0, .15); }
+  const P = new Float32Array(T.length * 3), I = new Uint32Array(T.length);
+  T.forEach((v, i) => { P[i * 3] = v[0]; P[i * 3 + 1] = v[1]; P[i * 3 + 2] = v[2]; I[i] = i; });
+  return { P, I };
+}
+// Formas: Blender's primitives and a wave. Round ones share their vertices (smooth shading); cube, pyramid and
+// tetrahedron keep a corner per face (flat). The wave is a sheet of a few long sine waves, from the seed.
+const SHAPES = [['cube', 'Cubo'], ['sphere', 'Esfera'], ['ico', 'Icosfera'], ['cyl', 'Cilindro'], ['cone', 'Cono'], ['pyramid', 'Pirámide'], ['tetra', 'Tetraedro'], ['torus', 'Toro'], ['disc', 'Círculo'], ['wave', 'Ola']];
+function shapeMesh(kind, seed) {
+  const P = [], I = [];
+  const vert = (x, y, z) => (P.push(x, y, z), P.length / 3 - 1);
+  // a grid over (u, v) in [0, 1]², joined round in u and/or v when it closes on itself
+  const grid = (nu, nv, f, wrapU, wrapV) => {
+    const cu = wrapU ? nu : nu + 1, cv = wrapV ? nv : nv + 1, base = P.length / 3;
+    for (let j = 0; j < cv; j++) for (let i = 0; i < cu; i++) vert(...f(i / nu, j / nv));
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const a = base + j * cu + i, b = base + j * cu + (i + 1) % cu, c = base + ((j + 1) % cv) * cu + (i + 1) % cu, d = base + ((j + 1) % cv) * cu + i;
+      I.push(a, b, c, a, c, d);
+    }
+  };
+  // flat faces: each polygon its own corners, fanned
+  const face = (...pts) => { const b = P.length / 3; pts.forEach(p => vert(...p)); for (let k = 1; k + 1 < pts.length; k++) I.push(b, b + k, b + k + 1); };
+  const disk = (y, rad, n, up) => { const b = vert(0, y, 0); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; vert(Math.cos(a) * rad, y, Math.sin(a) * rad); } for (let i = 0; i < n; i++) up ? I.push(b, b + 1 + (i + 1) % n, b + 1 + i) : I.push(b, b + 1 + i, b + 1 + (i + 1) % n); };
+  const T = Math.PI * 2;
+  if (kind === 'cube') {
+    const c = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], q = (a, b, c2, d) => face(c[a], c[b], c[c2], c[d]);
+    q(0, 3, 2, 1); q(4, 5, 6, 7); q(0, 1, 5, 4); q(3, 7, 6, 2); q(0, 4, 7, 3); q(1, 2, 6, 5);
+  } else if (kind === 'sphere') grid(48, 32, (u, v) => { const a = u * T, b = v * Math.PI; return [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; }, true, false);
+  else if (kind === 'ico') {
+    const t = (1 + Math.sqrt(5)) / 2; let V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
+    let F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    const nrm = v => { const l = Math.hypot(...v); return v.map(c => c / l); };
+    V = V.map(nrm);
+    for (let s2 = 0; s2 < 2; s2++) {
+      const mid = new Map(), m = (a, b) => { const k = Math.min(a, b) + ':' + Math.max(a, b); if (!mid.has(k)) { V.push(nrm(V[a].map((c, i) => (c + V[b][i]) / 2))); mid.set(k, V.length - 1); } return mid.get(k); };
+      F = F.flatMap(([a, b, c]) => { const ab = m(a, b), bc = m(b, c), ca = m(c, a); return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]; });
+    }
+    // flat facets, as Blender's icosphere looks
+    for (const [a, b, c] of F) face(V[a], V[b], V[c]);
+  } else if (kind === 'cyl') { grid(48, 1, (u, v) => [Math.cos(u * T), 1 - 2 * v, Math.sin(u * T)], true, false); disk(1, 1, 48, true); disk(-1, 1, 48, false); }
+  else if (kind === 'cone') { grid(48, 16, (u, v) => [Math.cos(u * T) * v, 1 - 2 * v, Math.sin(u * T) * v], true, false); disk(-1, 1, 48, false); }
+  else if (kind === 'pyramid') { const a = [0, 1.2, 0], b = [[-1, -.8, -1], [1, -.8, -1], [1, -.8, 1], [-1, -.8, 1]]; for (let i = 0; i < 4; i++) face(a, b[(i + 1) % 4], b[i]); face(b[0], b[1], b[2], b[3]); }
+  else if (kind === 'tetra') { const v = [[1, 1, 1], [-1, -1, 1], [-1, 1, -1], [1, -1, -1]]; face(v[0], v[1], v[2]); face(v[0], v[3], v[1]); face(v[0], v[2], v[3]); face(v[1], v[3], v[2]); }
+  else if (kind === 'torus') grid(64, 28, (u, v) => { const a = u * T, b = v * T, rr = 1 + .38 * Math.cos(b); return [rr * Math.cos(a), .38 * Math.sin(b), rr * Math.sin(a)]; }, true, true);
+  else if (kind === 'disc') { disk(.04, 1, 64, true); disk(-.04, 1, 64, false); grid(64, 1, (u, v) => [Math.cos(u * T), .04 - .08 * v, Math.sin(u * T)], true, false); }
+  else {
+    // the wave: a sheet 2 × 2, a few long waves from the seed, its two sides (so it reads from below too)
+    const r = rng(seed * 6007 + 3), ws = Array.from({ length: 3 }, (_, k) => ({ f: (1 + k * .8) * (.7 + r() * .6) * Math.PI, th: r() * Math.PI, ph: r() * T, a: .32 / (1 + k) }));
+    const h = (x, z) => ws.reduce((s3, w) => s3 + w.a * Math.sin(w.f * (x * Math.cos(w.th) + z * Math.sin(w.th)) + w.ph), 0);
+    grid(80, 80, (u, v) => [u * 2 - 1, h(u * 2 - 1, v * 2 - 1), v * 2 - 1], false, false);
+    const n = I.length; for (let k = 0; k < n; k += 3) I.push(I[k], I[k + 2], I[k + 1]);
+  }
+  return { P: Float32Array.from(P), I: Uint32Array.from(I) };
+}
+// What the current preset is made from: its seed, and Building's settings or the shape.
+// ---------- Bonsai colours and the procedural bonsai ----------
+// 3D value noise (fractal), from a seed: smooth in space, so neighbouring triangles get neighbouring tones.
+function noise3(seed) {
+  const h = (x, y, z) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1442695041) ^ Math.imul(seed, 1274126177); n = Math.imul(n ^ n >>> 13, 1103515245); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
+  const s = t => t * t * (3 - 2 * t);
+  const v = (x, y, z) => {
+    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), fx = s(x - X), fy = s(y - Y), fz = s(z - Z);
+    return mix(mix(mix(h(X, Y, Z), h(X + 1, Y, Z), fx), mix(h(X, Y + 1, Z), h(X + 1, Y + 1, Z), fx), fy), mix(mix(h(X, Y, Z + 1), h(X + 1, Y, Z + 1), fx), mix(h(X, Y + 1, Z + 1), h(X + 1, Y + 1, Z + 1), fx), fy), fz);
+  };
+  return (x, y, z, oct = 3) => { let a = 0, w = .5, n = 0; for (let o = 0; o < oct; o++) { a += w * v(x, y, z); n += w; x *= 2.03; y *= 2.03; z *= 2.03; w *= .5; } return a / n; };
+}
+// Tones from dark to light: bark, leaves, blossom.
+// They follow the palette's violets (OKLCH lightness .6–.9, soft chroma): the same pastel light, other hues.
+const BARK = [0x9C785D, 0xBB9274, 0xD6B298, 0xEDD6C5], LEAF = [0x769F6D, 0x8CBE81, 0xAAD5A1, 0xD2E9CD], BLOOM = [0x8D8BC4, 0xA8A5EB, 0xC2C0FD, 0xDEDEFF];
+const tone = (stops, t) => {
+  t = clamp(t) * (stops.length - 1); const i = Math.min(stops.length - 2, Math.floor(t)), f = t - i, a = stops[i], b = stops[i + 1];
+  return [16, 8, 0].reduce((c, sh) => c | Math.round(mix(a >> sh & 255, b >> sh & 255, f)) << sh, 0);
+};
+// A colour per triangle: wood brown in streaks along its length, leaves in patches of greens, and the blossom
+// (Flores: its share of the leaves) in clusters, more of it on top and outside, violet.
+function paintBonsai(P, I, isWood, seed, flowers) {
+  const nt = I.length / 3, n1 = noise3(seed * 31 + 1), n2 = noise3(seed * 31 + 2), n3 = noise3(seed * 31 + 3), r = rng(seed * 977 + 5), col = new Uint32Array(nt);
+  const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (let i = 0; i < P.length; i += 3) for (let c = 0; c < 3; c++) { mn[c] = Math.min(mn[c], P[i + c]); mx[c] = Math.max(mx[c], P[i + c]); }
+  const k = 1 / Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]), cx = (mn[0] + mx[0]) / 2, cz = (mn[2] + mx[2]) / 2, C = new Float32Array(nt * 3), leaves = [];
+  for (let t = 0; t < nt; t++) for (let c = 0; c < 3; c++) C[t * 3 + c] = (P[I[t * 3] * 3 + c] + P[I[t * 3 + 1] * 3 + c] + P[I[t * 3 + 2] * 3 + c]) / 3 * k;
+  let y0 = 1e9, y1 = -1e9;
+  for (let t = 0; t < nt; t++) if (!isWood(t)) { y0 = Math.min(y0, C[t * 3 + 1]); y1 = Math.max(y1, C[t * 3 + 1]); }
+  for (let t = 0; t < nt; t++) {
+    const x = C[t * 3], y = C[t * 3 + 1], z = C[t * 3 + 2];
+    if (isWood(t)) { col[t] = tone(BARK, .15 + .75 * n1(x * 28, y * 5, z * 28) + (r() - .5) * .3); continue; }
+    col[t] = tone(LEAF, .1 + .8 * n2(x * 9, y * 9, z * 9) + (r() - .5) * .35);
+    // bloom score: clustered noise, raised on top and towards the outside of the crown
+    const up = (y - y0) / ((y1 - y0) || 1), out = Math.hypot(x - cx * k, z - cz * k) * 2;
+    leaves.push([t, n3(x * 16, y * 16, z * 16, 2) + .22 * up + .12 * out]);
+  }
+  const share = clamp(flowers) * .5;
+  if (share > 0 && leaves.length) {
+    const cut = leaves.map(l => l[1]).sort((a, b) => b - a)[Math.floor(share * (leaves.length - 1))];
+    for (const [t, sc] of leaves) if (sc >= cut) { const x = C[t * 3], y = C[t * 3 + 1], z = C[t * 3 + 2]; col[t] = tone(BLOOM, .15 + .7 * n1(x * 40 + 9, y * 40, z * 40) + (r() - .5) * .45); }
+  }
+  return col;
+}
+// The scanned bonsai's own materials say which triangles are wood (its first one) and which leaves.
+const paintCache = {};
+function bonsaiCol(base) {
+  const sig = S.seed + ':' + S.bzFlowers;
+  if (paintCache.sig !== sig) { const wood = base.col[0]; paintCache.sig = sig; paintCache.col = paintBonsai(base.P, base.I, t => base.col[t] === wood, S.seed, S.bzFlowers); }
+  return paintCache.col;
+}
+const icoBase = {};
+function icoUnit(level = 3) {
+  if (icoBase[level]) return icoBase[level];
+  const t = (1 + Math.sqrt(5)) / 2, nrm = v => { const l = Math.hypot(...v); return v.map(c => c / l); };
+  let V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(nrm);
+  let F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  for (let s = 0; s < level; s++) {
+    const mid = new Map(), m = (a, b) => { const key = Math.min(a, b) + ':' + Math.max(a, b); if (!mid.has(key)) { V.push(nrm(V[a].map((c, i) => (c + V[b][i]) / 2))); mid.set(key, V.length - 1); } return mid.get(key); };
+    F = F.flatMap(([a, b, c]) => { const ab = m(a, b), bc = m(b, c), ca = m(c, a); return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]; });
+  }
+  return icoBase[level] = { V, F };
+}
+// Bonsai procedural, after the scanned one: a short, massive trunk that leaves its rooted base almost lying down,
+// then turns up into the crown; a wide, low dome of a crown, offset over the trunk's lean; thin limbs fanning into
+// it, each splitting into twigs; and the foliage as hundreds of small loose clusters about the twigs (airy, with
+// gaps), not solid pads. Each seed another tree of the same kind. Wood and leaves are told apart for paintBonsai.
+function bonsaiGen(seed) {
+  const r = rng(seed * 4241 + 7), nz = noise3(seed * 17 + 11), T = Math.PI * 2, P = [], I = [], wood = [];
+  const vert = (x, y, z) => (P.push(x, y, z), P.length / 3 - 1);
+  const add = (a, b) => a.map((v, i) => v + b[i]), sub = (a, b) => a.map((v, i) => v - b[i]), mul = (a, s) => a.map(v => v * s);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const nrm = a => mul(a, 1 / (Math.hypot(...a) || 1)), lerp = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
+  const bez = (p0, p1, p2, p3, t) => { const u = 1 - t; return add(add(mul(p0, u * u * u), mul(p1, 3 * u * u * t)), add(mul(p2, 3 * u * t * t), mul(p3, t * t * t))); };
+  // a tube along pts, radius rad(i, angle), rings carried along the path; closed at its end
+  const tube = (pts, rad, sides) => {
+    const rings = []; let N0 = null;
+    for (let i = 0; i < pts.length; i++) {
+      const Tg = nrm(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)]));
+      const N = N0 ? nrm(sub(N0, mul(Tg, dot(N0, Tg)))) : nrm(cross(Tg, Math.abs(Tg[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), B = cross(Tg, N); N0 = N;
+      rings.push(P.length / 3);
+      for (let k = 0; k < sides; k++) { const th = k / sides * T, rr = rad(i, th), c = Math.cos(th) * rr, s = Math.sin(th) * rr; vert(pts[i][0] + N[0] * c + B[0] * s, pts[i][1] + N[1] * c + B[1] * s, pts[i][2] + N[2] * c + B[2] * s); }
+    }
+    for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < sides; k++) {
+      const a = rings[i] + k, b = rings[i] + (k + 1) % sides, c = rings[i + 1] + (k + 1) % sides, d = rings[i + 1] + k;
+      I.push(a, b, c, a, c, d); wood.push(1, 1);
+    }
+    const tip = vert(...pts[pts.length - 1]), L = rings[rings.length - 1], foot = vert(...pts[0]), F0 = rings[0];
+    for (let k = 0; k < sides; k++) { I.push(L + k, L + (k + 1) % sides, tip, F0 + (k + 1) % sides, F0 + k, foot); wood.push(1, 1); }
+  };
+  // the trunk's lean (d, along the ground) and the crown: a low dome over the lean, wider than tall
+  const la = r() * T, d = [Math.cos(la), 0, Math.sin(la)], side = [-d[2], 0, d[0]], up = [0, 1, 0];
+  const reach = .45 + r() * .2, Ax = .8 + r() * .2, Ay = .32 + r() * .08, Az = .6 + r() * .15;
+  const C = add(add(mul(d, reach), mul(side, (r() - .5) * .2)), [0, .34 + r() * .08, 0]);
+  // a point of the dome: u along the lean, v up, w across, each in [-1, 1] (v ≥ 0 its upper half)
+  const dome = (u, v, w) => add(C, add(add(mul(d, u * Ax), mul(up, v * Ay)), mul(side, w * Az)));
+  const inDome = p => { const q = sub(p, C); return (dot(q, d) / Ax) ** 2 + (q[1] / Ay) ** 2 * (q[1] < 0 ? .4 : 1) + (dot(q, side) / Az) ** 2; };
+  // the trunk: leaves the ground low (12–35° up), bends up and ends inside the crown
+  const r0 = .09 + r() * .04, rise = .2 + r() * .4, NS = 26;
+  const t0 = [0, 0, 0], t1 = add(mul(d, .32 + r() * .1), [0, .15 * rise + .02, 0]), t2 = add(add(mul(d, reach * .75), mul(side, (r() - .5) * .3)), [0, .14 + r() * .08, 0]), t3 = add(C, [0, -.04 - r() * .06, 0]);
+  const trunk = Array.from({ length: NS + 1 }, (_, i) => bez(t0, t1, t2, t3, i / NS));
+  const tR = h => r0 * (1 - .75 * Math.pow(h, .7)) + r0 * .55 * Math.exp(-h * 12);
+  const roots = 3 + Math.floor(r() * 3), rph = r() * T;
+  tube(trunk, (i, th) => { const h = i / NS; return tR(h) * (1 + .3 * Math.exp(-h * 8) * Math.max(0, Math.sin(roots * th + rph)) ** 2) * (1 + .22 * (nz(Math.cos(th) * 3, h * 9, Math.sin(th) * 3) - .5)); }, 16);
+  // exposed roots (nebari): short, thick, along the ground from the base
+  for (let k = 0, n = 4 + Math.floor(r() * 4); k < n; k++) {
+    const a = rph + k / n * T + (r() - .5) * .7, dir = [Math.cos(a), 0, Math.sin(a)], len = .12 + r() * .18, pts = [];
+    for (let j = 0; j <= 6; j++) { const t = j / 6; pts.push(add(mul(dir, len * t + r0 * .4), [0, r0 * .5 * (1 - t) * (1 - t) - .01 * t, 0])); }
+    tube(pts, i => Math.max(.004, r0 * .45 * (1 - i / 6 * .85)), 7);
+  }
+  // the base sits on the ground: nothing of the wood below it (a flat foot, as if on soil)
+  for (let i = 1; i < P.length; i += 3) P[i] = Math.max(P[i], 0);
+  // foliage: small loose clusters, a little flat, lumpy
+  const ico = icoUnit(1), leaf = (c, s) => {
+    const base = P.length / 3, sy = .55 + r() * .25, yaw = r() * T, cy = Math.cos(yaw), sn = Math.sin(yaw);
+    for (const v of ico.V) {
+      const f = s * (1 + .45 * (nz(c[0] * 30 + v[0], c[1] * 30 + v[1], c[2] * 30 + v[2], 2) - .5)), x = v[0] * f, z = v[2] * f;
+      vert(c[0] + x * cy - z * sn, c[1] + v[1] * f * sy, c[2] + x * sn + z * cy);
+    }
+    for (const [a, b, c2] of ico.F) { I.push(base + a, base + b, base + c2); wood.push(0); }
+  };
+  const tuft = (c, n, spread) => { for (let k = 0; k < n; k++) { const p = add(c, [(r() - .5) * spread, (r() - .3) * spread * .6, (r() - .5) * spread]); if (inDome(p) < 1.15) leaf(p, .011 + r() * .015); } };
+  // a branch from p0 to p1 through a bent middle; twigs off it towards nearby points of the dome; leaves at the end
+  const branch = (p0, p1, ra, depth) => {
+    const M = depth ? 6 : 9, bend = mul(nrm([r() - .5, r() * .6, r() - .5]), sub(p1, p0).length ? Math.hypot(...sub(p1, p0)) * .25 : 0), pts = [];
+    const m1 = add(lerp(p0, p1, .33), bend), m2 = add(lerp(p0, p1, .66), mul(bend, .5));
+    for (let j = 0; j <= M; j++) pts.push(bez(p0, m1, m2, p1, j / M));
+    tube(pts, i => Math.max(.004, ra * (1 - .8 * i / M)), depth ? 5 : 7);
+    if (depth < 2) for (let k = 0, n = depth ? 2 + Math.floor(r() * 2) : 3 + Math.floor(r() * 3); k < n; k++) {
+      const j = Math.floor(M * (.35 + .55 * r())), from = pts[j], q = sub(from, C);
+      const u = clamp(dot(q, d) / Ax + (r() - .5) * .9, -1, 1), w = clamp(dot(q, side) / Az + (r() - .5) * .9, -1, 1), v = Math.sqrt(Math.max(0, 1 - u * u - w * w)) * (r() * 1.4 - .4);
+      branch(from, dome(u * (.8 + r() * .2), v, w * (.8 + r() * .2)), ra * (1 - .8 * j / M) * .65, depth + 1);
+    }
+    // leaves: along the outer part and round the tip
+    for (let j = Math.floor(M * .5); j <= M; j += 2) tuft(pts[j], depth ? 2 : 1, .14);
+    tuft(p1, depth === 2 ? 10 + Math.floor(r() * 6) : 4, .2);
+  };
+  // limbs: from the trunk's upper part, fanning out into the dome (more towards the lean)
+  for (let k = 0, n = 5 + Math.floor(r() * 4); k < n; k++) {
+    const h = .5 + .5 * Math.pow(r(), .7), from = trunk[Math.round(h * NS)], a = k / n * T + r() * .8;
+    const u = Math.cos(a) * (.55 + r() * .4), w = Math.sin(a) * (.55 + r() * .4), v = Math.sqrt(Math.max(0, 1 - u * u - w * w)) * (r() * 1.1 - .2);
+    branch(from, dome(u, v, w), tR(h) * .55, 0);
+  }
+  // fill: a few more clusters through the dome, so the crown reads whole (still airy)
+  for (let k = 0; k < 70; k++) { const u = r() * 2 - 1, w = r() * 2 - 1, v = r() * 1.6 - .6; if (u * u + w * w + v * v < 1) tuft(dome(u, v, w), 2, .08); }
+  return { P: Float32Array.from(P), I: Uint32Array.from(I), wood };
+}
+const presetSig = () => preset + ':' + (preset === 'blocks' ? [S.seed, S.mzCount, S.mzHeight].join() : preset === 'shapes' ? S.shape + ':' + S.seed : preset === 'bonsai' || preset === 'pbonsai' ? [S.seed, S.bzFlowers].join() : preset === 'building' ? JSON.stringify([S.seed, S.bKind, S.bW, S.bD, S.bH, S.bFloors, S.bTiers, S.bTaper, S.bTwist, S.bFins, S.bSlab, S.bCrown]) : S.seed);
+function loadPreset() {
+  const sig = presetSig(), which = preset;
+  if (which === 'blocks') { const m = blocks(S.seed); setModelTris(indexedTris(m.P, m.I), 'Manzanas'); presetSeed = sig; return; }
+  if (which === 'shapes') { const m = shapeMesh(S.shape, S.seed); setModelTris(indexedTris(m.P, m.I), SHAPES.find(x => x[0] === S.shape)[1]); presetSeed = sig; return; }
+  if (which === 'building') { const m = building(S.seed); setModelTris(indexedTris(m.P, m.I), 'Building'); presetSeed = sig; return; }
+  if (which === 'pbonsai') { const m = bonsaiGen(S.seed); setModelTris(indexedTris(m.P, m.I), 'Bonsai procedural', paintBonsai(m.P, m.I, t => m.wood[t], S.seed, S.bzFlowers)); presetSeed = sig; return; }
+  if (loadingPreset) return;
+  loadingPreset = (which === 'bonsai' ? bonsaiMesh() : skyMesh()).then(base => {
+    loadingPreset = null;
+    if (preset !== which || modelName.includes('.')) return loadPreset();
+    setModelTris(indexedTris(variant(base, S.seed, which === 'bonsai' ? BONSAI_VAR : SKY_VAR), base.I), which === 'bonsai' ? 'Bonsai' : 'Rascacielos', which === 'bonsai' ? bonsaiCol(base) : base.col || null); presetSeed = presetSig(); key = ''; sync();
+  }, () => { loadingPreset = null; toast('No se pudo cargar el modelo.'); });
+}
+// Triangles with normals (18 per triangle): centred and scaled like setModel, normals kept.
+// Color original: the model's own colour per triangle (modelCol, from its materials), read under each pixel.
+let modelCol = null;
+function colAt(buf, x, y) {
+  if (!modelCol || !buf.tid) return undefined;
+  const ix = Math.min(buf.W - 1, Math.max(0, Math.floor((x - buf.box.x0) * buf.k))), iy = Math.min(buf.H - 1, Math.max(0, Math.floor((y - buf.box.y0) * buf.k))), t = buf.tid[iy * buf.W + ix];
+  return t >= 0 ? modelCol[t] : undefined;
+}
+function setModelTris(tris, name, col = null) {
+  modelCol = col;
+  let cx = 0, cy = 0, cz = 0, n = 0;
+  for (let i = 0; i < tris.length; i += 18) for (let j = 0; j < 9; j += 3) { cx += tris[i + j]; cy += tris[i + j + 1]; cz += tris[i + j + 2]; n++; }
+  cx /= n; cy /= n; cz /= n;
+  let r = 0; for (let i = 0; i < tris.length; i += 18) for (let j = 0; j < 9; j += 3) r = Math.max(r, Math.hypot(tris[i + j] - cx, tris[i + j + 1] - cy, tris[i + j + 2] - cz));
+  for (let i = 0; i < tris.length; i += 18) for (let j = 0; j < 9; j += 3) { tris[i + j] = (tris[i + j] - cx) / r; tris[i + j + 1] = (tris[i + j + 1] - cy) / r; tris[i + j + 2] = (tris[i + j + 2] - cz) / r; }
+  model = tris; modelName = name;
+}
+function setModel(pos, name) {
+  modelCol = pos.col || null;
+  let cx = 0, cy = 0, cz = 0, n = pos.length / 3;
+  for (let i = 0; i < pos.length; i += 3) { cx += pos[i]; cy += pos[i + 1]; cz += pos[i + 2]; }
+  cx /= n; cy /= n; cz /= n;
+  let r = 0; for (let i = 0; i < pos.length; i += 3) r = Math.max(r, Math.hypot(pos[i] - cx, pos[i + 1] - cy, pos[i + 2] - cz));
+  const out = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i += 3) { out[i] = (pos[i] - cx) / r; out[i + 1] = (pos[i + 1] - cy) / r; out[i + 2] = (pos[i + 2] - cz) / r; }
+  model = Stipple3D.withNormals(out); modelName = name;
+}
+// ---------- Render ----------
+// The model turned (yaw about the vertical, then pitch) into view space: x right, y down, z towards us.
+function viewTris(yaw = S.yaw) {
+  const y = yaw * Math.PI / 180, p = S.pitch * Math.PI / 180, cy = Math.cos(y), sy = Math.sin(y), cp = Math.cos(p), sp = Math.sin(p), out = new Float32Array(model.length);
+  const rot = (x, yy, z, o) => { const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = yy * cp - z1 * sp, z2 = yy * sp + z1 * cp; out[o] = x1; out[o + 1] = -y1; out[o + 2] = z2; };
+  for (let i = 0; i < model.length; i += 18) for (let j = 0; j < 6; j++) rot(model[i + j * 3], model[i + j * 3 + 1], model[i + j * 3 + 2], i + j * 3);
+  return out;
+}
+let pts = null, ptsPan = [0, 0];
+// The render at yaw (Giro unless given); only a render at Giro becomes the scene that A mano re-samples.
+function build(fast, yaw) {
+  const tris = viewTris(yaw), box = viewBoxNow();
+  const az = S.lightAz * Math.PI / 180, el = S.lightEl * Math.PI / 180;
+  const light = [Math.cos(el) * Math.cos(az), -Math.sin(el), Math.cos(el) * Math.sin(az) * -1 + .0001];
+  const buf = Stipple3D.render(tris, box, fast ? 420 : 900, [light[0], light[1], Math.abs(light[2]) + .35], { ambient: S.ambient, shadowDim: 1 - S.shadow });
+  const e = Stipple3D.edges(buf, .02 / S.zoom), r = rng(S.seed);
+  // Cantidad is a density: the count for a model that would fill a third of the frame, scaled by the area it
+  // actually covers, so a slender model is not crammed darker than a broad one.
+  let area = 0; for (let i = 0; i < buf.mask.length; i++) area += buf.mask[i];
+  const want = Math.round(count() * Math.min(2, area / buf.mask.length * 3));
+  const sc = { buf, e, box };
+  if (yaw === undefined) scene = sc;
+  return stipple(fast ? Math.min(want, 15000) : want, r, sc);
+}
+// n pixels from the last render: into artboard units, square, never rotated, each a little off its sample
+// (Superposición).
+let scene = null;
+// Líneas horizontales: the pixels run along level lines of the model, like the rings of a wireframe torus without its
+// meridians: each line is a level of the model's own height (Seguir la forma; at 0, of the screen's height), traced on
+// the rendered surface (where the level steps between two neighbouring pixels of the same surface), so it wraps the
+// form and stops where the surface turns away or is hidden. Separación is the distance between levels. Along a line
+// the light sets the pixels: closer together where dark (frequency modulation) or, with Modular el tamaño, evenly
+// spaced and smaller the lighter it is, down to nothing.
+// contour(buf, …) → [x, y, z, dark, …] in view units, one point per crossing.
+function contour(buf, cp, spn, fo, gap, pitch) {
+  // Sampled in columns pitch apart across the picture (Tamaño + Espacio entre píxeles): in each, the line crosses
+  // between two rows of the same surface (not across a jump in depth); so along a line the pixels sit evenly, and
+  // they line up in columns.
+  const { W, H, k, box, depth, mask, lit } = buf, out = [], jump = 6 / k;
+  const lev = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) if (mask[i]) { const Y = box.y0 + (Math.floor(i / W) + .5) / k; lev[i] = (Y * (1 - fo) + (Y * cp - depth[i] * spn) * fo) / gap; }
+  for (let X = box.x0 + pitch / 2; X < box.x1; X += pitch) {
+    const gx = (X - box.x0) * k - .5, i0 = Math.max(0, Math.min(W - 2, Math.floor(gx))), fx = Math.min(1, Math.max(0, gx - i0));
+    const ok = y => mask[y * W + i0] && mask[y * W + i0 + 1] && Math.abs(depth[y * W + i0] - depth[y * W + i0 + 1]) <= jump;
+    const at = (A, y) => A[y * W + i0] * (1 - fx) + A[y * W + i0 + 1] * fx;
+    for (let y = 0; y < H - 1; y++) {
+      if (!ok(y) || !ok(y + 1)) continue;
+      const da = at(depth, y), db = at(depth, y + 1); if (Math.abs(db - da) > jump) continue;
+      const a = at(lev, y), b = at(lev, y + 1); if (Math.floor(a) === Math.floor(b)) continue;
+      for (let L = Math.floor(Math.min(a, b)) + 1; L <= Math.max(a, b); L++) {
+        const t = (L - a) / (b - a);
+        out.push(X, box.y0 + (y + t + .5) / k, da + (db - da) * t, 1 - (at(lit, y) + (at(lit, y + 1) - at(lit, y)) * t));
+      }
+    }
+  }
+  return out;
+}
+// The level-line points kept and how big: dense where dark (FM), or, with Modular el tamaño, sized by the dark (AM).
+// Each is a circle, and none comes closer to another than Espacio entre píxeles (the darkest are placed first; on a
+// line the pitch already keeps them apart, between lines this check does).
+function linePick(raw, kA, r, at) {
+  const out = [], t = S.threshold, dens = clamp(count() / 40000, .03, 1), tone = dark => t ? (dark < t ? 0 : (dark - t) / (1 - t)) : dark;
+  const cand = [];
+  for (let i = 0; i < raw.length; i += 4) {
+    const tn = tone(raw[i + 3]);
+    if (S.lineAM) { const sc = Math.pow(tn, .75 * S.contrast / 1.6); if (sc >= .08) cand.push([i, sc, tn]); }
+    else if (r() < Math.min(1, (Math.pow(tn, S.contrast * .55) * 1.7 + .03) * dens)) cand.push([i, undefined, tn]); // FM: dark lines nearly full, light ones broken
+  }
+  cand.sort((a, b) => b[2] - a[2]);
+  const gap = S.lineDot, cell = S.size + gap, grid = new Map(), key = (cx, cy) => cx * 100003 + cy;
+  for (const [i, sc] of cand) {
+    const ax = (raw[i] - at.x0) * kA, ay = (raw[i + 1] - at.y0) * kA, cx = Math.floor(ax / cell), cy = Math.floor(ay / cell), rad = (sc ?? 1) * S.size / 2;
+    let ok = true;
+    for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) {
+      const l = grid.get(key(cx + a, cy + b)); if (!l) continue;
+      for (const [x, y, h] of l) if (apartD(x - ax, y - ay) < rad + h + gap - 1e-6) { ok = false; break; }
+    }
+    if (!ok) continue;
+    const kk = key(cx, cy); (grid.get(kk) || grid.set(kk, []).get(kk)).push([ax, ay, rad]);
+    out.push([i, sc]);
+  }
+  return out;
+}
+// Caos (1B): the line points moved off their lines by up to amt (a gaussian) before they are picked, so the circles
+// loosen but still never overlap.
+const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+function jitterRaw(raw, amt, r) { if (amt > 0) for (let i = 0; i < raw.length; i += 4) { raw[i] += gauss(r) * amt * .5; raw[i + 1] += gauss(r) * amt * .5; } return raw; }
+function lineStipple(sc, r) {
+  const { buf, box } = sc, kA = AW / (box.x1 - box.x0), p = S.pitch * Math.PI / 180;
+  const raw = jitterRaw(contour(buf, Math.cos(p), Math.sin(p), S.lineFollow, S.lineGap / kA, (S.size + S.lineDot) / kA), S.chaos * S.lineGap * 1.6 / kA, r);
+  return linePick(raw, kA, r, box).map(([i, s]) => ({ x: (raw[i] - box.x0) * kA + S.panX, y: (raw[i + 1] - box.y0) * kA + S.panY, tone: raw[i + 3], pick: r(), sc: s, rgb: colAt(buf, raw[i], raw[i + 1]) }));
+}
+function stipple(n, r, sc = scene) {
+  if (S.lines) return lineStipple(sc, r);
+  const { buf, e, box } = sc, raw = Stipple3D.sample(buf, e, n, r, { gamma: S.contrast, edge: S.edge, floor: .01, gain: 1.2, threshold: S.threshold });
+  const k = AW / (box.x1 - box.x0), out = [];
+  for (let i = 0; i < raw.length; i += 3) {
+    const x = (raw[i] - box.x0) * k + (r() - .5) * S.size * S.jitter + S.panX, y = (raw[i + 1] - box.y0) * k + (r() - .5) * S.size * S.jitter + S.panY;
+    out.push({ x, y, tone: raw[i + 2], pick: r(), rgb: colAt(buf, raw[i], raw[i + 1]) });
+  }
+  return out;
+}
+// Solo los 3 colores: the palette less any colour that is the background, never black or white. A colour that would
+// disappear on the background becomes another palette colour, chosen by k.
+const usablePal = st => { const P = st.palette.filter(c => c.toLowerCase() !== st.bg.toLowerCase()); return P.length ? P : st.palette; };
+const palOnly = (c, st, k = 0) => { const U = usablePal(st); return U.some(u => u.toLowerCase() === c.toLowerCase()) ? c : U[k % U.length]; };
+const lum = h => { const n = parseInt(h.slice(1), 16); return .2126 * (n >> 16 & 255) + .7152 * (n >> 8 & 255) + .0722 * (n & 255); };
+let toneMemo = { k: '', v: null };
+function toneList() {
+  const k = S.palette.join() + S.onlyPal + S.bg + S.bgFlip;
+  if (toneMemo.k !== k) toneMemo = { k, v: [...(S.onlyPal ? usablePal(S) : S.palette)].sort((a, b) => lum(b) - lum(a)).concat(S.onlyPal ? [] : [PerceptaBg.pick(S.bg, S.bgFlip)]) };
+  return toneMemo.v;
+}
+function colorOf(p) {
+  // Original: the material's colour in the light that falls on it (like a render), never quite reaching the paper
+  // (Por tono: shaded by its light; Al azar: the colour as it is)
+  if (S.colorMode === 'orig' && p.rgb !== undefined) { const k = S.colorHow === 'random' ? 1 : .45 + .55 * clamp(p.tone ?? 1), c = p.rgb;
+    return '#' + (((c >> 16 & 255) * k) << 16 | ((c >> 8 & 255) * k) << 8 | (c & 255) * k | 1 << 24).toString(16).slice(1); }
+  // Paleta por tono: light to dark over the palette (by lightness) and, last, the background's opposite
+  const P = S.onlyPal ? usablePal(S) : S.palette, T = S.colorMode === 'tone' ? toneList() : null, c = T ? T[clamp(Math.floor((1 - p.tone) * T.length), 0, T.length - 1)]
+    : S.colorMode === 'random' ? (S.onlyPal ? P[Math.floor(p.pick * P.length)] : [...P, PerceptaBg.pick(S.bg, S.bgFlip)][Math.floor(p.pick * (P.length + 1))]) : S.ink; // Al azar: with the background's opposite too
+  return S.onlyPal ? palOnly(c, S) : onBg(c, S.bg);
+}
+// Pixels are drawn where they are now: home plus the animation's offset (p.dx, p.dy).
+// Engrillar: every pixel moved to the middle of its cell on a grid of the pixel size, one per cell (the last one drawn
+// there), so they sit side by side and never on top of each other.
+// The density sampled: the slider's, or with Engrillar enough to fill cells of Tamaño de la celda.
+const gridded = () => (S.snap || S.blend) && !S.lines;
+const count = () => S.snap && !S.blend && !S.lines ? PerceptaCells(S.count, S.size, (S.size + S.cellGap), 400000) : S.count;
+// Pasaje: only the pixels the order reaches (by where they are and a chance of their own) go on the grid; the rest
+// stay loose. Gridded ones carry ord and are drawn at the cell's size.
+function snapList(list) {
+  const on = list.map((p, i) => !S.blend || PerceptaChance(i) < PerceptaOrder((p.x + (p.dx || 0)) / AW, (p.y + (p.dy || 0)) / AH, S.blendA, S.blendB));
+  const sn = PerceptaSnap(list.length, i => on[i] ? list[i].x + (list[i].dx || 0) : NaN, i => list[i].y + (list[i].dy || 0), (S.size + S.cellGap)), out = [];
+  for (let i = 0; i < list.length; i++) {
+    if (!on[i]) out.push(list[i]);
+    else if (sn.keep[i]) out.push({ x: sn.x[i], y: sn.y[i], tone: list[i].tone, pick: list[i].pick, sc: list[i].sc, rgb: list[i].rgb, ord: 1 });
+  }
+  return out;
+}
+const sizeOf = p => p.ord ? S.size : S.size;
+function draw(ctx, list, ox = 0, oy = 0, q = RES) {
+  if (gridded()) list = snapList(list);
+  const groups = new Map();
+  for (const p of list) { const c = colorOf(p); let l = groups.get(c); if (!l) groups.set(c, l = []); l.push(p); }
+  for (const [c, l] of groups) {
+    ctx.fillStyle = c; ctx.beginPath();
+    // Contorno: each pixel's outline, inside the pixel; one too small for its line stays filled
+    const line = S.stroke, solid = line ? new Path2D() : null;
+    if (line) { ctx.strokeStyle = c; ctx.lineWidth = S.strokeW; ctx.lineJoin = 'miter'; }
+    for (const p of l) {
+      // Reveal: a pixel growing in is drawn at its share of the size (p.sc), from its middle
+      const s = sizeOf(p), z0 = p.sc === undefined ? s : s * p.sc; if (z0 <= .05) continue;
+      const hh = line ? PerceptaStroke.half(z0 / 2, S.strokeW) : 0, g = line && hh ? ctx : line ? solid : ctx, z = line && hh ? hh * 2 : z0;
+      const cx = p.x + (p.dx || 0) - ox, cy = p.y + (p.dy || 0) - oy;
+      // Líneas horizontales: circles
+      if (roundNow()) { g.moveTo(cx + z / 2, cy); g.arc(cx, cy, z / 2, 0, Math.PI * 2); continue; }
+      if (line && hh) g.rect(cx - z / 2, cy - z / 2, z, z);
+      else g.rect(Math.round((cx - z / 2) * q) / q, Math.round((cy - z / 2) * q) / q, z, z);
+    }
+    if (line) { ctx.stroke(); ctx.fill(solid); } else ctx.fill();
+  }
+}
+function bounds(list) {
+  if (gridded()) list = snapList(list);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, s = Math.max(gridded() ? (S.size + S.cellGap) : 0, S.size) / 2;
+  for (const p of list) { const x = p.x + (p.dx || 0), y = p.y + (p.dy || 0); x0 = Math.min(x0, x - s); y0 = Math.min(y0, y - s); x1 = Math.max(x1, x + s); y1 = Math.max(y1, y + s); }
+  return x0 > x1 ? null : { x0: Math.floor(Math.max(0, x0)), y0: Math.floor(Math.max(0, y0)), x1: Math.ceil(Math.min(AW, x1)), y1: Math.ceil(Math.min(AH, y1)) };
+}
+
+// ---------- UI ----------
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), frame = $('#frame'), stage = $('#stage');
+let raf = 0, fastNext = false;
+const pct = v => Math.round(v * 100) + '%', deg = v => Math.round(v) + '°';
+const SLIDERS = {
+  bzFlowers: { label: 'Flores', min: 0, max: 1, step: .01, fmt: v => v ? Math.round(v * 100) + '%' : 'sin flores' },
+  strokeW: { label: 'Grosor del contorno', min: .1, max: 3, step: .05, fmt: v => v.toFixed(2) + ' px' },
+  yaw: { label: 'Giro', min: -180, max: 180, step: 1, fmt: deg },
+  pitch: { label: 'Inclinación', min: -89, max: 89, step: 1, fmt: deg },
+  zoom: { label: 'Escala', min: .4, max: 2.5, step: .01, fmt: v => '×' + v.toFixed(2) },
+  lightAz: { label: 'Dirección', min: 0, max: 360, step: 1, fmt: deg },
+  lightEl: { label: 'Altura', min: 0, max: 85, step: 1, fmt: deg },
+  ambient: { label: 'Luz ambiente', min: 0, max: .8, step: .01, fmt: pct },
+  shadow: { label: 'Sombras proyectadas', min: 0, max: 1, step: .01, fmt: pct },
+  cell: { label: 'Tamaño de la celda', min: 2, max: 40, step: 1, fmt: v => v + ' px', emph: true },
+  cellGap: { label: 'Espacio entre píxeles', min: 0, max: 30, step: .1, fmt: v => v.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' px', emph: true },
+  count: { label: 'Densidad', min: 2000, max: 200000, step: 1000, fmt: v => Math.round(v / 1000) + 'k', emph: true },
+  size: { label: 'Tamaño del píxel', min: 1, max: 24, step: .5, fmt: v => v + ' px', emph: true },
+  threshold: { label: 'Umbral', min: 0, max: .9, step: .01, fmt: v => v ? Math.round(v * 100) + '%' : 'sin umbral' },
+  contrast: { label: 'Contraste', min: .5, max: 12, step: .05, fmt: v => v.toFixed(2) },
+  edge: { label: 'Bordes y superposiciones', min: 0, max: 2, step: .01, fmt: pct },
+  fps: { label: 'Dibujos por segundo', min: 1, max: 60, step: 1, fmt: String, emph: true },
+  handJit: { label: 'Temblor', min: 0, max: 2, step: .05, fmt: v => v ? Math.round(v * 100) + '%' : 'sin temblor' },
+  boil: { label: 'Variación', min: .02, max: 1, step: .01, fmt: pct },
+  floatAmp: { label: 'Amplitud', min: 0, max: 40, step: .5, fmt: v => v + ' px', emph: true },
+  floatSpeed: { label: 'Velocidad', min: .02, max: 2, step: .01, fmt: v => v.toFixed(2) },
+  floatScale: { label: 'Escala', min: .2, max: 4, step: .05, fmt: v => '×' + v.toFixed(2) },
+  hoverRadius: { label: 'Radio', min: 30, max: 500, step: 5, fmt: v => v + ' px', emph: true },
+  hoverForce: { label: 'Fuerza', min: .1, max: 3, step: .01, fmt: pct },
+  revOrg: { label: 'Orgánico', min: 0, max: 1, step: .01, fmt: pct, emph: true },
+  revSoft: { label: 'Duración de cada píxel', min: .01, max: .6, step: .01, fmt: pct },
+  paintRate: { label: 'Ritmo', min: 200, max: 30000, step: 100, fmt: v => v.toLocaleString('es') + '/s' },
+  paintDur: { label: 'Vuelo', min: .1, max: 3, step: .05, fmt: v => v.toFixed(2).replace('.', ',') + ' s' },
+  revHold: { label: 'Quieto al final', min: 0, max: .8, step: .01, fmt: pct },
+  entSpread: { label: 'Dispersión', min: 0, max: 1, step: .01, fmt: pct },
+  entStagger: { label: 'Escalonado', min: 0, max: 1, step: .01, fmt: pct },
+  entStay: { label: 'Formando el modelo', min: .1, max: .95, step: .01, fmt: pct },
+  mzHeight: { label: 'Alturas', min: .5, max: 8, step: .1, fmt: v => '×' + v.toFixed(1).replace('.', ','), emph: true },
+  bH: { label: 'Altura', min: 1, max: 20, step: .1, fmt: v => v.toFixed(1), emph: true },
+  bW: { label: 'Ancho', min: .3, max: 3, step: .01, fmt: v => v.toFixed(2) },
+  bD: { label: 'Profundidad', min: .2, max: 1.5, step: .01, fmt: v => '×' + v.toFixed(2) },
+  bFloors: { label: 'Pisos', min: 3, max: 160, step: 1, fmt: String, emph: true },
+  bTiers: { label: 'Retiros (escalonado)', min: 1, max: 10, step: 1, fmt: String },
+  bTaper: { label: 'Afinado arriba', min: .1, max: 1, step: .01, fmt: v => Math.round((1 - v) * 100) + '%' },
+  bTwist: { label: 'Torsión (torcido)', min: -4, max: 4, step: .05, fmt: v => Math.round(v * 180 / Math.PI) + '°' },
+  bFins: { label: 'Aletas', min: 0, max: 12, step: 1, fmt: String },
+  bSlab: { label: 'Losas salientes', min: 0, max: 1, step: .01, fmt: v => v ? Math.round(v * 100) + '%' : 'sin losas' },
+  ttDur: { label: 'Duración del loop', min: 1, max: 30, step: .5, fmt: v => v + ' s', emph: true },
+  lineGap: { label: 'Separación de las líneas', min: 3, max: 80, step: 1, fmt: v => v + ' px', emph: true },
+  lineDot: { label: 'Espacio entre píxeles', min: 0, max: 23, step: 1, values: [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6, 8, 10, 15, 20], fmt: v => v.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' px', emph: true },
+  lineFollow: { label: 'Seguir la forma', min: 0, max: 1, step: .01, fmt: pct },
+  jitter: { label: 'Superposición', min: 0, max: 3, step: .01, fmt: pct },
+};
+for (const [key, d] of Object.entries(SLIDERS)) {
+  const host = $('#sl-' + key);
+  host.className = 'slider' + (d.emph ? ' emph' : '');
+  host.innerHTML = `<label for="in-${key}">${d.label}</label><output id="out-${key}"></output><input type="range" id="in-${key}" min="${d.min}" max="${d.max}" step="${d.step}" title="Doble clic para restablecer">`;
+  const input = host.querySelector('input');
+  // uneven sliders list their stops (d.values); the range moves over their index
+  input.addEventListener('input', () => { S[key] = d.values ? d.values[+input.value] : +input.value; sync(true); });
+  input.addEventListener('change', () => sync());
+  input.addEventListener('dblclick', () => { S[key] = DEFAULTS[key]; sync(); });
+}
+$('#presets').innerHTML = PRESETS.map(([k, n]) => `<button data-p="${k}">${n}</button>`).join('');
+$('#presets').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { preset = b.dataset.p; loadPreset(); key = ''; sync(); } });
+const renderInks = () => { $('#inks').innerHTML = [...S.palette, ...(S.onlyPal ? [] : [INK, WHITE])].map(h => `<button data-ink="${h}" style="background:${h}" title="${h}" aria-label="${h}"></button>`).join(''); };
+renderInks();
+const markPalette = palettePicker($('#palsets'), () => S.palette, colors => { S.palette = colors; renderInks(); sync(); });
+$('#inks').addEventListener('click', e => { const b = e.target.closest('[data-ink]'); if (b) { S.ink = b.dataset.ink; sync(); } });
+$('#colorHow').addEventListener('change', e => { S.colorHow = e.target.value; sync(); });
+const updateBg = PerceptaBg.control($('#bg'), $('#bg-chip'), $('#bg-flip'), () => S.palette, () => S.bg, v => { S.bg = v; sync(); }, () => { S.bgFlip = !S.bgFlip; sync(); });
+document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S[seg.dataset.key] = b.dataset.v; sync(); } }));
+document.querySelectorAll('[data-check]').forEach(inp => inp.addEventListener('change', () => { S[inp.dataset.check] = inp.checked; if (inp.dataset.check === 'onlyPal') renderInks(); sync(); }));
+$('#seed').addEventListener('input', e => { S.seed = Math.min(999999999, parseInt(e.target.value.replace(/\D/g, '') || '0', 10)); sync(); });
+const reseed = () => { S.seed = Math.floor(Math.random() * 1e6); sync(); };
+$('#reseed').addEventListener('click', reseed);
+$('#turn').addEventListener('click', () => { S.turn = !S.turn; sync(); });
+addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest('input, textarea, select') && e.key.toLowerCase() === 'r') reseed(); });
+
+// Only colours and the background are cheap; anything else re-renders (quickly while dragging).
+let key = '', prevAnim = 'none';
+let artKey = '';
+function sync(fast) {
+  S.colorMode = S.colorSrc === 'pal' ? S.colorHow : S.colorSrc; // Color: its source, and for the palette its behaviour
+  for (const k of Object.keys(SLIDERS)) {
+    const input = $('#in-' + k), d = SLIDERS[k], at = d.values ? d.values.reduce((b, v, i) => Math.abs(v - S[k]) < Math.abs(d.values[b] - S[k]) ? i : b, 0) : S[k];
+    if (+input.value !== at) input.value = at;
+    input.style.setProperty('--p', ((at - d.min) / (d.max - d.min) * 100) + '%');
+    $('#out-' + k).textContent = d.fmt(S[k]);
+  }
+  document.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[seg.dataset.key])));
+  document.querySelectorAll('[data-check]').forEach(inp => inp.checked = S[inp.dataset.check]);
+  document.querySelectorAll('[data-ink]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ink.toLowerCase() === S.ink.toLowerCase()));
+  $('#inks').hidden = S.colorSrc !== 'ink'; $('#how-row').hidden = S.colorSrc === 'ink'; $('#colorHow').value = S.colorHow; $('#onlypal-row').hidden = S.colorSrc !== 'pal'; $('#palsets').hidden = S.colorSrc === 'orig'; $('#sl-strokeW').hidden = !S.stroke; markPalette();
+  const gridOnly = S.snap && !S.blend && !S.lines;
+  $('#sl-count').hidden = gridOnly; $('#sl-size').hidden = false; $('#sl-cell').hidden = true; $('#sl-cellGap').hidden = !gridded(); if (typeof syncModeBar === 'function') syncModeBar();
+  $('#lines-row').hidden = true; $('#snap-row').hidden = true;
+  $('#sl-lineGap').hidden = $('#sl-lineFollow').hidden = $('#sl-lineDot').hidden = $('#lineAM-row').hidden = !S.lines;
+  document.querySelectorAll('[data-for]').forEach(el => { const f = el.dataset.for.split(' '); el.hidden = !(f.includes(S.anim) || (S.turn && f.includes('turn'))); });
+  if (S.anim === 'enter') { $('#sl-revHold').hidden = S.entInf; $('#sl-entStay').hidden = !S.entInf; }
+  if (!filming) $('#video').textContent = S.vidFmt === 'png' ? 'Exportar secuencia (.zip)' : 'Exportar video';
+  $('#turn').setAttribute('aria-pressed', S.turn);
+  document.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === preset && !modelName.includes('.')));
+  $('#building-controls').hidden = preset !== 'building' || modelName.includes('.');
+  $('#shape-controls').hidden = preset !== 'shapes' || modelName.includes('.');
+  $('#block-controls').hidden = preset !== 'blocks' || modelName.includes('.');
+  $('#bonsai-controls').hidden = (preset !== 'bonsai' && preset !== 'pbonsai') || modelName.includes('.');
+  $('#bonsai-hint').textContent = preset === 'pbonsai' ? 'Cada semilla (R) arma otro bonsái. Sus colores (tronco, hojas y flores) se ven con Color → Original.' : 'La semilla (R) lo deforma y cambia dónde florece. Sus colores se ven con Color → Original.';
+  if (preset && !modelName.includes('.') && presetSeed !== presetSig()) loadPreset();
+  if (!model) { $('#stats').textContent = 'Cargando el modelo…'; return; }
+  updateBg(S.bgFlip);
+  const seedEl = $('#seed'); if (seedEl.value !== String(S.seed)) seedEl.value = S.seed;
+  if (S.aspect + S.orient !== artKey) { artKey = S.aspect + S.orient; setArtboard(); S.panX = S.panY = 0; if (typeof crop !== 'undefined') { crop = null; cropStack = []; cropUI(); } }
+  const k = JSON.stringify([modelName, presetSeed, AW, AH, S.yaw, S.pitch, S.zoom, S.lightAz, S.lightEl, S.ambient, S.shadow, count(), S.size, S.contrast, S.threshold, S.edge, S.jitter, S.seed, S.lines, S.lineGap, S.lineFollow, S.lineAM, S.lineDot, S.chaos, S.square]);
+  if (k !== key || (!fast && fastNext)) { fastNext = !!fast; pts = build(fast); key = k; ptsPan = [S.panX, S.panY]; }
+  // Moved in the frame (Shift + drag): the same pixels, shifted; nothing is re-sampled.
+  if (ptsPan[0] !== S.panX || ptsPan[1] !== S.panY) { const dx = S.panX - ptsPan[0], dy = S.panY - ptsPan[1]; for (const p of pts) { p.x += dx; p.y += dy; } ptsPan = [S.panX, S.panY]; }
+  if (S.anim !== prevAnim) { prevAnim = S.anim; for (const p of pts) p.dx = p.dy = p.vx = p.vy = 0; lastT = 0; }
+  play();
+  schedule();
+}
+function schedule() { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); }
+function render() {
+  const r = stage.getBoundingClientRect(), k = Math.max(.01, Math.min((r.width - 48) / AW, (r.height - 176) / AH));
+  const w = Math.round(AW * k), h = Math.round(AH * k), dpr = devicePixelRatio || 1;
+  frame.style.width = w + 'px'; frame.style.height = h + 'px'; frame.style.background = S.bg;
+  const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+  const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, pw, ph);
+  const v = viewBox(), z = AW / v.w;
+  ctx.setTransform(cv.width / AW * z, 0, 0, cv.height / AH * z, -v.x * cv.width / AW * z, -v.y * cv.height / AH * z);
+  const list = shown || pts;
+  if (!list) return;
+  draw(ctx, list);
+  $('#stats').textContent = `${list.length.toLocaleString('es')} píxeles · ${modelName} · arrastrá para girar, con Shift para mover (doble clic: centrar)`;
+}
+new ResizeObserver(() => pts && schedule()).observe(stage);
+
+// ---------- Recorte ----------
+// As in Pixel Waves: with Recortar (C) on, drag a box over the picture (it keeps the frame's proportions) or click to
+// get twice as close there; the view then shows that part filling the frame, the arrows move it, Vista anterior
+// goes back a step and Quitar recorte shows it all. Exports are what the recorte shows, at the whole frame's size.
+// Nothing is re-sampled: the same pixels, closer.
+let crop = null, cropStack = [], cropMode = false, cropDrag = null;
+const viewBox = () => crop || { x: 0, y: 0, w: AW, h: AH };
+const boardOf = e => { const r = frame.getBoundingClientRect(), v = viewBox(); return [v.x + (e.clientX - r.left) / r.width * v.w, v.y + (e.clientY - r.top) / r.height * v.h]; };
+const fitCrop = c => { const w = clamp(c.w, AW / 64, AW), h = w * AH / AW; return { w, h, x: clamp(c.x, 0, AW - w), y: clamp(c.y, 0, AH - h) }; };
+function setCrop(c, push = true) { if (push) cropStack.push(crop); crop = c && c.w < AW - .5 ? fitCrop(c) : null; cropUI(); schedule(); }
+function cropUI() {
+  $('#crop-tool').setAttribute('aria-pressed', cropMode); frame.classList.toggle('cropping', cropMode);
+  $('#crop-label').hidden = $('#crop-clear').hidden = !crop; $('#crop-back').hidden = !cropStack.length || !crop;
+  if (crop) $('#crop-label').textContent = `Recorte ×${(AW / crop.w).toFixed(1)}`;
+}
+function cropBox(a, b) {
+  const w0 = Math.abs(b[0] - a[0]), h0 = Math.abs(b[1] - a[1]);
+  if (Math.max(w0, h0) < AW / 200) return null;
+  const w = Math.max(w0, h0 * AW / AH), h = w * AH / AW;
+  return fitCrop({ x: b[0] >= a[0] ? a[0] : a[0] - w, y: b[1] >= a[1] ? a[1] : a[1] - h, w, h });
+}
+function showCropBox(c) {
+  let el = document.querySelector('.crop-box');
+  if (!c) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.className = 'crop-box'; stage.append(el); }
+  const r = frame.getBoundingClientRect(), st = stage.getBoundingClientRect(), v = viewBox(), kx = r.width / v.w, ky = r.height / v.h;
+  Object.assign(el.style, { left: r.left - st.left + (c.x - v.x) * kx + 'px', top: r.top - st.top + (c.y - v.y) * ky + 'px', width: c.w * kx + 'px', height: c.h * ky + 'px' });
+}
+function cropDown(e) {
+  frame.setPointerCapture(e.pointerId); cropDrag = { a: boardOf(e) };
+  const mv = ev => showCropBox(cropBox(cropDrag.a, boardOf(ev)));
+  const up = ev => {
+    frame.removeEventListener('pointermove', mv); frame.removeEventListener('pointerup', up);
+    const a = cropDrag.a, c = cropBox(a, boardOf(ev)), v = viewBox(); cropDrag = null; showCropBox(null);
+    setCrop(c || { x: a[0] - v.w / 4, y: a[1] - v.h / 4, w: v.w / 2, h: v.h / 2 });
+  };
+  frame.addEventListener('pointermove', mv); frame.addEventListener('pointerup', up);
+}
+$('#crop-tool').addEventListener('click', () => { cropMode = !cropMode; cropUI(); });
+$('#crop-back').addEventListener('click', () => { crop = cropStack.pop() ?? null; cropUI(); schedule(); });
+$('#crop-clear').addEventListener('click', () => { if (crop) setCrop(null); });
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, textarea, select')) return;
+  if (e.key.toLowerCase() === 'c') { cropMode = !cropMode; cropUI(); return; }
+  if (e.key === 'Escape' && cropMode) { cropMode = false; cropUI(); return; }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!crop || !d) return;
+  e.preventDefault(); const k = e.shiftKey ? .5 : .1;
+  crop = fitCrop({ ...crop, x: crop.x + d[0] * crop.w * k, y: crop.y + d[1] * crop.h * k }); cropUI(); schedule();
+});
+// Drag turns the model; the final frame renders in full when the drag ends. Shift + drag moves it in the frame instead
+// (the same pixels, shifted); a double click puts it back in the middle.
+let turn = null;
+frame.addEventListener('pointerdown', e => { if (cropMode) return cropDown(e); frame.setPointerCapture(e.pointerId);
+  if (S.anim === 'paint' && !e.shiftKey) { const B = brushState(); B.down = true; B.ptr = boardOf(e); B.last = performance.now(); brushLoop(); return; }
+  turn = { x: e.clientX, y: e.clientY, yaw: S.yaw, pitch: S.pitch, px: S.panX, py: S.panY, move: e.shiftKey }; frame.classList.toggle('moving', e.shiftKey); });
+frame.addEventListener('pointermove', e => {
+  if (brush && brush.down) { brush.ptr = boardOf(e); return; }
+  if (!turn) return;
+  if (turn.move) {
+    const r = frame.getBoundingClientRect();
+    S.panX = Math.round(turn.px + (e.clientX - turn.x) * viewBox().w / r.width); S.panY = Math.round(turn.py + (e.clientY - turn.y) * viewBox().h / r.height);
+    return sync();
+  }
+  S.yaw = ((turn.yaw + (e.clientX - turn.x) * .5 + 540) % 360) - 180; S.pitch = clamp(turn.pitch + (e.clientY - turn.y) * .4, -89, 89);
+  sync(true);
+});
+const endTurn = () => { if (brush) brush.down = false;
+  if (turn) { const moved = turn.move; turn = null; frame.classList.remove('moving'); if (!moved) sync(); } };
+frame.addEventListener('dblclick', () => { if (S.panX || S.panY) { S.panX = S.panY = 0; sync(); } });
+addEventListener('keydown', e => { if (e.key === 'Shift' && !turn) frame.classList.add('moving'); });
+addEventListener('keyup', e => { if (e.key === 'Shift' && !turn) frame.classList.remove('moving'); });
+frame.addEventListener('pointerup', endTurn); frame.addEventListener('pointercancel', endTurn);
+frame.addEventListener('wheel', e => { e.preventDefault(); S.zoom = clamp(S.zoom * Math.exp(-e.deltaY * .0015), .4, 2.5); sync(true); clearTimeout(frame.t); frame.t = setTimeout(() => sync(), 200); }, { passive: false });
+
+// ---------- Animation ----------
+// Every animation is a loop of Duración del loop seconds, played on screen and exported as is. A mano: the
+// picture is redrawn Dibujos por segundo times a second, each drawing a share (Variación) of the pixels drawn
+// again from the same render and every pixel 1–3 px off on each axis, like stop motion; the drawings repeat once
+// the loop is over. Flotar: each pixel drifts on a noise field, walked round a circle so it comes back to the
+// start. Hover: pixels near the pointer are pushed away and spring back (the video sweeps a pointer across).
+// Turntable: one full turn from Giro; with Píxeles fijos the pixels are stuck to the model and turn with it,
+// otherwise every frame is drawn again.
+let player = 0, t0 = 0, shown = null, lastIdx = -1, hover = null, filming = false, lastT = 0, anim = 0;
+const noise = (() => {
+  const p = new Uint8Array(512), r = rng(97);
+  for (let i = 0; i < 256; i++) p[i] = i;
+  for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+  for (let i = 0; i < 256; i++) p[i + 256] = p[i];
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10), lerp = (a, b, t) => a + (b - a) * t;
+  const g = (h, x, y, z) => { const u = h < 8 ? x : y, v = h < 4 ? y : h === 12 || h === 14 ? x : z; return (h & 1 ? -u : u) + (h & 2 ? -v : v); };
+  return (x, y, z) => {
+    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z);
+    x -= X; y -= Y; z -= Z;
+    const xi = X & 255, yi = Y & 255, zi = Z & 255, u = fade(x), v = fade(y), w = fade(z);
+    const A = p[xi] + yi, AA = p[A] + zi, AB = p[A + 1] + zi, B = p[xi + 1] + yi, BA = p[B] + zi, BB = p[B + 1] + zi;
+    return lerp(lerp(lerp(g(p[AA] & 15, x, y, z), g(p[BA] & 15, x - 1, y, z), u), lerp(g(p[AB] & 15, x, y - 1, z), g(p[BB] & 15, x - 1, y - 1, z), u), v),
+      lerp(lerp(g(p[AA + 1] & 15, x, y, z - 1), g(p[BA + 1] & 15, x - 1, y, z - 1), u), lerp(g(p[AB + 1] & 15, x, y - 1, z - 1), g(p[BB + 1] & 15, x - 1, y - 1, z - 1), u), v), w);
+  };
+})();
+const wrapDeg = v => ((v + 540) % 360 + 360) % 360 - 180;
+const boilCount = () => Math.max(1, Math.round(S.ttDur * S.fps));
+function boilFrame(i) {
+  const r = rng(S.seed * 131 + i + 1), out = pts.map(p => ({ x: p.x, y: p.y, tone: p.tone, pick: p.pick, sc: p.sc, rgb: p.rgb }));
+  for (const q of stipple(Math.round(pts.length * S.boil), r)) out[Math.floor(r() * out.length)] = q;
+  // And every pixel shifts 1 to 3 px on x and on y, either way, as if redrawn by hand (× Temblor; 0, none).
+  const j = () => (1 + r() * 2) * (r() < .5 ? -1 : 1) * S.handJit;
+  for (const p of out) { p.dx = j(); p.dy = j(); }
+  return out;
+}
+function floatFrame(ph, list = pts) {
+  const f = .004 * S.floatScale, A = S.floatAmp * 2, R = S.floatSpeed * S.ttDur / (2 * Math.PI), cx = R * Math.cos(2 * Math.PI * ph), cy = R * Math.sin(2 * Math.PI * ph);
+  for (const p of list) { p.dx = noise(p.x * f + cx, p.y * f + cy, .5) * A; p.dy = noise(p.x * f + 31.7 + cx, p.y * f + 17.3 + cy, 7.5) * A; }
+  return list;
+}
+// Hover's springs: pushed out of the pointer's radius, pulled home. Returns whether anything still moves.
+function hoverStep(list, ptr, dt) {
+  const R = S.hoverRadius, k = 160, damp = Math.pow(.004, dt);
+  let moving = false;
+  for (const p of list) {
+    let vx = p.vx || 0, vy = p.vy || 0, dx = p.dx || 0, dy = p.dy || 0;
+    if (ptr) {
+      const ex = p.x + dx - ptr[0], ey = p.y + dy - ptr[1], d = Math.hypot(ex, ey);
+      if (d < R) { const f = (1 - d / R) * 9000 * S.hoverForce * (.6 + .8 * p.pick); vx += (d ? ex / d : 1) * f * dt; vy += (d ? ey / d : 0) * f * dt; }
+    }
+    vx = (vx - dx * k * dt) * damp; vy = (vy - dy * k * dt) * damp;
+    dx += vx * dt; dy += vy * dt;
+    if (!ptr && Math.abs(dx) + Math.abs(dy) < .15 && Math.abs(vx) + Math.abs(vy) < 2) vx = vy = dx = dy = 0; // home: snap and rest
+    else moving = true;
+    p.vx = vx; p.vy = vy; p.dx = dx; p.dy = dy;
+  }
+  return moving;
+}
+
+// Píxeles fijos: the model is stippled from eight sides (each lit as seen from there) and every pixel is kept
+// once, by the side its surface faces most; its place on the model is stored, so a turn only moves and hides
+// pixels. Hidden: behind something nearer, by a quick depth render of the frame.
+let ring = null;
+const ringKey = () => JSON.stringify([modelName, presetSeed, AW, AH, S.lines, S.lineGap, S.lineAM, S.lineDot, S.chaos, S.square, S.pitch, S.zoom, S.lightAz, S.lightEl, S.ambient, S.shadow, count(), S.size, S.contrast, S.threshold, S.edge, S.jitter, S.seed]);
+function buildRing() {
+  const K = 8, box = viewBoxNow(), k = AW / (box.x1 - box.x0), p = S.pitch * Math.PI / 180, cp = Math.cos(p), sp = Math.sin(p), list = [];
+  const az = S.lightAz * Math.PI / 180, el = S.lightEl * Math.PI / 180, L = [Math.cos(el) * Math.cos(az), -Math.sin(el), Math.abs(-Math.cos(el) * Math.sin(az)) + .35];
+  for (let v = 0; v < K; v++) {
+    const yaw = v * 360 / K, y = yaw * Math.PI / 180, cy = Math.cos(y), sy = Math.sin(y), r = rng(S.seed * 977 + v);
+    const buf = Stipple3D.render(viewTris(yaw), box, 700, L, { ambient: S.ambient, shadowDim: 1 - S.shadow }), e = Stipple3D.edges(buf, .02 / S.zoom);
+    let area = 0; for (let i = 0; i < buf.mask.length; i++) area += buf.mask[i];
+    if (S.lines) {
+      // level lines of the model's height, traced in this view, kept on the side this view owns
+      const raw = jitterRaw(contour(buf, cp, sp, 1, S.lineGap / k, (S.size + S.lineDot) / k), S.chaos * S.lineGap * 1.6 / k, r);
+      for (const [i, s2] of linePick(raw, k, r, box)) {
+        const ix = Math.min(buf.W - 1, Math.floor((raw[i] - box.x0) * buf.k)), iy = Math.min(buf.H - 1, Math.floor((raw[i + 1] - box.y0) * buf.k)), o = iy * buf.W + ix;
+        let n = [buf.nrm[o * 3], buf.nrm[o * 3 + 1], buf.nrm[o * 3 + 2]]; if (n[2] < 0) n = n.map(c => -c);
+        const nm = back(...n), side = ((Math.round(-Math.atan2(nm[0], nm[2]) * 180 / Math.PI / (360 / K)) % K) + K) % K;
+        if (side !== v) continue;
+        list.push({ m: back(raw[i], raw[i + 1], raw[i + 2]), jx: 0, jy: 0, tone: raw[i + 3], pick: r(), sc: s2, rgb: colAt(buf, raw[i], raw[i + 1]) });
+      }
+      continue;
+    }
+    const raw = Stipple3D.sample(buf, e, Math.round(count() * Math.min(2, area / buf.mask.length * 3)), r, { gamma: S.contrast, edge: S.edge, floor: .01, gain: 1.2, threshold: S.threshold });
+    // view → model: undo the pitch, then the yaw (x right, y down in view; y up in the model)
+    const back = (X, Y, Z) => { const y1 = -Y, yy = y1 * cp + Z * sp, z1 = -y1 * sp + Z * cp; return [X * cy - z1 * sy, yy, X * sy + z1 * cy]; };
+    for (let i = 0; i < raw.length; i += 3) {
+      const ix = Math.min(buf.W - 1, Math.floor((raw[i] - box.x0) * buf.k)), iy = Math.min(buf.H - 1, Math.floor((raw[i + 1] - box.y0) * buf.k)), o = iy * buf.W + ix;
+      if (!buf.mask[o]) continue;
+      let n = [buf.nrm[o * 3], buf.nrm[o * 3 + 1], buf.nrm[o * 3 + 2]]; if (n[2] < 0) n = n.map(c => -c);
+      const nm = back(...n), side = ((Math.round(-Math.atan2(nm[0], nm[2]) * 180 / Math.PI / (360 / K)) % K) + K) % K;
+      if (side !== v) continue;
+      list.push({ m: back(raw[i], raw[i + 1], buf.depth[o]), jx: (r() - .5) * S.size * S.jitter, jy: (r() - .5) * S.size * S.jitter, tone: raw[i + 2], pick: r(), rgb: colAt(buf, raw[i], raw[i + 1]) });
+    }
+  }
+  return { key: ringKey(), list, box, k };
+}
+function ringFrame(yaw) {
+  if (!ring || ring.key !== ringKey()) ring = buildRing();
+  const { list, box, k } = ring, y = yaw * Math.PI / 180, p = S.pitch * Math.PI / 180, cy = Math.cos(y), sy = Math.sin(y), cp = Math.cos(p), sp = Math.sin(p);
+  const zb = Stipple3D.render(viewTris(yaw), box, 420, [0, 0, 1], { shadows: false }), eps = .03 / S.zoom, out = [];
+  for (const q of list) {
+    const [x, yy, z] = q.m, x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = yy * cp - z1 * sp, z2 = yy * sp + z1 * cp, X = x1, Y = -y1;
+    const ix = Math.floor((X - box.x0) * zb.k), iy = Math.floor((Y - box.y0) * zb.k);
+    if (ix < 0 || iy < 0 || ix >= zb.W || iy >= zb.H) continue;
+    let near = -Infinity; // the nearest surface around it, so pixels on an edge don't flicker
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const u = ix + a, v = iy + b; if (u >= 0 && v >= 0 && u < zb.W && v < zb.H) near = Math.max(near, zb.depth[v * zb.W + u]); }
+    if (z2 < near - eps) continue;
+    out.push({ x: (X - box.x0) * k + q.jx, y: (Y - box.y0) * k + q.jy, tone: q.tone, pick: q.pick, sc: q.sc, rgb: q.rgb });
+  }
+  return out;
+}
+function turnFrame(ph, fast) {
+  const yaw = wrapDeg(S.yaw + +S.ttDir * 360 * ph);
+  return S.ttFixed ? ringFrame(yaw) : build(fast, yaw);
+}
+// Turntable with another animation: the turn sets each frame's pixels and the animation works on them. A mano
+// turns in steps, one per drawing (stop motion), and redraws by dropping a share of the pixels and adding as many
+// near others, everything 1–3 px off; Flotar drifts them on the noise; Hover pushes them away from the pointer
+// (no springs, since a turn gives new pixels every frame).
+function boilOver(list, i) {
+  const r = rng(S.seed * 131 + i + 1), j = () => (1 + r() * 2) * (r() < .5 ? -1 : 1) * S.handJit, out = [];
+  for (const p of list) if (r() >= S.boil * .6) out.push(p);
+  while (out.length < list.length && list.length) { const q = list[Math.floor(r() * list.length)]; out.push({ x: q.x + (r() - .5) * S.size * 4, y: q.y + (r() - .5) * S.size * 4, tone: q.tone, pick: r(), sc: q.sc, rgb: q.rgb }); }
+  for (const p of out) { p.dx = j(); p.dy = j(); }
+  return out;
+}
+function pushOver(list, ptr) {
+  const R = S.hoverRadius;
+  for (const p of list) {
+    const ex = p.x - ptr[0], ey = p.y - ptr[1], d = Math.hypot(ex, ey);
+    if (d < R && d > 0) { const f = Math.pow(1 - d / R, 2) * R * .5 * S.hoverForce * (.6 + .8 * p.pick); p.dx = ex / d * f; p.dy = ey / d * f; }
+  }
+  return list;
+}
+function comboFrame(ph, fast, ptr) {
+  if (S.anim === 'boil') { const K = boilCount(), i = Math.floor(ph * K) % K; return boilOver(turnFrame(i / K, fast), i); }
+  const list = turnFrame(ph, fast);
+  if (S.anim === 'float') return floatFrame(ph, list);
+  if (S.anim === 'hover' && ptr) return pushOver(list, ptr);
+  if (isMotion()) return motionFrame(ph, list);
+  return list;
+}
+// ---------- Reveal and Entrada ----------
+// Reveal: the model is built up pixel by pixel, each at its own moment (see revealTimes), over the loop's time less
+// Quieto al final, on the chosen curve; with Crecen de 0 a 100% each pixel grows from nothing to its size.
+// Entrada: the pixels come in from one side of the frame and settle into the model, each on the chosen curve, the
+// ones nearest that side first (Escalonado spreads them out in time; Dispersión, across the frame). Infinito: each
+// pixel's trip runs round the loop at its own phase, in from the side, a while in place (Formando el modelo), and out
+// across the opposite side, so as many come in as go out and the model holds while the stream runs through it.
+const EASE = {
+  lin: t => t, in: t => t * t * t, out: t => 1 - (1 - t) ** 3, inOut: t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2,
+  back: t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2; },
+};
+const hash01 = (i, k) => { let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(k + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2d); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+// Where each pixel sits in the sweep, 0 (first) to 1 (last).
+function sweepOrder(list, dir) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of list) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  const w = x1 - x0 || 1, h = y1 - y0 || 1, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, R = Math.hypot(w, h) / 2;
+  return list.map((p, i) => {
+    const k = dir === 'up' || dir === 'bottom' ? (y1 - p.y) / h : dir === 'down' || dir === 'top' ? (p.y - y0) / h : dir === 'ltr' || dir === 'left' ? (p.x - x0) / w
+      : dir === 'rtl' || dir === 'right' ? (x1 - p.x) / w : dir === 'center' ? Math.hypot(p.x - cx, p.y - cy) / R : hash01(i, 7);
+    return clamp(k * .92 + hash01(i, 3) * .08);
+  });
+}
+// Each pixel comes in at its own moment, one by one: the sweep (Dirección) only leans the moments, Orgánico mixes in
+// chance and patches (a slow noise over the model, so neighbours tend to come together, like something growing), and
+// each one takes Duración de cada píxel to grow in.
+let revCache = null;
+function revealTimes(list) {
+  const key = list.length + '|' + S.revDir + '|' + S.revOrg + '|' + S.seed + '|' + (list[0] && list[0].x);
+  if (revCache && revCache.key === key && revCache.list === list) return revCache.t;
+  const order = sweepOrder(list, S.revDir), o = S.revOrg, f = .006;
+  const t = list.map((p, i) => clamp(order[i] * (1 - o) + o * (.55 * hash01(i, 21) + .45 * clamp(noise(p.x * f, p.y * f, S.seed * .37) * .9 + .5))));
+  // spread evenly over the time (by rank), so the pixels keep coming at a steady pace on the chosen curve
+  const idx = t.map((_, i) => i).sort((a, b) => t[a] - t[b]), r = new Float32Array(t.length);
+  idx.forEach((i, k) => r[i] = k / Math.max(1, idx.length - 1));
+  revCache = { key, list, t: r };
+  return r;
+}
+function revealFrame(ph, list = pts) {
+  const order = revealTimes(list), E = EASE[S.ease], soft = S.revSoft, P = E(clamp(ph / Math.max(.05, 1 - S.revHold))) * (1 + soft), out = [];
+  list.forEach((p, i) => {
+    const a = clamp((P - order[i]) / soft);
+    if (a <= 0) return;
+    if (!S.revScale) { out.push({ ...p }); return; }
+    out.push({ ...p, sc: Math.max(0, E(a)) * (p.sc ?? 1) });
+  });
+  return out;
+}
+function enterFrame(ph, list = pts) {
+  const dir = S.entDir, E = EASE[S.ease], order = sweepOrder(list, dir), out = [], pad = S.size * 4;
+  const horiz = dir === 'left' || dir === 'right', sgn = dir === 'left' || dir === 'top' ? -1 : 1;
+  // A pixel's place off the frame: past the side it comes in at (or, leaving, the opposite one), spread across.
+  const off = (p, i, side) => {
+    const far = (hash01(i, 5) * .35 + .02) * (horiz ? AW : AH), spread = (hash01(i, 9) - .5) * S.entSpread * (horiz ? AH : AW);
+    if (horiz) return [side < 0 ? -pad - far : AW + pad + far, p.y + spread];
+    return [p.x + spread, side < 0 ? -pad - far : AH + pad + far];
+  };
+  list.forEach((p, i) => {
+    let x = p.x, y = p.y;
+    if (!S.entInf) {
+      // one trip in: later the farther from the side it comes in at (Escalonado), each trip on the curve
+      const span = Math.max(.05, 1 - S.revHold), trip = Math.max(.08, 1 - S.entStagger * .85), start = (order[i] * .85 + hash01(i, 13) * .15) * (1 - trip);
+      const t = clamp((ph / span - start) / trip), e = E(t), [sx, sy] = off(p, i, sgn);
+      x = sx + (p.x - sx) * e; y = sy + (p.y - sy) * e;
+    } else {
+      // round the loop: in, in place, out the other side; the phase from the order (Escalonado) and chance
+      const travel = (1 - S.entStay) / 2, f = ((ph + order[i] * S.entStagger + hash01(i, 13) * (1 - S.entStagger)) % 1 + 1) % 1;
+      if (f < travel) { const [sx, sy] = off(p, i, sgn), e = E(f / travel); x = sx + (p.x - sx) * e; y = sy + (p.y - sy) * e; }
+      else if (f >= 1 - travel) { const [ex, ey] = off(p, i + 7919, -sgn), e = E((f - (1 - travel)) / travel); x = p.x + (ex - p.x) * e; y = p.y + (ey - p.y) * e; }
+    }
+    out.push({ x, y, tone: p.tone, pick: p.pick, sc: p.sc, rgb: p.rgb, dx: 0, dy: 0 });
+  });
+  return out;
+}
+const motionFrame = (ph, list = pts) => S.anim === 'reveal' ? revealFrame(ph, list) : enterFrame(ph, list);
+const isMotion = () => S.anim === 'reveal' || S.anim === 'enter';
+
+// The loop on screen.
+// The timeline (toolbar.js): the loop's length, where it is, pause, and jumps; a change of settings keeps the playhead.
+let paused = false, pausedT = 0;
+// ---------- Interactivo ----------
+// The model is there but hidden; while the button is held on the canvas, pixels are let out at Píxeles por segundo and
+// fly from the cursor to their places on the chosen curve, taking Vuelo seconds, so the model is painted in. 1B: the
+// pixels nearest the cursor go first, straight from its tip, so the model grows out from it in order; their places
+// never overlap (they are 1B's). 1A: chosen with some chance among the nearest (the part of the model nearest the
+// cursor fills, loosely) and leaving from a little cloud round the cursor. Lugar al azar: each goes to any place left in
+// the model, chosen at random, so the model appears all over at once while the pixels stream out of the cursor.
+let brush = null, brushRaf = 0;
+function brushState() {
+  if (!brush || brush.list !== pts) { const n = pts ? pts.length : 0; brush = { list: pts, n, fx: new Float32Array(n), fy: new Float32Array(n), t0: new Float64Array(n).fill(NaN), left: n, down: false, ptr: null, last: 0, carry: 0, rnd: rng(S.seed * 4099 + 5) }; }
+  return brush;
+}
+function brushAdd(now, from) {
+  const B = brushState(), dt = Math.min(.1, (now - B.last) / 1000); B.last = now;
+  if (!B.left || !from) return;
+  B.carry += S.paintRate * dt; let want = Math.min(B.left, Math.floor(B.carry)); B.carry -= want;
+  if (want <= 0) return;
+  const b1 = S.dir === '1b', [cx, cy] = from, idx = [], key = [];
+  for (let i = 0; i < B.n; i++) if (B.t0[i] !== B.t0[i]) { const p = B.list[i], d = Math.hypot(p.x - cx, p.y - cy); idx.push(i); key.push(S.paintRand ? B.rnd() : b1 ? d : d * (.35 + B.rnd() * 1.3)); }
+  const ord = idx.map((_, k) => k).sort((a, b) => key[a] - key[b]).slice(0, want), spread = S.size * 18;
+  for (const k of ord) { const i = idx[k]; B.t0[i] = now; B.fx[i] = cx + (b1 ? 0 : (B.rnd() - .5) * spread); B.fy[i] = cy + (b1 ? 0 : (B.rnd() - .5) * spread); B.left--; }
+}
+function brushFrame(now) {
+  const B = brushState(), E = EASE[S.ease], D = S.paintDur * 1000, out = [];
+  B.flying = false;
+  for (let i = 0; i < B.n; i++) {
+    const t0 = B.t0[i]; if (t0 !== t0) continue;
+    const p = B.list[i], t = Math.min(1, (now - t0) / D), e = E(t); if (t < 1) B.flying = true;
+    out.push({ x: B.fx[i] + (p.x - B.fx[i]) * e, y: B.fy[i] + (p.y - B.fy[i]) * e, tone: p.tone, pick: p.pick, sc: p.sc, rgb: p.rgb });
+  }
+  return out;
+}
+function brushLoop() {
+  if (brushRaf) return;
+  const tick = now => {
+    brushRaf = 0;
+    if (S.anim !== 'paint' || !pts) return;
+    const B = brushState();
+    if (B.down) brushAdd(now, B.ptr); else if (B.auto) { B.ptr = circlePtr((now - B.auto) / 1000); brushAdd(now, B.ptr); if (!B.left) B.auto = null; } else B.last = now;
+    shown = brushFrame(now); render();
+    if (B.down || B.auto || B.flying) brushRaf = requestAnimationFrame(tick);
+  };
+  brushRaf = requestAnimationFrame(tick);
+}
+$('#paint-reset').addEventListener('click', () => { brush = null; shown = brushFrame(performance.now()); render(); });
+// Completar and the video: the pointer goes round the model (an ellipse over its middle, a turn every 4 s).
+function circlePtr(t) {
+  const b = bounds(pts) || { x0: 0, y0: 0, x1: AW, y1: AH }, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, a = t / 4 * Math.PI * 2;
+  return [cx + (b.x1 - b.x0) * .32 * Math.cos(a), cy + (b.y1 - b.y0) * .32 * Math.sin(a)];
+}
+// The whole painting as a film: from empty, the pointer circling and pixels let out at Ritmo until none are left,
+// then the last ones land and it holds a second. at(i) must be called in order.
+function paintRun(fps) {
+  brush = null; const B = brushState(); B.last = 0;
+  return { T: B.n / S.paintRate + S.paintDur + 1, at(i) { const now = i * 1000 / fps; B.ptr = circlePtr(now / 1000); brushAdd(now, B.ptr); return brushFrame(now); } };
+}
+$('#paint-all').addEventListener('click', () => { const B = brushState(); B.auto = performance.now(); B.last = B.auto; brushLoop(); });
+const animOn = () => S.turn || S.anim === 'boil' || S.anim === 'float' || isMotion();
+const loopLen = () => S.anim === 'boil' && !S.turn ? boilCount() / S.fps : S.ttDur;
+const nowT = () => paused ? pausedT : (((performance.now() - t0) / 1000) % loopLen() + loopLen()) % loopLen();
+function play() {
+  if (S.anim === 'paint') { cancelAnimationFrame(player); player = 0; shown = brushFrame(performance.now()); brushLoop(); return; }
+  const keep = t0 ? nowT() : 0;
+  cancelAnimationFrame(player); player = 0; shown = null; lastIdx = -1; t0 = performance.now() - keep * 1000;
+  if (!animOn()) return;
+  if (paused) { pausedT = Math.min(pausedT, loopLen()); showAt(pausedT); return; }
+  player = requestAnimationFrame(step);
+}
+function step(now) {
+  player = 0;
+  if (filming || !pts || paused) return;
+  if (turn && S.turn) { shown = null; player = requestAnimationFrame(step); return; } // dragging: show Giro
+  if (showAt((now - t0) / 1000)) player = requestAnimationFrame(step);
+}
+// The picture at time t of the loop; false when nothing animates.
+function showAt(t) {
+  if (S.turn) {
+    const ph = (t / S.ttDur) % 1;
+    if (S.anim === 'boil') { const i = Math.floor(ph * boilCount()); if (i !== lastIdx) { lastIdx = i; shown = comboFrame(ph, true); render(); } }
+    else { shown = comboFrame(ph, true, hover); render(); }
+  } else if (S.anim === 'boil') {
+    const i = Math.floor(t * S.fps) % boilCount();
+    if (i !== lastIdx) { lastIdx = i; shown = boilFrame(i); render(); }
+  } else if (S.anim === 'float') { shown = floatFrame((t / S.ttDur) % 1); render(); }
+  else if (isMotion()) { shown = motionFrame((t / S.ttDur) % 1); render(); }
+  else return false;
+  return true;
+}
+PerceptaTimeline({
+  frame, active: () => animOn() && S.anim !== 'hover' && !filming, duration: loopLen, time: nowT, playing: () => !paused,
+  toggle: () => { if (paused) { paused = false; t0 = performance.now() - pausedT * 1000; player = requestAnimationFrame(step); } else { pausedT = nowT(); paused = true; cancelAnimationFrame(player); player = 0; } },
+  seek: t => { lastIdx = -1; if (paused) { pausedT = t; showAt(t); } else t0 = performance.now() - t * 1000; },
+});
+function animate() { if (S.anim === 'hover' && !S.turn && !anim) anim = requestAnimationFrame(tick); }
+function tick(now) {
+  anim = 0;
+  if (S.anim !== 'hover' || S.turn || !pts || filming) return;
+  const dt = Math.min(.05, lastT ? (now - lastT) / 1000 : 1 / 60); lastT = now;
+  const moving = hoverStep(pts, hover, dt);
+  render();
+  if (moving || hover) animate(); else lastT = 0; // settled: sleep until the pointer comes back
+}
+const toBoard = e => boardOf(e);
+frame.addEventListener('pointermove', e => { if (S.anim === 'hover' && !turn) { hover = toBoard(e); animate(); } });
+frame.addEventListener('pointerleave', () => { hover = null; animate(); });
+
+// ---------- Input ----------
+async function openFile(file) {
+  if (!file) return;
+  try {
+    const name = file.name.toLowerCase();
+    const pos = name.endsWith('.obj') ? Stipple3D.parseOBJ(await file.text()) : name.endsWith('.fbx') ? await Stipple3D.parseFBX(await file.arrayBuffer()) : Stipple3D.parseGLB(await file.arrayBuffer());
+    if (!pos.length) throw new Error('empty');
+    setModel(pos, file.name); key = ''; sync(); toast(`${file.name}: ${(pos.length / 9).toLocaleString('es')} triángulos`);
+  } catch (err) { toast('No se pudo leer el modelo (OBJ, FBX, GLB o glTF con los datos adentro).'); }
+}
+$('#upload').addEventListener('click', () => $('#file').click());
+$('#file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+let dragDepth = 0;
+stage.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; $('#drop').hidden = false; });
+stage.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
+stage.addEventListener('dragover', e => e.preventDefault());
+stage.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('#drop').hidden = true; openFile(e.dataTransfer.files[0]); });
+// Ctrl+V: a copied .obj, .glb or .gltf file.
+addEventListener('paste', e => {
+  if (e.target.closest?.('textarea, input:not([type=range]):not([type=checkbox])')) return; // typing, not a slider
+  const f = [...(e.clipboardData?.files || [])].find(f => /\.(obj|fbx|glb|gltf)$/i.test(f.name));
+  if (f) { e.preventDefault(); openFile(f); } else if (e.clipboardData?.files?.length) toast('Pegá un modelo .obj, .fbx, .glb o .gltf.');
+});
+
+// ---------- Export ----------
+// Cropped to the pixels; background only when asked. ×1 is the artboard at 2×, ×2 and ×4 double and quadruple that.
+const expRes = () => RES * +S.expScale;
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+function download(name, blob) {
+  // Already cropped here (to the pixels' box), so the toolbar's crop pass is skipped: it would decode the whole image
+  // again, which for a ×4 export is slow and, past the browser's canvas limits, fails.
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.dataset.cropped = '1';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast(name + ' descargado');
+}
+// A PNG drawn in horizontal strips and encoded here, so no canvas ever holds the whole image: browsers cap a canvas's
+// size (Safari at about 16 million pixels) and a ×4 export goes well past it. draw(ctx, y) paints the band starting at
+// row y onto a strip canvas the full width W.
+const crcTable = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = (parts) => { let c = 0xFFFFFFFF; for (const d of parts) for (let i = 0; i < d.length; i++) c = crcTable[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+async function stripPNG(W, H, paint) {
+  const band = Math.max(1, Math.min(H, Math.floor(4e6 / W))), c = document.createElement('canvas'); c.width = W; c.height = band;
+  const ctx = c.getContext('2d', { willReadFrequently: true }), zs = new CompressionStream('deflate'), w = zs.writable.getWriter();
+  const out = new Response(zs.readable).arrayBuffer();
+  for (let y = 0; y < H; y += band) {
+    const h = Math.min(band, H - y); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, band);
+    paint(ctx, y);
+    const d = ctx.getImageData(0, 0, W, h).data, rows = new Uint8Array(h * (W * 4 + 1));
+    for (let r = 0; r < h; r++) rows.set(d.subarray(r * W * 4, (r + 1) * W * 4), r * (W * 4 + 1) + 1); // filter byte 0
+    await w.write(rows);
+  }
+  await w.close();
+  const z = new Uint8Array(await out), chunk = (type, data) => {
+    const t = new TextEncoder().encode(type), len = new Uint8Array(4), crc = new Uint8Array(4);
+    new DataView(len.buffer).setUint32(0, data.length); new DataView(crc.buffer).setUint32(0, crc32([t, data]));
+    return [len, t, data, crc];
+  };
+  const ihdr = new Uint8Array(13), v = new DataView(ihdr.buffer); v.setUint32(0, W); v.setUint32(4, H); ihdr.set([8, 6, 0, 0, 0], 8);
+  return new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), ...chunk('IHDR', ihdr), ...chunk('IDAT', z), ...chunk('IEND', new Uint8Array(0))], { type: 'image/png' });
+}
+// With a recorte, exports are the recorte at the size of the whole frame (cropped to the pixels inside it).
+const exportList = () => S.anim === 'paint' ? (shown || []) : pts;
+function exportBox() {
+  const b = bounds(exportList()); if (!b) return null;
+  if (!crop) return { b, z: 1 };
+  const c = { x0: Math.max(b.x0, Math.floor(crop.x)), y0: Math.max(b.y0, Math.floor(crop.y)), x1: Math.min(b.x1, Math.ceil(crop.x + crop.w)), y1: Math.min(b.y1, Math.ceil(crop.y + crop.h)) };
+  return c.x1 > c.x0 && c.y1 > c.y0 ? { b: c, z: AW / crop.w } : null;
+}
+$('#png').addEventListener('click', async () => {
+  const eb = exportBox(); if (!eb) return toast('No hay píxeles en el recorte.');
+  const b = eb.b, k = expRes() * eb.z, W = (b.x1 - b.x0) * k, H = (b.y1 - b.y0) * k, suffix = S.expScale === '1' ? '' : `@${S.expScale}x`;
+  const paint = (ctx, y) => { ctx.setTransform(k, 0, 0, k, 0, -y); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, b.x1 - b.x0, b.y1 - b.y0); ctx.clip(); if (S.bgExport) { ctx.fillStyle = S.bg; ctx.fillRect(0, 0, b.x1 - b.x0, b.y1 - b.y0); } draw(ctx, exportList(), b.x0, b.y0, k); ctx.restore(); };
+  toast(`Generando PNG ${W} × ${H}…`);
+  try {
+    let blob;
+    if (typeof CompressionStream === 'function') blob = await stripPNG(W, H, paint);
+    else { const c = document.createElement('canvas'); c.width = W; c.height = H; paint(c.getContext('2d'), 0); blob = await new Promise(r => c.toBlob(r, 'image/png')); }
+    if (!blob) throw new Error('png');
+    download(`pixel-model-${S.seed}${suffix}.png`, blob);
+  } catch (err) { toast('No se pudo generar el PNG.'); }
+});
+$('#svg').addEventListener('click', () => {
+  const eb = exportBox(); if (!eb) return toast('No hay píxeles en el recorte.');
+  const b = eb.b, k = expRes() * eb.z, w = (b.x1 - b.x0) * k, h = (b.y1 - b.y0) * k, n = v => Math.round(v * k * 100) / 100, z = S.snap ? S.size : S.size, s = z * k, out = [];
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`);
+  if (S.bgExport) out.push(`<rect width="${w}" height="${h}" fill="${S.bg}"/>`);
+  const groups = new Map();
+  const round = roundNow();
+  // Contorno: outlines grouped apart (key 'line|colour') from the pixels too small for their line
+  for (const p of gridded() ? snapList(exportList()) : exportList()) {
+    const z = sizeOf(p), z0 = p.sc === undefined ? z : z * p.sc; if (z0 <= .05) continue;
+    const hh = S.stroke ? PerceptaStroke.half(z0 / 2, S.strokeW) : 0, zz = hh ? hh * 2 : z0, ss = n(zz), c = (hh ? 'line|' : '') + colorOf(p), X0 = p.x + (p.dx || 0) - b.x0, Y0 = p.y + (p.dy || 0) - b.y0;
+    groups.set(c, (groups.get(c) || '') + (round ? `M${n(X0 - zz / 2)} ${n(Y0)}a${n(zz / 2)} ${n(zz / 2)} 0 1 0 ${ss} 0a${n(zz / 2)} ${n(zz / 2)} 0 1 0 ${-ss} 0Z` : `M${n(X0 - zz / 2)} ${n(Y0 - zz / 2)}h${ss}v${ss}h${-ss}z`));
+  }
+  for (const [c, d] of groups) out.push(c.startsWith('line|') ? `<path ${PerceptaStroke.attrs(c.slice(5), S.strokeW * k)} d="${d}"/>` : `<path fill="${c}" d="${d}"/>`);
+  out.push('</svg>');
+  download(`pixel-model-${S.seed}${S.expScale === '1' ? '' : `@${S.expScale}x`}.svg`, new Blob([out.join('')], { type: 'image/svg+xml' }));
+});
+
+// A .zip of files as they are (no compression), for the PNG sequence.
+function zipStored(files) {
+  const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = d => { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const enc = new TextEncoder(), parts = [], dir = [];
+  let off = 0;
+  for (const [name, data] of files) {
+    const nm = enc.encode(name), c = crc(data), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, c, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nm.length, true);
+    parts.push(h.buffer, nm, data);
+    const d = new DataView(new ArrayBuffer(46));
+    d.setUint32(0, 0x02014b50, true); d.setUint16(4, 20, true); d.setUint16(6, 20, true); d.setUint32(16, c, true); d.setUint32(20, data.length, true); d.setUint32(24, data.length, true); d.setUint16(28, nm.length, true); d.setUint32(42, off, true);
+    dir.push(d.buffer, nm);
+    off += 30 + nm.length + data.length;
+  }
+  const size = dir.reduce((t, x) => t + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...dir, e.buffer], { type: 'application/zip' });
+}
+
+// ---------- Video ----------
+// The loop of the chosen animation, every frame drawn in full, encoded as an MP4 (WebCodecs), cropped to what
+// the pixels cover over the loop. The last frame is one step short of the first, so it loops without a seam.
+$('#video').addEventListener('click', async () => {
+  if (filming || (S.anim === 'none' && !S.turn)) return;
+  const png = S.vidFmt === 'png';
+  if (!png && (!('VideoEncoder' in window) || !window.Mp4Muxer)) return toast('Este navegador no puede exportar video: probá con Chrome, Edge o Safari.');
+  const btn = $('#video'), label = btn.textContent, fps = +S.ttFps;
+  const run = S.anim === 'paint' ? paintRun(fps) : null;
+  const T = run ? run.T : S.anim === 'boil' && !S.turn ? boilCount() / S.fps : S.ttDur, N = Math.max(2, Math.round(T * fps));
+  // Hover: a pointer sweeps a figure of eight over the model; one loop to settle, then the loop that is kept.
+  let sim = null;
+  const hoverSim = () => {
+    const b = bounds(pts), list = pts.map(p => ({ x: p.x, y: p.y, tone: p.tone, pick: p.pick, sc: p.sc, rgb: p.rgb })), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, rx = (b.x1 - b.x0) * .4, ry = (b.y1 - b.y0) * .3;
+    const at = i => { const a = 2 * Math.PI * i / N; return [cx + rx * Math.sin(a), cy + ry * Math.sin(2 * a)]; };
+    for (let i = 0; i < N; i++) hoverStep(list, at(i), 1 / fps);
+    return { list, at };
+  };
+  const sweep = (() => { const b = bounds(pts), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, rx = (b.x1 - b.x0) * .4, ry = (b.y1 - b.y0) * .3; return i => { const a = 2 * Math.PI * i / N; return [cx + rx * Math.sin(a), cy + ry * Math.sin(2 * a)]; }; })();
+  const frameAt = i => {
+    if (run) return run.at(i);
+    if (S.turn) return comboFrame(i / N, false, S.anim === 'hover' ? sweep(i) : null);
+    if (S.anim === 'boil') return boilFrame(Math.floor(i / fps * S.fps) % boilCount());
+    if (S.anim === 'float') return floatFrame(i / N);
+    if (S.anim === 'hover') { hoverStep(sim.list, sim.at(i), 1 / fps); return sim.list; }
+    if (isMotion()) return motionFrame(i / N);
+    return turnFrame(i / N, false);
+  };
+  filming = true; btn.disabled = true; cancelAnimationFrame(player);
+  try {
+    // The crop: for a turn, everything the model sweeps; otherwise every frame's pixels.
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const pad = S.size * (1 + S.jitter) + 4 + (S.anim === 'float' ? S.floatAmp * 2 : S.anim === 'hover' ? S.hoverRadius * .5 * S.hoverForce : 0);
+    if (run) { x0 = y0 = -1e9; x1 = y1 = 1e9; } // the whole frame (or the recorte): pixels fly in from the pointer
+    else if (S.turn) {
+      const box = viewBoxNow(), k = AW / (box.x1 - box.x0);
+      for (let i = 0; i < N; i++) {
+        const t = viewTris(wrapDeg(S.yaw + +S.ttDir * 360 * i / N));
+        for (let j = 0; j < t.length; j += 18) for (let v = 0; v < 9; v += 3) { const x = (t[j + v] - box.x0) * k, y = (t[j + v + 1] - box.y0) * k; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      }
+    } else {
+      if (S.anim === 'hover') sim = hoverSim();
+      for (let i = 0; i < N; i++) { const b = bounds(frameAt(i)); if (b) { x0 = Math.min(x0, b.x0); y0 = Math.min(y0, b.y0); x1 = Math.max(x1, b.x1); y1 = Math.max(y1, b.y1); } }
+      if (S.anim === 'hover') sim = hoverSim();
+    }
+    const b0 = crop ? { x0: crop.x, y0: crop.y, x1: crop.x + crop.w, y1: crop.y + crop.h } : { x0: 0, y0: 0, x1: AW, y1: AH };
+    const b = { x0: Math.max(b0.x0, x0 - pad), y0: Math.max(b0.y0, y0 - pad), x1: Math.min(b0.x1, x1 + pad), y1: Math.min(b0.y1, y1 + pad) };
+    // 4K: the crop drawn as large as fits 3840 × 2160 (or 2160 × 3840 when it stands up), every pixel redrawn at
+    // that size so it stays sharp; even dimensions (H.264).
+    const bw = b.x1 - b.x0, bh = b.y1 - b.y0, sc = Math.min(3840 / Math.max(bw, bh), 2160 / Math.min(bw, bh)), W = Math.round((b.x1 - b.x0) * sc / 2) * 2, H = Math.round((b.y1 - b.y0) * sc / 2) * 2;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const paint = i => {
+      const list = frameAt(i);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = S.bg; ctx.fillRect(0, 0, W, H);
+      ctx.setTransform(sc, 0, 0, sc, 0, 0); draw(ctx, list, b.x0, b.y0);
+    };
+    const name = [{ boil: 'a-mano', float: 'flotar', hover: 'hover', paint: 'interactivo', reveal: 'reveal-' + S.revDir, enter: 'entrada-' + S.entDir + (S.entInf ? '-infinito' : '') }[S.anim], S.turn && 'turntable'].filter(Boolean).join('-');
+    if (png) {
+      // Lossless: every frame a PNG, numbered, in a .zip (stored: PNGs don't shrink further).
+      const files = [];
+      for (let i = 0; i < N; i++) {
+        paint(i);
+        const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+        files.push([`${name}-${String(i + 1).padStart(4, '0')}.png`, new Uint8Array(await blob.arrayBuffer())]);
+        btn.textContent = `Renderizando ${i + 1} / ${N}`;
+      }
+      download(`pixel-model-${name}-${S.seed}-${fps}fps.zip`, zipStored(files));
+      return;
+    }
+    // H.264 where the browser has it (plays everywhere); VP9 in MP4 otherwise. Stippled pixels are noise to a video
+    // codec, so the bitrate is set as high as the encoder takes (about half a bit per pixel per frame, up to 200
+    // Mbps), a keyframe each second, tuned for quality over speed.
+    let config = null, kind = '';
+    const want = Math.round(W * H * fps * .5);
+    search: for (const br of [Math.min(200e6, want), Math.min(120e6, want), Math.min(80e6, want)])
+      for (const [codec, k2] of [['avc1.640034', 'avc'], ['avc1.640033', 'avc'], ['avc1.4d0033', 'avc'], ['avc1.42003e', 'avc'], ['vp09.00.51.08', 'vp9'], ['vp09.00.10.08', 'vp9']]) {
+        const cfg = { codec, width: W, height: H, bitrate: br, bitrateMode: 'variable', latencyMode: 'quality', framerate: fps };
+        if ((await VideoEncoder.isConfigSupported(cfg)).supported) { config = cfg; kind = k2; break search; }
+      }
+    if (!config) throw new Error('codec');
+    const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: kind, width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
+    let failed = null;
+    // Tagged as sRGB (BT.709 primaries, sRGB curve) so players show the background as the page does, #F6F6F6,
+    // instead of guessing a video gamma and shifting it.
+    const tag = meta => meta?.decoderConfig ? { ...meta, decoderConfig: { ...meta.decoderConfig, colorSpace: { matrix: 'bt709', fullRange: false, ...meta.decoderConfig.colorSpace, primaries: 'bt709', transfer: 'iec61966-2-1' } } } : meta;
+    const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, tag(meta)), error: e => failed = e });
+    enc.configure(config);
+    for (let i = 0; i < N; i++) {
+      if (failed) throw failed;
+      paint(i);
+      const f = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+      enc.encode(f, { keyFrame: i % fps === 0 }); f.close();
+      btn.textContent = `Renderizando ${i + 1} / ${N}`;
+      while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 5));
+      await new Promise(r => setTimeout(r, 0));
+    }
+    await enc.flush(); enc.close();
+    if (failed) throw failed;
+    muxer.finalize();
+    download(`pixel-model-${name}-${S.seed}.mp4`, new Blob([muxer.target.buffer], { type: 'video/mp4' }));
+  } catch (err) {
+    console.error(err); toast('No se pudo exportar el video.');
+  } finally {
+    for (const p of pts) p.dx = p.dy = p.vx = p.vy = 0;
+    filming = false; btn.disabled = false; btn.textContent = label; key = ''; sync();
+  }
+});
+
+// Pasaje's handles (toolbar.js) over the picture, and its two buttons.
+PerceptaBlendHandles({ frame, visible: () => S.dir !== '1b' && S.blend, get: () => [S.blendA, S.blendB], set: (A, B) => { S.blendA = A; S.blendB = B; sync(); }, view: () => { const v = viewBox(); return { x: v.x / AW, y: v.y / AH, w: v.w / AW, h: v.h / AH }; } });
+$('#blend-swap').addEventListener('click', () => { [S.blendA, S.blendB] = [S.blendB, S.blendA]; sync(); });
+$('#blend-reset').addEventListener('click', () => { S.blendA = DEFAULTS.blendA.slice(); S.blendB = DEFAULTS.blendB.slice(); sync(); });
+
+// The mode bar (top middle): in 1A Caótico (loose, overlapping), Engrillado (one per cell) or Pasaje (from one to the
+// other across the picture: Dirección, Dónde ocurre, Largo); in 1B the circles' Caos.
+const modeBar = PerceptaModeBar(stage, `  <div class="seg" id="pm-1a" aria-label="Modo"><button data-ord="chaos" title="Píxeles sueltos que se superponen">Caótico</button><button data-ord="grid" title="Cada píxel en su celda, separado de los demás">Engrillado</button><button data-ord="blend" title="De desorden a orden en una misma composición">Pasaje</button></div><label class="pm-sq" id="pm-rd" title="Puntos redondos en vez de cuadrados"><input type="checkbox" id="pm-round"> Círculos</label>
+  <label class="pm-chaos" id="pm-1b" title="Desorden de los círculos, sin perder la forma ni superponerse">Caos <input type="range" id="pm-chaos" min="0" max="1" step="0.01" aria-label="Caos"><output id="pm-chaos-out"></output></label><label class="pm-sq" id="pm-sq" title="Píxeles cuadrados en vez de redondos, igual de separados"><input type="checkbox" id="pm-square"> Cuadrados</label>`);
+const ordOf = () => S.blend ? 'blend' : S.snap ? 'grid' : 'chaos';
+modeBar.querySelector('#pm-1a').addEventListener('click', e => { const b = e.target.closest('[data-ord]'); if (!b) return; S.snap = b.dataset.ord === 'grid'; S.blend = b.dataset.ord === 'blend'; sync(); });
+modeBar.querySelector('#pm-chaos').addEventListener('input', e => { S.chaos = +e.target.value; sync(); });
+modeBar.querySelector('#pm-square').addEventListener('change', e => { S.square = e.target.checked; sync(); });
+modeBar.querySelector('#pm-round').addEventListener('change', e => { S.round1a = e.target.checked; sync(); });
+function syncModeBar() {
+  const b1 = S.dir === '1b';
+  modeBar.querySelector('#pm-1a').hidden = modeBar.querySelector('#pm-rd').hidden = b1; modeBar.querySelector('#pm-round').checked = !!S.round1a; modeBar.querySelector('#pm-1b').hidden = modeBar.querySelector('#pm-sq').hidden = !b1; modeBar.querySelector('#pm-square').checked = S.square;
+  modeBar.querySelectorAll('[data-ord]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ord === ordOf()));
+  const ch = modeBar.querySelector('#pm-chaos'); if (+ch.value !== S.chaos) ch.value = S.chaos; ch.style.setProperty('--p', S.chaos * 100 + '%');
+  modeBar.querySelector('#pm-chaos-out').textContent = Math.round(S.chaos * 100) + '%';
+  $('#blend-controls').hidden = b1 || !S.blend;
+}
+
+// Dirección (toolbar.js): 1A square pixels, all one size, scattered by the light; 1B round pixels on horizontal lines
+// that follow the model, frequency modulated (closer together where dark), never overlapping.
+PerceptaDirection({
+  get: () => S.dir,
+  set: v => { S.dir = v; if (v === '1a') S.lines = false; else { S.lines = true; S.snap = false; S.blend = false; } sync(); },
+});
+// ---------- Enviar a otra tool ----------
+// Pixel Waves: the view as it is now, rendered (the light, the cast shadows: grey on white) with its depth map (near
+// light), cropped to the model; Waves takes it as its Imagen and, in 1B, lays its lines over that depth. Pixel Depth:
+// the model's triangles (y up, as they are here, variations included), placed on its plane alone.
+$('#to-waves').addEventListener('click', async () => {
+  if (!model) return;
+  const tris = viewTris(), box = viewBoxNow(), az = S.lightAz * Math.PI / 180, el = S.lightEl * Math.PI / 180;
+  const light = [Math.cos(el) * Math.cos(az), -Math.sin(el), Math.abs(Math.cos(el) * Math.sin(az)) + .35];
+  const buf = Stipple3D.render(tris, box, 1400, light, { ambient: S.ambient, shadowDim: 1 - S.shadow }), { W, H, mask, lit, depth, tid } = buf;
+  let x0 = W, y0 = H, x1 = 0, y1 = 0, lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < W * H; i++) if (mask[i]) { const x = i % W, y = (i - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); lo = Math.min(lo, depth[i]); hi = Math.max(hi, depth[i]); }
+  if (x1 < x0) return toast('No hay modelo en la vista.');
+  const m = Math.round(Math.max(x1 - x0, y1 - y0) * .04); x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W - 1, x1 + m); y1 = Math.min(H - 1, y1 + m);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'), im = ctx.createImageData(w, h), D = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y + y0) * W + x + x0, o = y * w + x, l = Math.min(1, Math.max(0, lit[i])), v = mask[i] ? Math.round(255 * l) : 255;
+    // with the model's own colours, each pixel its triangle's colour in that light (Waves' Original reads it back)
+    if (mask[i] && modelCol && tid[i] >= 0) { const c = modelCol[tid[i]]; im.data[o * 4] = (c >> 16 & 255) * l; im.data[o * 4 + 1] = (c >> 8 & 255) * l; im.data[o * 4 + 2] = (c & 255) * l; }
+    else im.data[o * 4] = im.data[o * 4 + 1] = im.data[o * 4 + 2] = v;
+    im.data[o * 4 + 3] = 255;
+    D[o] = mask[i] ? (depth[i] - lo) / ((hi - lo) || 1) * .85 + .15 : 0;
+  }
+  ctx.putImageData(im, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  PerceptaHandoff.send('', 'model-image', { name: modelName, blob, depth: { w, h, data: D }, colored: !!modelCol && S.colorMode === 'orig' });
+});
+$('#to-depth').addEventListener('click', () => {
+  if (!model) return;
+  const pos = new Float32Array(model.length / 2);
+  for (let t = 0, q = 0; t < model.length; t += 18) for (let j = 0; j < 9; j++) pos[q++] = model[t + j];
+  PerceptaHandoff.send('pixel-depth/', 'model-mesh', { name: modelName, pos, col: modelCol });
+});
+
+loadPreset();
+sync();
+</script>
+</body>
+</html>

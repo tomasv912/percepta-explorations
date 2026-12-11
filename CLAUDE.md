@@ -104,7 +104,16 @@ tomadas hasta ahora: respetalas salvo que la persona pida otra cosa explícitame
   en Pixel. Exporta **MP4** 2K / Full HD (`kfApplyT`, `paintFrame`). El campo suavizado se guarda por desenfoque, en
   octavos de octava (`readField`; antes, uno nuevo por cuadro: medio segundo cada uno). No es la "Separaciones" descartada (esa usaba las tintas de la marca):
   este CMYK lo pidieron así.
-- `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Halftone; sumar una herramienta: `EXPLORATIONS`;
+- `bonsai/` — **Bonsai**: Pixel Model **tal como estaba el 11 de noviembre** (commit 1ba74aa), con el bonsái sin maceta
+  en tres colores (tronco marrón con ruido, hojas verdes, flores violetas en racimos; slider **Flores**; la semilla lo
+  deforma y cambia dónde florece) y Color → **Original** por defecto. Es una **copia congelada**: su propia `toolbar.js`,
+  `stipple3d.js` y `models/bonsai.pxm` de esa fecha (no las de la raíz, que cambiaron), solo con el preset Bonsai, sin los
+  botones a Waves / Depth (ya no existen) y con la barra de arriba de hoy (`EXPLORATIONS` en `bonsai/toolbar.js`, a mano:
+  si se suma una herramienta, también ahí). Cómo se llegó: el escaneo que subió la persona (`bonsai.glb`, 28 MB)
+  simplificado a 166 k triángulos (6/11, con su bandeja; variaciones por semilla), una maceta redonda y después sin maceta,
+  solo el árbol (10/11), los colores del archivo (pálidos) y los tres colores por triángulo (11/11). Se había borrado el
+  23/11 (Model solo con edificios); volvió a pedido como pestaña aparte.
+- `toolbar.js` — compartido: **barra de arriba** (Percepta · Pixel · Halftone · Bonsai; sumar una herramienta: `EXPLORATIONS`;
   sin Home), paletas, toggle claro / oscuro, panel DialKit, presets compartidos entre mitades, etc. `photo-preset/`
   sigue, sin enlaces: se abre por su dirección.
 - `stipple3d.js` (render 3D a puntos), `prism-sprite.js`, `video-source.js`, `gif-media.js`, `vendor/` (DialKit,

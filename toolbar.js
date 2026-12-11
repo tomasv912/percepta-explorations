@@ -6,6 +6,8 @@
     { name: 'Pixel', path: '', also: ['pixel-model/', 'pixel-image/', 'prism/'] },
     // (Transiciones: sent to the discards at the user's request; transiciones/ stays, with no link)
     { name: 'Halftone', path: 'halftone/' },
+    // (Bonsai: Pixel Model as it was on Nov 11, a snapshot with its own copies of that time's code in bonsai/)
+    { name: 'Bonsai', path: 'bonsai/' },
   ];
   const script = document.currentScript;
   const root = new URL('./', script.src);
